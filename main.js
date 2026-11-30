@@ -2762,7 +2762,8 @@ class AlchemySonicStudioModal extends Modal {
       { id: "ferro", name: isRu ? "06 // Струны Архитектора" : "06 // Harmonic Strings", icon: SICRAFT_SVGS.eqStrings },
       { id: "aurora", name: isRu ? "07 // Северное сияние" : "07 // Aurora", icon: SICRAFT_SVGS.eqWave },
       { id: "fountain", name: isRu ? "08 // Фонтан искр" : "08 // Ember Fountain", icon: SICRAFT_SVGS.eqBars },
-      { id: "neon", name: isRu ? "09 // Неоновое зеркало" : "09 // Neon Mirror", icon: SICRAFT_SVGS.eqBars }
+      { id: "neon", name: isRu ? "09 // Неоновое зеркало" : "09 // Neon Mirror", icon: SICRAFT_SVGS.eqBars },
+      { id: "waterfall", name: isRu ? "10 // Спектрограмма" : "10 // Spectrogram", icon: SICRAFT_SVGS.eqMatrix }
     ];
 
     const recipes = [
@@ -4230,6 +4231,7 @@ class AlchemyFlowPlugin extends Plugin {
       { id: "aurora", ru: "07 · Сияние", en: "07 · Aurora" },
       { id: "fountain", ru: "08 · Искры", en: "08 · Embers" },
       { id: "neon", ru: "09 · Неон", en: "09 · Neon" },
+      { id: "waterfall", ru: "10 · Спектр", en: "10 · Spectrogram" },
     ];
 
     const quickSounds = [
@@ -4853,6 +4855,7 @@ class AlchemyFlowPlugin extends Plugin {
         aurora: SICRAFT_SVGS.eqWave,
         fountain: SICRAFT_SVGS.eqBars,
         neon: SICRAFT_SVGS.eqBars,
+        waterfall: SICRAFT_SVGS.eqMatrix,
       };
       iconEl.innerHTML = modeIcons[this.settings.eqMode || "craft"] || SICRAFT_SVGS.eqCraft;
     }
@@ -4865,7 +4868,7 @@ class AlchemyFlowPlugin extends Plugin {
       if (!ok) this.openSonicStudioModal();
       return;
     }
-    const modes = ["aurora", "neon", "fountain", "craft", "dna", "bars", "wave", "orb", "ferro"];
+    const modes = ["aurora", "neon", "fountain", "waterfall", "craft", "dna", "bars", "wave", "orb", "ferro"];
     const isRu = (this.settings.uiLanguage || "en") === "ru";
     const names = {
       craft: isRu ? "01 // Крафтовый Сейсмограф" : "01 // Craft Ink Seismograph",
@@ -4877,6 +4880,7 @@ class AlchemyFlowPlugin extends Plugin {
       aurora: isRu ? "07 // Северное сияние" : "07 // Aurora",
       fountain: isRu ? "08 // Фонтан искр" : "08 // Ember Fountain",
       neon: isRu ? "09 // Неоновое зеркало" : "09 // Neon Mirror",
+      waterfall: isRu ? "10 // Спектрограмма" : "10 // Spectrogram",
     };
     const idx = modes.indexOf(this.settings.eqMode || "craft");
     const next = modes[(idx + 1) % modes.length];
@@ -14569,6 +14573,7 @@ class AlchemyFlowPlugin extends Plugin {
             { value: "aurora", ru: "07 // Северное сияние", en: "07 // Aurora" },
             { value: "fountain", ru: "08 // Фонтан искр", en: "08 // Ember Fountain" },
             { value: "neon", ru: "09 // Неоновое зеркало", en: "09 // Neon Mirror" },
+            { value: "waterfall", ru: "10 // Спектрограмма", en: "10 // Spectrogram" },
           ],
           this.settings.eqMode || "craft",
           async (val) => {
@@ -16302,6 +16307,7 @@ class AlchemyFlowSettingTab extends PluginSettingTab {
           .addOption("aurora", isRu ? "07 // Северное сияние" : "07 // Aurora")
           .addOption("fountain", isRu ? "08 // Фонтан искр" : "08 // Ember Fountain")
           .addOption("neon", isRu ? "09 // Неоновое зеркало" : "09 // Neon Mirror")
+          .addOption("waterfall", isRu ? "10 // Спектрограмма" : "10 // Spectrogram")
           .setValue(this.plugin.settings.eqMode || "craft")
           .onChange(async (val) => {
             this.plugin.settings.eqMode = val;
@@ -20198,7 +20204,7 @@ class AcViewModal extends Modal {
 // rising from the neck, a ring on every beat and liquid that splashes with the bass.
 // Everything runs only while sound is live; in silence it stops and costs nothing.
 // =========================================================================
-const AC_EQ_EXTRA = ["aurora", "fountain", "neon"];
+const AC_EQ_EXTRA = ["aurora", "fountain", "neon", "waterfall"];
 const AC_EQ_SHORT = {
   craft: ["Сейсмограф", "Seismograph"],
   dna: ["Матрица", "Matrix"],
@@ -20209,6 +20215,7 @@ const AC_EQ_SHORT = {
   aurora: ["Северное сияние", "Aurora"],
   fountain: ["Фонтан искр", "Ember fountain"],
   neon: ["Неоновое зеркало", "Neon mirror"],
+  waterfall: ["Спектрограмма", "Spectrogram"],
 };
 // Spectrum colours from bass to treble: matcha green, teal, gold, coral, violet.
 const AC_SPECTRUM = [
@@ -20228,6 +20235,17 @@ function acSpectrumColor(f, a) {
   const g = Math.round(c0[1] + (c1[1] - c0[1]) * k);
   const b = Math.round(c0[2] + (c1[2] - c0[2]) * k);
   return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
+// Heat palette for the spectrogram: quiet is deep indigo, loud is gold, the loudest almost white.
+const AC_HEAT = [[40, 30, 110], [124, 58, 237], [236, 72, 153], [249, 115, 22], [250, 204, 21], [255, 247, 214]];
+function acHeatColor(v) {
+  const x = Math.max(0, Math.min(0.999, v)) * (AC_HEAT.length - 1);
+  const i = Math.floor(x);
+  const k = x - i;
+  const c0 = AC_HEAT[i];
+  const c1 = AC_HEAT[i + 1];
+  return `rgb(${Math.round(c0[0] + (c1[0] - c0[0]) * k)},${Math.round(c0[1] + (c1[1] - c0[1]) * k)},${Math.round(c0[2] + (c1[2] - c0[2]) * k)})`;
 }
 
 const _acOrigRenderEq = AlchemyFlowPlugin.prototype.renderEqualizerFrame;
@@ -20280,7 +20298,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         const pts = [];
         for (let x = 0; x <= ew; x += 2) {
           const a = at(x);
-          const y = 13 - r.lift * 0.5 + Math.sin(x * 0.17 + ph * r.sp + r.off) * (1.2 + a * 3.2) - a * 7 - flash * 2;
+          const y = Math.max(2.5, 14 - r.lift * 0.5 + Math.sin(x * 0.17 + ph * r.sp + r.off) * (1.2 + a * 2.6) - a * 6 - flash * 1.5);
           pts.push([x, y]);
         }
         const g = ctx.createLinearGradient(0, 0, 0, eh);
@@ -20339,6 +20357,27 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         ctx.fillStyle = acSpectrumColor(i / 15, 0.35 + lv[i] * 0.65);
         ctx.fillRect(2 + i * 3.8, eh - 1.4 - lv[i] * 2.5, 3, 1.4 + lv[i] * 2.5);
       }
+    } else if (mode === "waterfall") {
+      // Spectrogram: time flows right to left, low notes at the bottom, loud = warm and bright.
+      const buf = this._wfBuf || (this._wfBuf = document.createElement("canvas"));
+      if (buf.width !== 62 || buf.height !== 16) {
+        buf.width = 62;
+        buf.height = 16;
+      }
+      const b = buf.getContext("2d");
+      b.globalCompositeOperation = "copy";
+      b.drawImage(buf, -1, 0);
+      b.globalCompositeOperation = "source-over";
+      for (let i = 0; i < 16; i++) {
+        const a = lv[i];
+        b.fillStyle = a < 0.04 ? "rgba(0,0,0,0)" : acHeatColor(a * 0.82);
+        b.fillRect(61, 15 - i, 1, 1);
+      }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(buf, 0, 1, ew, eh - 2);
+      ctx.fillStyle = `rgba(255,255,255,${(0.15 + flash * 0.6).toFixed(2)})`;
+      ctx.fillRect(ew - 1, 1, 1, eh - 2);
     } else if (mode === "neon") {
       // Mirrored neon bars around a centre line that flashes on every beat.
       const mid = eh / 2;
@@ -20369,7 +20408,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     ctx.restore();
   },
 
-  // --- Collapsed flask: the music stays visible ---
+  // --- Collapsed flask: a small equalizer island floats above it; drops rise from the neck,
+  // hit the island and splash to the sides. Nothing glows over the flask itself.
   renderFlaskAura() {
     const live = !!(this.desktopAudioNodes || this.ambientNodes);
     const collapsed = !!this.settings.dockCollapsed && this.dockEl && this.dockEl.isConnected;
@@ -20383,7 +20423,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const energy = bass + mids + highs;
     const P = this._auraParts || (this._auraParts = []);
     const R = this._auraRings || (this._auraRings = []);
-    this._auraLevel = Math.max(energy > 0.03 ? 1 : 0, (this._auraLevel || 0) * 0.94);
+    this._auraLevel = Math.max(energy > 0.03 ? 1 : 0, (this._auraLevel || 0) * 0.93);
     const show = collapsed && this.settings.flaskAura !== false && (live || P.length || R.length) && this._auraLevel > 0.02;
     let cv = this._auraCanvas;
     if (!show) {
@@ -20391,7 +20431,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       return;
     }
     const W = 170;
-    const H = 230;
+    const H = 200;
     if (!cv || !cv.isConnected) {
       cv = this._auraCanvas = document.createElement("canvas");
       cv.className = "artcraft-flask-aura";
@@ -20405,119 +20445,125 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const ox = W / 2;
-    const oy = H - 60;
+    const oy = H - 40;
     cv.style.display = "block";
     cv.style.transform = `translate(${Math.round(cx - ox)}px, ${Math.round(cy - oy)}px)`;
 
-    // Liquid inside the flask follows the bass and mids
     const st = this._flaskHydroState;
     if (st && energy > 0.05) {
-      st.splashAmp = Math.max(st.splashAmp, bass * 0.95);
-      st.hoverHeat = Math.max(st.hoverHeat, mids * 1.3);
+      st.splashAmp = Math.max(st.splashAmp, bass * 0.8);
+      st.hoverHeat = Math.max(st.hoverHeat, mids * 1.1);
       this.wakeFlaskHydroLoop();
     }
 
     const ctx = cv.getContext("2d");
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    // Additive light glows on a dark theme but washes out to white on a light one.
     const dark = document.body.classList.contains("theme-dark");
-    const blend = dark ? "lighter" : "source-over";
-    ctx.globalCompositeOperation = blend;
     const t = (this._auraT = (this._auraT || 0) + 0.033);
     const fade = this._auraLevel;
 
-    // Soft glow that breathes with the bass
-    const glowR = 22 + bass * 26;
-    const g = ctx.createRadialGradient(ox, oy, 4, ox, oy, glowR);
-    g.addColorStop(0, `rgba(160,230,90,${(0.22 + bass * 0.35) * fade})`);
-    g.addColorStop(1, "rgba(160,230,90,0)");
-    ctx.fillStyle = g;
+    // The island: the dock's own equalizer, in the style you picked, kept inside the window.
+    const iw = 80;
+    const ih = 26;
+    const shift = Math.min(0, window.innerWidth - 8 - (cx + iw / 2));
+    const ix = ox + shift - iw / 2;
+    const isl = this._islandBob || (this._islandBob = { y: 0, v: 0 });
+    isl.v += -0.28 * isl.y - 0.18 * isl.v;
+    isl.y += isl.v;
+    const iy = oy - 98 + isl.y;
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = dark ? "rgba(14,16,20,0.92)" : "rgba(22,24,30,0.9)";
     ctx.beginPath();
-    ctx.arc(ox, oy, glowR, 0, Math.PI * 2);
+    ctx.roundRect(ix, iy, iw, ih, 13);
     ctx.fill();
-
-    // Fan spectrum over the flask: bass on both sides, treble at the top. Only the upper half, so the
-    // status bar below stays readable.
-    const N = 29;
-    const ring = 25 + bass * 3;
-    ctx.lineCap = "round";
-    ctx.lineWidth = 2.1;
-    for (let i = 0; i < N; i++) {
-      const half = i <= (N - 1) / 2 ? i : N - 1 - i;
-      const f = half / ((N - 1) / 2);
-      const a = lv[Math.min(15, Math.round(f * 15))];
-      const len = 1.5 + a * 15;
-      const ang = Math.PI * 1.06 + (i / (N - 1)) * Math.PI * 0.88;
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
-      ctx.strokeStyle = acSpectrumColor(f, (dark ? 0.35 + a * 0.65 : 0.55 + a * 0.45) * fade);
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (this.eqCanvas) {
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(ox + c * ring, oy + s * ring);
-      ctx.lineTo(ox + c * (ring + len), oy + s * (ring + len));
-      ctx.stroke();
+      ctx.roundRect(ix + 4, iy + 3, iw - 8, ih - 6, 9);
+      ctx.clip();
+      ctx.drawImage(this.eqCanvas, ix + 6, iy + 3, iw - 12, ih - 6);
+      ctx.restore();
     }
+    ctx.globalAlpha = 1;
+    const islBottom = iy + ih;
 
-    // Beat rings
+    // Beat ripples on the island's underside
     for (let i = R.length - 1; i >= 0; i--) {
       const r = R[i];
-      r.r += 1.6 + r.s * 1.4;
-      r.a -= 0.035;
+      r.r += 1.2 + r.s;
+      r.a -= 0.05;
       if (r.a <= 0) {
         R.splice(i, 1);
         continue;
       }
-      ctx.strokeStyle = `rgba(217,150,30,${(r.a * fade).toFixed(3)})`;
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = `rgba(217,160,40,${(r.a * 0.6 * fade).toFixed(3)})`;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.arc(ox, oy, r.r, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.ellipse(ix + iw / 2, islBottom, iw / 2 + r.r, 3 + r.r * 0.25, 0, 0, Math.PI);
       ctx.stroke();
     }
 
-    // Sparks and vapour rise out of the neck and curl in the air
+    // Drops of elixir rise from the neck, hit the island and splash sideways, then fall and fade.
     const neckX = ox;
-    const neckY = oy - 13;
-    const spawn = live ? mids * 2.2 + highs * 1.5 : 0;
-    let n = Math.floor(spawn + Math.random());
-    while (n-- > 0 && P.length < 120) {
+    const neckY = oy - 14;
+    let n = live ? Math.floor(mids * 0.9 + highs * 0.6 + Math.random()) : 0;
+    while (n-- > 0 && P.length < 70) {
       P.push({
-        x: neckX + (Math.random() - 0.5) * 4,
+        x: neckX + (Math.random() - 0.5) * 3,
         y: neckY,
-        vx: (Math.random() - 0.5) * 0.5,
-        vy: -(0.7 + Math.random() * 0.9 + mids * 1.2),
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -(1.5 + Math.random() * 1.1 + mids * 1.4),
         life: 1,
         f: Math.random(),
-        size: 0.8 + Math.random() * 1.4,
+        size: 1.2 + Math.random() * 1.1,
         seed: Math.random() * 6.28,
+        hit: false,
       });
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (let i = P.length - 1; i >= 0; i--) {
       const p = P[i];
-      p.vx += Math.sin(p.y * 0.06 + t * 2 + p.seed) * 0.045;
-      p.vx *= 0.98;
+      if (!p.hit) {
+        p.vx += Math.sin(p.y * 0.08 + t * 2 + p.seed) * 0.03;
+        if (p.vy < 0 && p.y + p.vy <= islBottom + p.size && p.x > ix - 2 && p.x < ix + iw + 2) {
+          // Impact: the island dips a little and the drop breaks into two side splashes.
+          p.hit = true;
+          p.y = islBottom + p.size;
+          isl.v -= 0.25 * (p.note ? 3 : 1);
+          const dir = p.x < ix + iw / 2 ? -1 : 1;
+          p.vx = dir * (0.9 + Math.random() * 1.2);
+          p.vy = 0.2 + Math.random() * 0.5;
+          if (P.length < 90) {
+            P.push({ x: p.x, y: p.y, vx: -dir * (0.5 + Math.random() * 0.9), vy: 0.1 + Math.random() * 0.4, life: 0.8, f: p.f, size: p.size * 0.7, seed: p.seed, hit: true });
+          }
+        }
+      } else {
+        p.vy += 0.07;
+        p.vx *= 0.985;
+      }
       p.x += p.vx;
       p.y += p.vy;
-      p.vy *= 0.993;
-      p.life -= p.note ? 0.009 : 0.016;
-      if (p.life <= 0 || p.y < -10) {
+      p.life -= p.hit ? 0.022 : p.note ? 0.006 : 0.009;
+      if (p.life <= 0 || p.y > H || p.y < -10) {
         P.splice(i, 1);
         continue;
       }
-      const a = Math.min(1, p.life * 1.4) * fade;
+      const a = Math.min(1, p.life * 1.3) * fade * (dark ? 0.9 : 0.8);
+      ctx.fillStyle = acSpectrumColor(p.f, a);
       if (p.note) {
-        ctx.font = `${Math.round(11 + p.size * 3)}px "Segoe UI Symbol", sans-serif`;
-        ctx.fillStyle = acSpectrumColor(p.f, a);
+        ctx.font = `${Math.round(12 + p.size * 3)}px "Segoe UI Symbol", sans-serif`;
         ctx.fillText(p.note, p.x, p.y);
       } else {
-        ctx.fillStyle = acSpectrumColor(p.f, a);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (0.5 + p.life * 0.6), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size * (0.6 + p.life * 0.4), 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    ctx.globalCompositeOperation = "source-over";
   },
 
   onAudioBeat(strength) {
@@ -20529,12 +20575,12 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       }
     }
     if (this.settings.dockCollapsed) {
-      (this._auraRings || (this._auraRings = [])).push({ r: 26, a: 0.75 * strength + 0.2, s: strength });
-      if (this._auraRings.length > 6) this._auraRings.shift();
-      this.splashFlask(0.45 + strength * 0.6);
+      (this._auraRings || (this._auraRings = [])).push({ r: 0, a: 0.5 + strength * 0.5, s: strength });
+      if (this._auraRings.length > 4) this._auraRings.shift();
+      this.splashFlask(0.4 + strength * 0.5);
       const parts = this._auraParts || (this._auraParts = []);
-      if (strength > 0.55 && Math.random() < 0.6 && parts.length < 120) {
-        parts.push({ x: 85 + (Math.random() - 0.5) * 6, y: 155, vx: (Math.random() - 0.5) * 0.8, vy: -1.3, life: 1, f: Math.random(), size: Math.random(), seed: Math.random() * 6.28, note: Math.random() < 0.5 ? "♪" : "♫" });
+      if (strength > 0.5 && Math.random() < 0.45 && parts.length < 90) {
+        parts.push({ x: 85 + (Math.random() - 0.5) * 4, y: 146, vx: (Math.random() - 0.5) * 0.4, vy: -2.2, life: 1, f: Math.random(), size: Math.random(), seed: Math.random() * 6.28, note: Math.random() < 0.5 ? "♪" : "♫", hit: false });
       }
     }
   },
