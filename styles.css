@@ -15475,22 +15475,28 @@ html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[da
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered p, .markdown-rendered li, .cm-line) {
   letter-spacing: 0;
 }
-/* Book page: a sheet of real page width, so the desk shows around it.
-   "Full" width would stretch one sheet across 2000 px; a book page stays readable instead. */
+/* Text width follows the plugin's width mode (Book / Wide / Expanded / Full) and also drives the
+   line-width variables of themes such as Minimal, which otherwise keep lines at about 480 px. */
+body.artcraft-theme-active { --ac-text: 760px; }
+body.artcraft-theme-active.artcraft-width-wide { --ac-text: 1000px; }
+body.artcraft-theme-active.artcraft-width-expanded { --ac-text: 1180px; }
+body.artcraft-theme-active.artcraft-width-full { --ac-text: 100%; }
+html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] {
+  --file-line-width: var(--ac-text);
+  --line-width: var(--ac-text);
+  --line-width-wide: var(--ac-text);
+  --max-width: 100%;
+}
+/* Book page: the sheet is the text width plus margins, so the desk shows around it.
+   In Full width the sheet fills the pane with a small border of desk. */
 html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
   width: calc(100% - 48px);
-  max-width: 900px;
+  max-width: calc(var(--ac-text, 760px) + 140px);
   margin-left: auto;
   margin-right: auto;
 }
-html body.artcraft-book-spread.artcraft-width-wide.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
-  max-width: 1140px;
-}
-html body.artcraft-book-spread.artcraft-width-expanded.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
-  max-width: 1280px;
-}
-html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer .cm-content, .markdown-preview-sizer > div) {
-  max-width: 100%;
+html body.artcraft-book-spread.artcraft-width-full.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
+  max-width: calc(100% - 48px);
 }
 html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] :is(.cm-s-obsidian .cm-line, .markdown-preview-view p, .markdown-preview-view li) {
   letter-spacing: 0;
