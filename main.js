@@ -4497,6 +4497,36 @@ class AlchemyFlowPlugin extends Plugin {
       }
     }
 
+    // Strategy A2: modern Electron loopback. getDisplayMedia only works when the main process has a
+    // display-media handler, so one is set for this single request and removed right after.
+    if (!stream && typeof navigator.mediaDevices.getDisplayMedia === "function") {
+      let ses = null;
+      try {
+        const remote = window.require("electron").remote;
+        ses = remote && remote.session && remote.session.defaultSession;
+        if (ses && typeof ses.setDisplayMediaRequestHandler === "function") {
+          ses.setDisplayMediaRequestHandler((req, cb) => {
+            remote.desktopCapturer
+              .getSources({ types: ["screen"] })
+              .then((src) => cb(src && src[0] ? { video: src[0], audio: "loopback" } : {}))
+              .catch(() => cb({}));
+          });
+          stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: { width: 32, height: 32, frameRate: 1 } });
+          if (stream && stream.getAudioTracks().length === 0) {
+            stream.getTracks().forEach((tr) => tr.stop());
+            stream = null;
+          }
+        } else ses = null;
+      } catch (e) {
+        // "Could not start audio source" is a known Chromium/Electron limit when the speakers are a USB device.
+        this._loopbackError = e && e.message;
+        stream = null;
+      }
+      try {
+        if (ses) ses.setDisplayMediaRequestHandler(null);
+      } catch (e) {}
+    }
+
     // Strategy B: Chromium getDisplayMedia with systemAudio: "include"
     if (!stream && typeof navigator.mediaDevices.getDisplayMedia === "function") {
       try {
@@ -4556,6 +4586,17 @@ class AlchemyFlowPlugin extends Plugin {
           )
       );
       if (!dev) return null;
+      // "Stereo Mix" only hears the sound card it belongs to. When music plays through other speakers
+      // (USB headset, monitor, Bluetooth) it records silence, so it is skipped and the user is told why.
+      const out = devices.find((d) => d.kind === "audiooutput" && d.deviceId === "default");
+      const isHardwareMix = /stereo mix|стерео микшер|what u hear|смеситель/i.test(dev.label || "");
+      if (isHardwareMix && out && out.groupId && dev.groupId && out.groupId !== dev.groupId) {
+        this._loopbackMismatch = {
+          input: (dev.label || "").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, ""),
+          output: (out.label || "").replace(/^Default - /, "").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, ""),
+        };
+        return null;
+      }
       return await navigator.mediaDevices.getUserMedia({
         audio: { deviceId: { exact: dev.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
         video: false,
@@ -4606,7 +4647,18 @@ class AlchemyFlowPlugin extends Plugin {
     this.stopAudioCapture(true);
     const seq = (this.captureSeq = (this.captureSeq || 0) + 1);
     const isRu = (this.settings.uiLanguage || "en") === "ru";
+    this._loopbackMismatch = null;
     let stream = (await this.openSystemLoopbackStream()) || (await this.openLoopbackInputDeviceStream());
+    if (!stream && this._loopbackMismatch && !silent) {
+      const m = this._loopbackMismatch;
+      new Notice(
+        isRu
+          ? `Эквалайзер не слышит музыку ПК.\n\nЗвук идёт в «${m.output}», а Windows отдаёт программам только «${m.input}» другой звуковой карты, и там тишина. Захват звука USB-наушников Obsidian (Electron) не поддерживает.\n\nКак включить:\n• выведите звук на колонки или монитор (не USB), или\n• поставьте бесплатный VB-Cable и выберите его в Sonic Studio.`
+          : `The equalizer can't hear your PC music.\n\nSound plays through "${m.output}", but Windows only gives apps "${m.input}" of another sound card, which is silent. Obsidian (Electron) cannot capture USB headset output.\n\nTo fix it:\n• play sound through speakers or the monitor (not USB), or\n• install the free VB-Cable and pick it in Sonic Studio.`,
+        20000
+      );
+      return false;
+    }
     if (stream && (seq !== this.captureSeq || this._unloaded)) {
       stream.getTracks().forEach((tr) => tr.stop());
       return false;
