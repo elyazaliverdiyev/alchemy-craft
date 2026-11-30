@@ -2759,7 +2759,10 @@ class AlchemySonicStudioModal extends Modal {
       { id: "bars", name: isRu ? "03 // Ризограф и Штампы" : "03 // Craft Risograph Stamps", icon: SICRAFT_SVGS.eqBars },
       { id: "wave", name: isRu ? "04 // Чернильная Лента" : "04 // Botanical Ink Ribbon", icon: SICRAFT_SVGS.eqWave },
       { id: "orb", name: isRu ? "05 // Бумажное Оригами" : "05 // Origami Topography", icon: SICRAFT_SVGS.eqOrigami },
-      { id: "ferro", name: isRu ? "06 // Струны Архитектора" : "06 // Harmonic Strings", icon: SICRAFT_SVGS.eqStrings }
+      { id: "ferro", name: isRu ? "06 // Струны Архитектора" : "06 // Harmonic Strings", icon: SICRAFT_SVGS.eqStrings },
+      { id: "aurora", name: isRu ? "07 // Северное сияние" : "07 // Aurora", icon: SICRAFT_SVGS.eqWave },
+      { id: "fountain", name: isRu ? "08 // Фонтан искр" : "08 // Ember Fountain", icon: SICRAFT_SVGS.eqBars },
+      { id: "neon", name: isRu ? "09 // Неоновое зеркало" : "09 // Neon Mirror", icon: SICRAFT_SVGS.eqBars }
     ];
 
     const recipes = [
@@ -3154,6 +3157,7 @@ class AlchemyFlowPlugin extends Plugin {
     this.setupQuestWordTracking();
     this.setupV57Features();
     this.setupReadingProgress();
+    this.setupLiveEqFx();
     this.addCommand({ id: "open-view-panel", name: "Open View panel (text size, style, width, page)", callback: () => this.openViewPanel() });
     this.addRibbonIcon("type", "Alchemy Craft: how notes look", () => this.openViewPanel());
     // A yearly Gumroad membership is re-checked at most once a week, 20 s after start-up.
@@ -4223,6 +4227,9 @@ class AlchemyFlowPlugin extends Plugin {
       { id: "wave", ru: "04 · Лента", en: "04 · Silk Wave" },
       { id: "orb", ru: "05 · Оригами", en: "05 · Origami" },
       { id: "ferro", ru: "06 · Струны", en: "06 · Strings" },
+      { id: "aurora", ru: "07 · Сияние", en: "07 · Aurora" },
+      { id: "fountain", ru: "08 · Искры", en: "08 · Embers" },
+      { id: "neon", ru: "09 · Неон", en: "09 · Neon" },
     ];
 
     const quickSounds = [
@@ -4843,6 +4850,9 @@ class AlchemyFlowPlugin extends Plugin {
         dna: SICRAFT_SVGS.eqMatrix,
         craft: SICRAFT_SVGS.eqCraft,
         ferro: SICRAFT_SVGS.eqStrings,
+        aurora: SICRAFT_SVGS.eqWave,
+        fountain: SICRAFT_SVGS.eqBars,
+        neon: SICRAFT_SVGS.eqBars,
       };
       iconEl.innerHTML = modeIcons[this.settings.eqMode || "craft"] || SICRAFT_SVGS.eqCraft;
     }
@@ -4855,7 +4865,7 @@ class AlchemyFlowPlugin extends Plugin {
       if (!ok) this.openSonicStudioModal();
       return;
     }
-    const modes = ["craft", "dna", "bars", "wave", "orb", "ferro"];
+    const modes = ["aurora", "neon", "fountain", "craft", "dna", "bars", "wave", "orb", "ferro"];
     const isRu = (this.settings.uiLanguage || "en") === "ru";
     const names = {
       craft: isRu ? "01 // Крафтовый Сейсмограф" : "01 // Craft Ink Seismograph",
@@ -4864,13 +4874,16 @@ class AlchemyFlowPlugin extends Plugin {
       wave: isRu ? "04 // Чернильная Лента" : "04 // Botanical Ink Ribbon",
       orb: isRu ? "05 // Бумажное Оригами" : "05 // Origami Topography",
       ferro: isRu ? "06 // Струны Архитектора" : "06 // Harmonic Strings",
+      aurora: isRu ? "07 // Северное сияние" : "07 // Aurora",
+      fountain: isRu ? "08 // Фонтан искр" : "08 // Ember Fountain",
+      neon: isRu ? "09 // Неоновое зеркало" : "09 // Neon Mirror",
     };
     const idx = modes.indexOf(this.settings.eqMode || "craft");
     const next = modes[(idx + 1) % modes.length];
     this.settings.eqMode = next;
     await this.saveSettings();
     this.updateEqualizerPillUI();
-    new Notice(`Equalizer: ${names[next]}`);
+    this.showIslandTrackCapsule(names[next]);
   }
   // --- 4. 1-CLICK SWISS BENTO QUOTE CARD EXPORTER ---
   async exportSelectionAsBentoCard() {
@@ -14553,6 +14566,9 @@ class AlchemyFlowPlugin extends Plugin {
             { value: "wave", ru: "04 // Чернильная Лента", en: "04 // Botanical Ink Ribbon" },
             { value: "orb", ru: "05 // Бумажное Оригами", en: "05 // Origami Topography" },
             { value: "ferro", ru: "06 // Струны Архитектора", en: "06 // Harmonic Strings" },
+            { value: "aurora", ru: "07 // Северное сияние", en: "07 // Aurora" },
+            { value: "fountain", ru: "08 // Фонтан искр", en: "08 // Ember Fountain" },
+            { value: "neon", ru: "09 // Неоновое зеркало", en: "09 // Neon Mirror" },
           ],
           this.settings.eqMode || "craft",
           async (val) => {
@@ -16283,6 +16299,9 @@ class AlchemyFlowSettingTab extends PluginSettingTab {
           .addOption("wave", isRu ? "04 // Шёлковая Лента" : "04 // Silk Ribbon")
           .addOption("orb", isRu ? "05 // Оригами" : "05 // Origami")
           .addOption("ferro", isRu ? "06 // Струны" : "06 // Strings")
+          .addOption("aurora", isRu ? "07 // Северное сияние" : "07 // Aurora")
+          .addOption("fountain", isRu ? "08 // Фонтан искр" : "08 // Ember Fountain")
+          .addOption("neon", isRu ? "09 // Неоновое зеркало" : "09 // Neon Mirror")
           .setValue(this.plugin.settings.eqMode || "craft")
           .onChange(async (val) => {
             this.plugin.settings.eqMode = val;
@@ -20171,6 +20190,412 @@ class AcViewModal extends Modal {
   }
 }
 
+
+// =========================================================================
+// 5.7.6: LIVE EQUALIZER EFFECTS, A FLASK THAT DANCES TO THE MUSIC, CLEAR CONTROLS
+// Three new equalizer styles (Aurora, Ember fountain, Neon mirror). When the dock is collapsed and
+// something is playing, the flask keeps the music visible: a ring spectrum around it, sparks and notes
+// rising from the neck, a ring on every beat and liquid that splashes with the bass.
+// Everything runs only while sound is live; in silence it stops and costs nothing.
+// =========================================================================
+const AC_EQ_EXTRA = ["aurora", "fountain", "neon"];
+const AC_EQ_SHORT = {
+  craft: ["Сейсмограф", "Seismograph"],
+  dna: ["Матрица", "Matrix"],
+  bars: ["Штампы", "Stamps"],
+  wave: ["Лента", "Ribbon"],
+  orb: ["Оригами", "Origami"],
+  ferro: ["Струны", "Strings"],
+  aurora: ["Северное сияние", "Aurora"],
+  fountain: ["Фонтан искр", "Ember fountain"],
+  neon: ["Неоновое зеркало", "Neon mirror"],
+};
+// Spectrum colours from bass to treble: matcha green, teal, gold, coral, violet.
+const AC_SPECTRUM = [
+  [105, 189, 40],
+  [16, 185, 129],
+  [245, 158, 11],
+  [244, 114, 94],
+  [168, 85, 247],
+];
+function acSpectrumColor(f, a) {
+  const x = Math.max(0, Math.min(0.999, f)) * (AC_SPECTRUM.length - 1);
+  const i = Math.floor(x);
+  const k = x - i;
+  const c0 = AC_SPECTRUM[i];
+  const c1 = AC_SPECTRUM[i + 1];
+  const r = Math.round(c0[0] + (c1[0] - c0[0]) * k);
+  const g = Math.round(c0[1] + (c1[1] - c0[1]) * k);
+  const b = Math.round(c0[2] + (c1[2] - c0[2]) * k);
+  return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
+const _acOrigRenderEq = AlchemyFlowPlugin.prototype.renderEqualizerFrame;
+const _acOrigBeat = AlchemyFlowPlugin.prototype.onAudioBeat;
+const _acOrigIsland = AlchemyFlowPlugin.prototype.showIslandTrackCapsule;
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  eqLevels() {
+    const out = this._eqLv || (this._eqLv = new Float32Array(16));
+    const s = this.eqSmooth;
+    for (let i = 0; i < 16; i++) out[i] = s ? Math.max(0, Math.min(1, (s[i] - 2) / 16)) : 0;
+    return out;
+  },
+
+  renderEqualizerFrame() {
+    _acOrigRenderEq.call(this);
+    const mode = this.settings.eqMode;
+    // The original draw resting skip leaves the canvas alone after 46 silent frames; so do the extras.
+    if (this.eqCanvas && AC_EQ_EXTRA.includes(mode) && (this.eqRestFrames || 0) <= 46) this.drawExtraEq(mode);
+    this.renderFlaskAura();
+  },
+
+  drawExtraEq(mode) {
+    const ctx = this.eqCanvas.getContext("2d");
+    const ew = 62;
+    const eh = 20;
+    const sc = this.eqCanvas.width / ew;
+    ctx.setTransform(sc, 0, 0, sc, 0, 0);
+    ctx.clearRect(0, 0, ew, eh);
+    const lv = this.eqLevels();
+    const ph = this.eqPhase || 0;
+    const flash = (this._beatFlash = Math.max(0, (this._beatFlash || 0) * 0.86));
+    const at = (x) => {
+      const f = (x / ew) * 15;
+      const i = Math.floor(f);
+      const k = f - i;
+      return lv[i] * (1 - k) + lv[Math.min(15, i + 1)] * k;
+    };
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    if (mode === "aurora") {
+      // Three curtains of light, each following the spectrum, drifting at its own speed.
+      const ribbons = [
+        { c: [105, 189, 40], sp: 1, off: 0, lift: 0 },
+        { c: [45, 212, 191], sp: 1.35, off: 2.1, lift: 2 },
+        { c: [168, 85, 247], sp: 0.8, off: 4.2, lift: 4 },
+      ];
+      ribbons.forEach((r) => {
+        const pts = [];
+        for (let x = 0; x <= ew; x += 2) {
+          const a = at(x);
+          const y = 13 - r.lift * 0.5 + Math.sin(x * 0.17 + ph * r.sp + r.off) * (1.2 + a * 3.2) - a * 7 - flash * 2;
+          pts.push([x, y]);
+        }
+        const g = ctx.createLinearGradient(0, 0, 0, eh);
+        g.addColorStop(0, `rgba(${r.c[0]},${r.c[1]},${r.c[2]},0.75)`);
+        g.addColorStop(1, `rgba(${r.c[0]},${r.c[1]},${r.c[2]},0)`);
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.lineTo(ew, eh);
+        ctx.lineTo(0, eh);
+        ctx.closePath();
+        ctx.fillStyle = g;
+        ctx.globalAlpha = 0.55;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.strokeStyle = `rgba(${Math.min(255, r.c[0] + 80)},${Math.min(255, r.c[1] + 60)},${Math.min(255, r.c[2] + 60)},0.95)`;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      });
+      // A few stars that twinkle with the treble
+      const hi = (lv[12] + lv[13] + lv[14] + lv[15]) / 4;
+      for (let i = 0; i < 7; i++) {
+        const tw = 0.25 + 0.75 * Math.abs(Math.sin(ph * 1.7 + i * 2.3)) * (0.3 + hi);
+        ctx.fillStyle = `rgba(255,250,230,${(tw * 0.8).toFixed(2)})`;
+        ctx.fillRect((i * 9.3 + 3) % ew, 1 + ((i * 5) % 5), 0.8, 0.8);
+      }
+    } else if (mode === "fountain") {
+      // Embers shoot up from the frequency they belong to, then fall back under gravity.
+      const P = this._eqParts || (this._eqParts = []);
+      for (let i = 0; i < 16; i++) {
+        const a = lv[i];
+        if (a > 0.12 && Math.random() < a * 0.55 && P.length < 160) {
+          P.push({ x: 2 + i * 3.8 + Math.random() * 2, y: eh - 1, vx: (Math.random() - 0.5) * 0.35, vy: -(0.35 + a * 1.05 + Math.random() * 0.2), life: 1, f: i / 15 });
+        }
+      }
+      for (let i = P.length - 1; i >= 0; i--) {
+        const p = P[i];
+        p.vy += 0.045;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.028;
+        if (p.life <= 0 || p.y > eh + 1) {
+          P.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = acSpectrumColor(p.f, p.life);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 0.55 + p.life * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Glowing floor of the spectrum
+      for (let i = 0; i < 16; i++) {
+        ctx.fillStyle = acSpectrumColor(i / 15, 0.35 + lv[i] * 0.65);
+        ctx.fillRect(2 + i * 3.8, eh - 1.4 - lv[i] * 2.5, 3, 1.4 + lv[i] * 2.5);
+      }
+    } else if (mode === "neon") {
+      // Mirrored neon bars around a centre line that flashes on every beat.
+      const mid = eh / 2;
+      const peaks = this._neonPeaks || (this._neonPeaks = new Float32Array(16));
+      ctx.shadowBlur = 3;
+      for (let i = 0; i < 16; i++) {
+        const a = lv[i];
+        peaks[i] = Math.max(a, peaks[i] - 0.025);
+        const h = 0.6 + a * (mid - 1.2);
+        const x = 1.6 + i * 3.75;
+        const col = acSpectrumColor(i / 15, 0.95);
+        ctx.shadowColor = col;
+        const g = ctx.createLinearGradient(0, mid - h, 0, mid);
+        g.addColorStop(0, col);
+        g.addColorStop(1, "rgba(34,211,238,0.9)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x, mid - h, 2.4, h);
+        ctx.globalAlpha = 0.38;
+        ctx.fillRect(x, mid, 2.4, h * 0.8);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.fillRect(x, mid - 0.6 - peaks[i] * (mid - 1.2) - 0.8, 2.4, 0.6);
+      }
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = `rgba(255,255,255,${(0.25 + flash * 0.75).toFixed(2)})`;
+      ctx.fillRect(0, mid - 0.25, ew, 0.5);
+    }
+    ctx.restore();
+  },
+
+  // --- Collapsed flask: the music stays visible ---
+  renderFlaskAura() {
+    const live = !!(this.desktopAudioNodes || this.ambientNodes);
+    const collapsed = !!this.settings.dockCollapsed && this.dockEl && this.dockEl.isConnected;
+    const lv = this.eqLevels();
+    let bass = 0;
+    let mids = 0;
+    let highs = 0;
+    for (let i = 0; i < 4; i++) bass += lv[i] / 4;
+    for (let i = 4; i < 10; i++) mids += lv[i] / 6;
+    for (let i = 10; i < 16; i++) highs += lv[i] / 6;
+    const energy = bass + mids + highs;
+    const P = this._auraParts || (this._auraParts = []);
+    const R = this._auraRings || (this._auraRings = []);
+    this._auraLevel = Math.max(energy > 0.03 ? 1 : 0, (this._auraLevel || 0) * 0.94);
+    const show = collapsed && this.settings.flaskAura !== false && (live || P.length || R.length) && this._auraLevel > 0.02;
+    let cv = this._auraCanvas;
+    if (!show) {
+      if (cv) cv.style.display = "none";
+      return;
+    }
+    const W = 170;
+    const H = 230;
+    if (!cv || !cv.isConnected) {
+      cv = this._auraCanvas = document.createElement("canvas");
+      cv.className = "artcraft-flask-aura";
+      cv.width = W * 2;
+      cv.height = H * 2;
+      cv.style.width = W + "px";
+      cv.style.height = H + "px";
+      document.body.appendChild(cv);
+    }
+    const rect = this.dockEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const ox = W / 2;
+    const oy = H - 60;
+    cv.style.display = "block";
+    cv.style.transform = `translate(${Math.round(cx - ox)}px, ${Math.round(cy - oy)}px)`;
+
+    // Liquid inside the flask follows the bass and mids
+    const st = this._flaskHydroState;
+    if (st && energy > 0.05) {
+      st.splashAmp = Math.max(st.splashAmp, bass * 0.95);
+      st.hoverHeat = Math.max(st.hoverHeat, mids * 1.3);
+      this.wakeFlaskHydroLoop();
+    }
+
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // Additive light glows on a dark theme but washes out to white on a light one.
+    const dark = document.body.classList.contains("theme-dark");
+    const blend = dark ? "lighter" : "source-over";
+    ctx.globalCompositeOperation = blend;
+    const t = (this._auraT = (this._auraT || 0) + 0.033);
+    const fade = this._auraLevel;
+
+    // Soft glow that breathes with the bass
+    const glowR = 22 + bass * 26;
+    const g = ctx.createRadialGradient(ox, oy, 4, ox, oy, glowR);
+    g.addColorStop(0, `rgba(160,230,90,${(0.22 + bass * 0.35) * fade})`);
+    g.addColorStop(1, "rgba(160,230,90,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(ox, oy, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fan spectrum over the flask: bass on both sides, treble at the top. Only the upper half, so the
+    // status bar below stays readable.
+    const N = 29;
+    const ring = 25 + bass * 3;
+    ctx.lineCap = "round";
+    ctx.lineWidth = 2.1;
+    for (let i = 0; i < N; i++) {
+      const half = i <= (N - 1) / 2 ? i : N - 1 - i;
+      const f = half / ((N - 1) / 2);
+      const a = lv[Math.min(15, Math.round(f * 15))];
+      const len = 1.5 + a * 15;
+      const ang = Math.PI * 1.06 + (i / (N - 1)) * Math.PI * 0.88;
+      const c = Math.cos(ang);
+      const s = Math.sin(ang);
+      ctx.strokeStyle = acSpectrumColor(f, (dark ? 0.35 + a * 0.65 : 0.55 + a * 0.45) * fade);
+      ctx.beginPath();
+      ctx.moveTo(ox + c * ring, oy + s * ring);
+      ctx.lineTo(ox + c * (ring + len), oy + s * (ring + len));
+      ctx.stroke();
+    }
+
+    // Beat rings
+    for (let i = R.length - 1; i >= 0; i--) {
+      const r = R[i];
+      r.r += 1.6 + r.s * 1.4;
+      r.a -= 0.035;
+      if (r.a <= 0) {
+        R.splice(i, 1);
+        continue;
+      }
+      ctx.strokeStyle = `rgba(217,150,30,${(r.a * fade).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(ox, oy, r.r, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.stroke();
+    }
+
+    // Sparks and vapour rise out of the neck and curl in the air
+    const neckX = ox;
+    const neckY = oy - 13;
+    const spawn = live ? mids * 2.2 + highs * 1.5 : 0;
+    let n = Math.floor(spawn + Math.random());
+    while (n-- > 0 && P.length < 120) {
+      P.push({
+        x: neckX + (Math.random() - 0.5) * 4,
+        y: neckY,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: -(0.7 + Math.random() * 0.9 + mids * 1.2),
+        life: 1,
+        f: Math.random(),
+        size: 0.8 + Math.random() * 1.4,
+        seed: Math.random() * 6.28,
+      });
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i];
+      p.vx += Math.sin(p.y * 0.06 + t * 2 + p.seed) * 0.045;
+      p.vx *= 0.98;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy *= 0.993;
+      p.life -= p.note ? 0.009 : 0.016;
+      if (p.life <= 0 || p.y < -10) {
+        P.splice(i, 1);
+        continue;
+      }
+      const a = Math.min(1, p.life * 1.4) * fade;
+      if (p.note) {
+        ctx.font = `${Math.round(11 + p.size * 3)}px "Segoe UI Symbol", sans-serif`;
+        ctx.fillStyle = acSpectrumColor(p.f, a);
+        ctx.fillText(p.note, p.x, p.y);
+      } else {
+        ctx.fillStyle = acSpectrumColor(p.f, a);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.5 + p.life * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+  },
+
+  onAudioBeat(strength) {
+    _acOrigBeat.call(this, strength);
+    this._beatFlash = Math.max(this._beatFlash || 0, strength);
+    if (this.settings.eqMode === "fountain" && this._eqParts) {
+      for (let i = 0; i < 14; i++) {
+        this._eqParts.push({ x: 31 + (Math.random() - 0.5) * 6, y: 19, vx: (Math.random() - 0.5) * 1.3, vy: -(0.9 + Math.random() * 0.9) * strength - 0.4, life: 1, f: Math.random() });
+      }
+    }
+    if (this.settings.dockCollapsed) {
+      (this._auraRings || (this._auraRings = [])).push({ r: 26, a: 0.75 * strength + 0.2, s: strength });
+      if (this._auraRings.length > 6) this._auraRings.shift();
+      this.splashFlask(0.45 + strength * 0.6);
+      const parts = this._auraParts || (this._auraParts = []);
+      if (strength > 0.55 && Math.random() < 0.6 && parts.length < 120) {
+        parts.push({ x: 85 + (Math.random() - 0.5) * 6, y: 155, vx: (Math.random() - 0.5) * 0.8, vy: -1.3, life: 1, f: Math.random(), size: Math.random(), seed: Math.random() * 6.28, note: Math.random() < 0.5 ? "♪" : "♫" });
+      }
+    }
+  },
+
+  // --- The label above the equalizer: what is playing, which effect, and what each click does ---
+  eqSourceLabel() {
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const n = this.desktopAudioNodes;
+    if (n && n.type === "system") return isRu ? "Звук ПК" : "PC audio";
+    if (n && n.type === "mic") return isRu ? "Микрофон" : "Microphone";
+    if (this.ambientNodes) {
+      const s = AMBIENT_SOUNDSCAPES.find((x) => x.id === this.settings.ambientSound);
+      return s ? (isRu ? s.ru : s.en) : isRu ? "Звуки плагина" : "Plugin sounds";
+    }
+    return isRu ? "Эквалайзер выключен" : "Equalizer is off";
+  },
+
+  showIslandTrackCapsule(trackName, iconSvg, volPct, morphOpts = null) {
+    _acOrigIsland.call(this, trackName, iconSvg, volPct, morphOpts);
+    const island = this.eqWrap && this.eqWrap.querySelector(".artcraft-island-capsule");
+    if (!island) return;
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const live = !!(this.desktopAudioNodes || this.ambientNodes);
+    // The % badge is the volume of the plugin's own sounds; it means nothing for PC audio or the mic.
+    if (!this.ambientNodes && volPct === undefined) island.querySelector(".island-vol-badge")?.remove();
+    const mode = this.settings.eqMode || "craft";
+    const eff = AC_EQ_SHORT[mode] ? AC_EQ_SHORT[mode][isRu ? 0 : 1] : mode;
+    const hint = island.createDiv({ cls: "island-hint" });
+    hint.textContent = live
+      ? isRu
+        ? `Эффект: ${eff}  ·  клик: следующий  ·  ПКМ: меню  ·  2 клика: выкл`
+        : `Effect: ${eff}  ·  click: next  ·  right-click: menu  ·  double-click: off`
+      : isRu
+      ? "клик: слушать звук ПК  ·  ПКМ: меню и звуки"
+      : "click: listen to PC audio  ·  right-click: menu and sounds";
+    island.classList.add("has-hint");
+    if (this.eqWrap && !this.eqWrap._acLeaveWired) {
+      this.eqWrap._acLeaveWired = true;
+      this.eqWrap.addEventListener("mouseleave", () => {
+        setTimeout(() => {
+          const isl = this.eqWrap && this.eqWrap.querySelector(".artcraft-island-capsule");
+          if (isl && !this.eqWrap.matches(":hover")) isl.classList.remove("is-visible");
+        }, 500);
+      });
+    }
+  },
+
+  setupLiveEqFx() {
+    this.registerDomEvent(document, "mouseover", (e) => {
+      const pill = e.target && e.target.closest && e.target.closest(".artcraft-dock-eq-pill");
+      if (!pill || pill !== this.eqWrap) return;
+      if (e.relatedTarget && pill.contains(e.relatedTarget)) return;
+      if (e.target.closest(".artcraft-island-capsule")) return;
+      this.showIslandTrackCapsule(this.eqSourceLabel());
+    });
+    this.register(() => {
+      if (this._auraCanvas) this._auraCanvas.remove();
+      this._auraCanvas = null;
+    });
+  },
+});
 
 module.exports = AlchemyFlowPlugin;
 
