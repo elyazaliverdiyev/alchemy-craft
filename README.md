@@ -2,7 +2,21 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.6.0. MIT License.
+Version 5.5.0. MIT License.
+
+## What's new in 5.7.0
+
+- **Quest Journal.** XP for what you actually do in the vault: closed tasks, words written, focus minutes. Three daily quests, a weekly boss, a day streak and 13 achievements. Re-ticking the same task on the same day earns nothing.
+- **Anchor in Bitcoin.** Any journal entry can be timestamped through OpenTimestamps: only its SHA-256 fingerprint is sent. The `.txt` and `.ots` files in `Alchemy Craft/Proofs` can be checked on opentimestamps.org.
+- **Share cards.** "Share my week" / "Share my month" draws a 1080×1350 card (level, streak, tasks, words, focus hours, activity bars, badges), saves it to `Alchemy Craft/Cards` and copies it to the clipboard.
+- **Note styles.** Book, Magazine, Minimal, Notebook and Night, in reading view and Live Preview.
+- **Presets.** A new user picks Reader, Focus or Life as a game on first start; anyone can switch with the command "Choose a preset".
+- **Folder colours.** Right-click a folder → Folder colour.
+- **Copy note as AI context.** Path, properties, tags, outline, tasks, links in and out and the text, in one block for Claude, ChatGPT or Cursor.
+- **Payments.** Gumroad (card, PayPal) next to crypto; crypto checks now verify token and amount.
+- **Lighter.** The breathing spine, spine materials and the stack of sheets are gone; decorative animations run only under the pointer; the dock flask sleeps when still. Measured on a 14,800-word note: Obsidian went from about 178% of one core to about 2%.
+- **Quieter.** Five main buttons in the tool row (the rest slide out on hover); colours, undo and redo appear in the dock only while a pen tool is on.
+- **Fixes.** Graph no longer restarts its physics every 1.2 s; the equalizer no longer mutes audio and video in notes; six windows no longer lose the last seconds of typing; Creator Studio opens; the Pro test drive can no longer unlock Pro for good.
 
 ## Install
 
@@ -11,7 +25,7 @@ Version 5.6.0. MIT License.
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
-## What's new in 5.6.0
+## What's new in 5.5.0
 
 ### The page
 
@@ -68,18 +82,34 @@ Under every note, related notes hang as slips of paper tied by threads to the cu
 
 - Removed: "any text of 6 characters", "anything starting with IV / VIP- / AC-PRO-", and activation on a network error.
 - Built-in promo codes are stored as SHA-256 hashes instead of readable text.
-- Transfers are checked against the author's wallet: USDT on TRON (token and amount), BNB Chain and Solana (recipient). Before, any successful BNB Chain transaction by anyone was accepted.
+- Transfers are checked against the author's wallet, token and amount: USDT on TRON, USDT or USDC on BNB Chain and Solana.
 - A paid @CryptoBot invoice must cover the price of the chosen tier.
-- Still open, and only a server can close it: a public transaction can be reused by another person, offline keys and promo codes can be shared, and `isPro` lives in `data.json`.
+- Gumroad licence keys are checked with Gumroad; a refunded or charged-back purchase is refused, and one key works on up to 3 devices.
+- Offline `ACPRO-` keys are no longer accepted: anyone could compute them from the plugin file.
+- Still open, and only a server can close it: a public crypto transaction can be reused by another person, promo codes can be shared, and `isPro` lives in `data.json`.
 
 ## Network use and payments
 
-The plugin works offline. It connects to the network only for the optional Pro purchase:
+The plugin works offline. It connects to the network only when you start the optional Pro purchase yourself:
 
+- `api.gumroad.com`: checking a Gumroad licence key you paste, and once a week whether a yearly membership is still active.
+- `a.pool.opentimestamps.org`: only when you press "Anchor in Bitcoin" in the Quest Journal. Only the SHA-256 fingerprint of that one entry is sent, never its text.
 - `tsnnckbvxokjmbgfeqdj.supabase.co`: creating a @CryptoBot invoice, checking a paid invoice, redeeming a code.
 - `api.trongrid.io`, `bsc-dataseed.binance.org`, `api.mainnet-beta.solana.com`: looking up a transaction hash you paste.
 
 Nothing from your notes is sent anywhere. Pro features are paid; the free part needs no account.
+
+### Payment methods and the author's wallets
+
+Pro can be bought with a card or PayPal on Gumroad, or paid in crypto. Crypto payments go to these wallets of the author, shown in the Pro window only after you choose that method:
+
+| Network | Accepted | Address |
+|---|---|---|
+| TRON (TRC-20) | USDT | `TLR1QhncMJghepCyPPNDZodUxWtEjs8Qjy` |
+| BNB Chain (BEP-20) | USDT, USDC | `0x5df707dda91477fc7c7563f683030da9d6cde7e2` |
+| Solana | USDT, USDC | `7vffsVxUZbBj3iLhagyaP8qCE7pKybYrxmnHX9xdCKCs` |
+
+The plugin never sends a payment by itself and never asks for a wallet, seed phrase or private key. It only reads a public transaction you paste and checks that it paid the chosen tier to one of the addresses above.
 
 ## Known limits
 
@@ -87,7 +117,7 @@ Nothing from your notes is sent anywhere. Pro features are paid; the free part n
 - System audio for the equalizer is a Windows feature.
 - The page stays light in Obsidian's dark theme; the plugin has no dark page yet.
 - The key sentence marker works in reading view only. The related notes block works in reading view and in Live Preview.
-- `CHANGES-5.6.0.md` lists what was checked, what was not, and what is left for the author.
+- `CHANGES-5.5.0.md` lists what was checked, what was not, and what is left for the author.
 
 ## License
 
@@ -152,22 +182,3 @@ Measured in Obsidian 1.8.10 on Windows, one note open, nothing playing:
 - **4.9.0**: 365-day activity map; quest log with an optional test-network record; Creator Studio; 60-second Pro preview.
 - **4.8.2**: paragraph cards; Night Light compensation; graph styling; quest log; energy tracker; sketchpad.
 - **4.3.4**: focus presets; margin stickers; two-column spread; reading stamp.
-
-## What's New in v5.6.0 — Argon Cinematic Physics & Zero-Slop Audit
-
-1. **Verlet Flask Hydrodynamics & Living Familiar (Canvas 2D)**:
-   - Real-time 1D spring-wave fluid simulation (`initArgonFlaskHydroEngine`) with cursor inertia, wall splashing, internal caustic light refraction, and multi-density buoyant bubbles.
-   - Procedural alchemical vapor plume on dock expand and golden/emerald vortex suction on collapse (`emitFlaskPlume`).
-   - Smooth spring-interpolated Familiar morphing: 3D paw wave, floating Cheshire grin & wink, and audio/timer-reactive ear twitches.
-2. **Wind & Scatter Dock Kinematics**:
-   - Fluid-to-interface parabolic arc trajectory with dynamic velocity motion blur and damped pendulum wind settle on expand, plus spiral vortex suction on collapse.
-3. **Dynamic Island iOS Fluid & Real-Time Spectrogram**:
-   - Jelly squash & stretch on mouse-wheel volume scrub, directional shockwave on side-button track switch, live 5-band WebAudio frequency bars, and SVG metaball gooey bridge.
-4. **Cinematic Zen Focus Camera Transition**:
-   - Optical focal depth zoom with radial atmospheric fog veil (`.artcraft-zen-atmosphere-veil`) and layout-jump-free sidebar dissolution.
-5. **Tactile Popovers (3D Tilt & Magnetic Tether)**:
-   - Elastic SVG bezier bridge connecting the active pill to Pomodoro/Focus/Equalizer popovers, paired with interactive 3D cursor tilt and specular glass glare.
-6. **Roastery Interactive Steam & Pro Key Minting Forge**:
-   - Cursor-repelled Canvas steam over the Cappuccino & Chemex hero, procedural coffee pour / crypto coin drop on tier selection, and molten gold seal forging with WebAudio chime + 3 verifiable `ACPRO-...` gift keys for Gold Patrons.
-7. **3D Hardcover Book Folio Page Curl & Parallax**:
-   - Scroll-velocity cylindrical page curl (`--book-curl-rot-y/x`), spine crease depth modulation, and cursor-driven multi-layer shadow parallax.

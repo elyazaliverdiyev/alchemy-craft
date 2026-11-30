@@ -18,6 +18,17 @@ if (!window._artcraftMouseNavBlocker) {
 
 const { Plugin, PluginSettingTab, Setting, Notice, Modal, Menu, addIcon } = require("obsidian");
 
+// 5.7 note styles: how the text of a note looks. "default" adds no body class.
+const NOTE_STYLE_IDS = ["default", "book", "magazine", "minimal", "notebook", "night"];
+const NOTE_STYLE_LABELS = {
+  default: { en: "Default", ru: "Обычный", glyph: "Aa" },
+  book: { en: "Book", ru: "Книга", glyph: "Aa" },
+  magazine: { en: "Magazine", ru: "Журнал", glyph: "Aa" },
+  minimal: { en: "Minimal", ru: "Минимал", glyph: "Aa" },
+  notebook: { en: "Notebook", ru: "Тетрадь", glyph: "Aa" },
+  night: { en: "Night", ru: "Ночь", glyph: "Aa" }
+};
+
 const DEFAULT_SETTINGS = {
   uiLanguage: "en", // "en" | "ru" | "zh" | "ja" | "es" | "de" (auto-detected on first load from Obsidian language)
   artcraftTheme: true,
@@ -102,6 +113,7 @@ const DEFAULT_SETTINGS = {
   nightLightCompensation: false,
   surfaceMode: "white", // "white" (SWISS EDITORIAL Pure White #FFFFFF) | "book" (Warm Book #FAF8F3) | "grain" (Archival Grain Paper)
   pageWidthMode: "book", // "book" (760px Classic Book) | "wide" (1080px Studio Wide) | "full" (94% Full Canvas)
+  noteStyle: "default", // 5.7 note styles: "default" | "book" | "magazine" | "minimal" | "notebook" | "night"
   bionicAnchors: false, // Saccadic Bionic Word-Root Fixation Anchors for fast wall-of-text scanning
   wasmAcceleration: true, // Embedded WebAssembly (WASM) 144 FPS Spring & Graph Physics Core
   dualCognitionBrief: true, // v5.2.0 Human x AI Dual-Cognition Executive Brief & llms.txt Compiler
@@ -1563,6 +1575,46 @@ function isValidSiCraftLicenseKey(codeStr) {
   return String(chk).padStart(4, "0") === m[4];
 }
 
+// --- Gumroad (card and PayPal payments, licence keys issued by Gumroad) ---
+// Fill both after creating the product on gumroad.com (see README, "Payments").
+// The product ID is shown in the product's Content tab, inside the "License key" block.
+// plan "1_year" is a yearly Gumroad membership: Pro stays on while the membership is active.
+const GUMROAD_PRODUCTS = [
+  { id: "60Wh8TDiG_Wv4OEreUvr-A==", plan: "lifetime", url: "https://elyaz.gumroad.com/l/nxwnrl" },
+  { id: "-b2GvlHkRcXGCMpOr1uDJw==", plan: "1_year", url: "https://elyaz.gumroad.com/l/yclzu" },
+];
+
+// Asks Gumroad about a licence key. Returns { ok, plan, uses, active, product } or null when unreachable.
+async function checkGumroadLicence(key, countUse) {
+  const { requestUrl } = require("obsidian");
+  let reached = false;
+  for (const prod of GUMROAD_PRODUCTS) {
+    let g = null;
+    try {
+      const res = await requestUrl({
+        url: "https://api.gumroad.com/v2/licenses/verify",
+        method: "POST",
+        contentType: "application/x-www-form-urlencoded",
+        body:
+          "product_id=" + encodeURIComponent(prod.id) +
+          "&license_key=" + encodeURIComponent(key) +
+          "&increment_uses_count=" + (countUse ? "true" : "false"),
+        throw: false,
+      });
+      reached = true;
+      g = res && res.json;
+    } catch (e) {
+      continue;
+    }
+    const pu = g && g.purchase;
+    if (!g || !g.success || !pu) continue;
+    const refunded = !!(pu.refunded || pu.chargebacked || pu.disputed);
+    const membershipOver = !!(pu.subscription_ended_at || pu.subscription_failed_at);
+    return { ok: true, plan: prod.plan, uses: g.uses || 0, active: !refunded && !membershipOver, product: prod.id };
+  }
+  return reached ? { ok: false } : null;
+}
+
 // --- Shared helpers ---
 // Escapes text for use inside an HTML template (element content or a quoted attribute).
 function escHtml(value) {
@@ -2942,12 +2994,14 @@ class AlchemySonicStudioModal extends Modal {
 
     // Audio input / loopback device selector (lets the user pick Stereo Mix, VB-Cable, Yeti, etc.)
     const devSelect = contentEl.querySelector("#sonic-dev-select");
-    const populateDevices = async () => {
+    // The studio re-renders after almost every click. The microphone is opened (to reveal device names)
+    // only when the user presses Refresh, not on every render.
+    const populateDevices = async (askForLabels = false) => {
       if (!devSelect || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
       try {
         let devices = await navigator.mediaDevices.enumerateDevices();
         const needLabels = devices.some((d) => d.kind === "audioinput" && !d.label);
-        if (needLabels) {
+        if (needLabels && askForLabels === true) {
           try {
             const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
             tmp.getTracks().forEach((tr) => tr.stop());
@@ -2978,7 +3032,7 @@ class AlchemySonicStudioModal extends Modal {
         }
       };
     }
-    contentEl.querySelector("#sonic-dev-refresh")?.addEventListener("click", populateDevices);
+    contentEl.querySelector("#sonic-dev-refresh")?.addEventListener("click", () => populateDevices(true));
 
     // Wire up Equalizer Modes
     contentEl.querySelectorAll(".sonic-eq-btn").forEach((btn) => {
@@ -3097,6 +3151,12 @@ class AlchemyFlowPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
     registerSicraftMenuIcons();
+    this.setupQuestWordTracking();
+    this.setupV57Features();
+    // A yearly Gumroad membership is re-checked at most once a week, 20 s after start-up.
+    window.setTimeout(() => {
+      if (!this._unloaded) this.recheckGumroadMembership();
+    }, 20000);
 
     this._unloaded = false;
     this.mode = "none"; // "none" | "laser" | "draw" | "eraser"
@@ -3198,6 +3258,88 @@ class AlchemyFlowPlugin extends Plugin {
     // drop its records when it is deleted.
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.rekeyNoteRecords(oldPath, file.path)));
     this.registerEvent(this.app.vault.on("delete", (file) => this.rekeyNoteRecords(file.path, null)));
+    this.registerDomEvent(
+      document,
+      "click",
+      (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        const linkEl = e.target && e.target.closest ? e.target.closest("a.internal-link") : null;
+        if (!linkEl) return;
+        const rawHref = (linkEl.getAttribute("data-href") || linkEl.getAttribute("href") || "").trim();
+        if (!rawHref.startsWith("#")) return;
+
+        const leafEl = linkEl.closest(".workspace-leaf");
+        const leaves = this.app.workspace.getLeavesOfType("markdown");
+        const leaf = leaves.find((l) => l.containerEl === leafEl) || this.app.workspace.activeLeaf;
+        const view = leaf && leaf.view;
+        if (!view || !view.file) return;
+
+        const cache = this.app.metadataCache.getFileCache(view.file);
+        if (!cache) return;
+
+        let targetLine = null;
+        const cleanSub = decodeURIComponent(rawHref.slice(1)).trim();
+        if (cleanSub.startsWith("^")) {
+          const bid = cleanSub.slice(1).toLowerCase();
+          const blk = cache.blocks && cache.blocks[bid];
+          if (blk && blk.position && blk.position.start) {
+            targetLine = Math.max(0, blk.position.start.line - 1);
+          }
+        } else if (cache.headings && cache.headings.length) {
+          const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+          const needle = norm(cleanSub);
+          const match =
+            cache.headings.find((h) => norm(h.heading) === needle) ||
+            cache.headings.find((h) => norm(h.heading).includes(needle));
+          if (match && match.position && match.position.start) {
+            targetLine = match.position.start.line;
+          }
+        }
+
+        if (targetLine === null) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+
+        const isPreview = typeof view.getMode === "function" && view.getMode() === "preview";
+        if (isPreview) {
+          if (view.previewMode && typeof view.previewMode.applyScroll === "function") {
+            view.previewMode.applyScroll(targetLine);
+          }
+          setTimeout(() => {
+            const root = view.contentEl && view.contentEl.querySelector(".markdown-reading-view, .markdown-preview-view");
+            if (!root) return;
+            let el = null;
+            if (cleanSub.startsWith("^")) {
+              el = root.querySelector(`[data-block-id="${cleanSub.slice(1).replace(/"/g, "")}"]`);
+            } else {
+              const hs = root.querySelectorAll("h1, h2, h3, h4, h5, h6");
+              const needle = cleanSub.toLowerCase();
+              for (const h of hs) {
+                const dh = (h.getAttribute("data-heading") || h.textContent || "").trim().toLowerCase();
+                if (dh === needle || dh.includes(needle)) {
+                  el = h;
+                  break;
+                }
+              }
+            }
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "start" });
+              el.classList.add("artcraft-bm-flash-highlight");
+              setTimeout(() => el.classList.remove("artcraft-bm-flash-highlight"), 1400);
+            }
+          }, 80);
+        } else if (view.editor) {
+          view.editor.setCursor({ line: targetLine, ch: 0 });
+          view.editor.scrollIntoView(
+            { from: { line: Math.max(0, targetLine - 1), ch: 0 }, to: { line: targetLine + 8, ch: 0 } },
+            true
+          );
+        }
+      },
+      { capture: true }
+    );
     this.registerDomEvent(document, "click", (e) => {
       if (e.target && e.target.classList && e.target.classList.contains("task-list-item-checkbox")) {
         const isChecked = e.target.checked || e.target.getAttribute("data-task") === "x";
@@ -3206,7 +3348,10 @@ class AlchemyFlowPlugin extends Plugin {
         setTimeout(() => {
           this.updateTaskProgressBar(true);
           if (isChecked && rawTaskText) {
-            this.mineQuestBlock(rawTaskText.slice(0, 120), 25, false);
+            const already = this.getQuestState().day.taskKeys.includes(rawTaskText.slice(0, 120));
+            this.recordQuestActivity("task", 1, rawTaskText);
+            // Re-ticking the same task on the same day used to earn XP again.
+            if (!already) this.mineQuestBlock(rawTaskText.slice(0, 120), 25, false);
           }
         }, 140);
       }
@@ -4568,7 +4713,9 @@ class AlchemyFlowPlugin extends Plugin {
       if (nodes.source) nodes.source.disconnect();
     } catch (e) {}
     try {
-      if (nodes.ctx && nodes.ctx.state !== "closed") nodes.ctx.close();
+      // The page-media context owns MediaElementSource nodes of <audio>/<video> in notes.
+      // Closing it would mute those elements for good, so it stays open until unload.
+      if (nodes.ctx && nodes.ctx !== this._pageMediaCtx && nodes.ctx.state !== "closed") nodes.ctx.close();
     } catch (e) {}
     this.updateEqualizerPillUI();
     if (!silent) {
@@ -4603,7 +4750,8 @@ class AlchemyFlowPlugin extends Plugin {
     } else {
       const soundToPlay = this._lastAmbientSound || "rain";
       await this.setAmbientSound(soundToPlay);
-      const soundLabel = soundToPlay === "rain" ? (isRu ? "Дождь" : "Rain") : soundToPlay === "brown" ? (isRu ? "Шум" : "Brown Noise") : (isRu ? "Гамма 40Hz" : "Gamma 40Hz");
+      const soundObj = AMBIENT_SOUNDSCAPES.find((s) => s.id === soundToPlay);
+      const soundLabel = soundObj ? (isRu ? soundObj.ru : soundObj.en) : soundToPlay;
       new Notice(isRu ? `Звук: Воспроизведение ▶ (${soundLabel})` : `Audio: Playing ▶ (${soundLabel})`, 1400);
     }
     this.updateEqualizerPillUI();
@@ -4795,10 +4943,11 @@ class AlchemyFlowPlugin extends Plugin {
         this.settings.nightLightCompensation = !this.settings.nightLightCompensation;
         await this.saveSettings();
         this.applyBodyClasses();
+        const nlRu = (this.settings.uiLanguage || "en") === "ru";
         new Notice(
           this.settings.nightLightCompensation
-            ? "Компенсация «Ночного света» Windows 11 ВКЛЮЧЕНА (Чистый алебастровый лист без желтизны)"
-            : "Компенсация «Ночного света» ВЫКЛЮЧЕНА (Тёплый архивный пергамент)"
+            ? nlRu ? "Компенсация «Ночного света» включена: страница холоднее." : "Night Light compensation on: cooler page colours."
+            : nlRu ? "Компенсация «Ночного света» выключена." : "Night Light compensation off."
         );
       },
     });
@@ -4838,6 +4987,19 @@ class AlchemyFlowPlugin extends Plugin {
         this.applyBodyClasses();
         this.updateDockUI();
       },
+    });
+
+    this.addCommand({
+      id: "cycle-note-style",
+      name: "Cycle note style",
+      callback: () => this.cycleNoteStyle(),
+    });
+    NOTE_STYLE_IDS.forEach((styleId) => {
+      this.addCommand({
+        id: "note-style-" + styleId,
+        name: "Note style: " + NOTE_STYLE_LABELS[styleId].en,
+        callback: () => this.setNoteStyle(styleId, true),
+      });
     });
 
     this.addCommand({
@@ -4991,6 +5153,56 @@ class AlchemyFlowPlugin extends Plugin {
 
   onunload() {
     this._unloaded = true;
+    // Popovers (timer, laser, draw, sound) live in document.body with document-level close handlers.
+    try {
+      this.closeAllDockPopovers();
+    } catch (e) {}
+    document.querySelectorAll(".artcraft-pomodoro-popover").forEach((el) => el.remove());
+    if (this.familiarInterval) {
+      clearInterval(this.familiarInterval);
+      this.familiarInterval = null;
+    }
+    if (this._familiarMorphTimer) {
+      clearTimeout(this._familiarMorphTimer);
+      this._familiarMorphTimer = null;
+    }
+    if (this._islandHideTimer) {
+      clearTimeout(this._islandHideTimer);
+      this._islandHideTimer = null;
+    }
+    if (this._sidebarObserver) {
+      this._sidebarObserver.disconnect();
+      this._sidebarObserver = null;
+    }
+    if (this.graphHudInterval) {
+      clearInterval(this.graphHudInterval);
+      this.graphHudInterval = null;
+    }
+    // Zen collapsed the sidebars; give them back.
+    if (this.zenMode) {
+      try {
+        if (this._zenRestoredLeft && this.app.workspace.leftSplit) this.app.workspace.leftSplit.expand();
+        if (this._zenRestoredRight && this.app.workspace.rightSplit) this.app.workspace.rightSplit.expand();
+      } catch (e) {}
+      this._zenRestoredLeft = this._zenRestoredRight = false;
+      this.zenMode = false;
+    }
+    // Graph views: drop the per-node colour patches by rebuilding the views.
+    this.restoreGraphViews();
+    // The page-media context owns <audio>/<video> sources; closing it on unload is the only safe moment.
+    if (this._pageMediaCtx) {
+      try {
+        this._pageMediaCtx.close();
+      } catch (e) {}
+      this._pageMediaCtx = null;
+      this._pageMediaAnalyser = null;
+    }
+    if (window._artcraftMouseNavBlocker) {
+      ["pointerdown", "mousedown", "mouseup", "auxclick"].forEach((type) =>
+        window.removeEventListener(type, window._artcraftMouseNavBlocker, { capture: true })
+      );
+      delete window._artcraftMouseNavBlocker;
+    }
     if (this.progressRefreshTimer) {
       clearTimeout(this.progressRefreshTimer);
       this.progressRefreshTimer = null;
@@ -5002,7 +5214,6 @@ class AlchemyFlowPlugin extends Plugin {
     }
     if (this.proTestDriveActive && this.proTestDrivePrev) {
       this.settings.isPro = this.proTestDrivePrev.isPro;
-      this.settings.darkCraftTheme = this.proTestDrivePrev.darkCraftTheme;
       this.proTestDriveActive = false;
     }
     document.querySelectorAll(".artcraft-testdrive-banner").forEach((el) => el.remove());
@@ -5042,7 +5253,7 @@ class AlchemyFlowPlugin extends Plugin {
     Array.from(document.body.classList)
       .filter((c) => c.startsWith("artcraft-") || c.startsWith("sicraft-"))
       .forEach((c) => document.body.classList.remove(c));
-    ["data-surface-mode", "data-page-width", "data-spine-material"].forEach((a) => document.body.removeAttribute(a));
+    ["data-surface-mode", "data-page-width", "data-spine-material", "data-chrono-age"].forEach((a) => document.body.removeAttribute(a));
     ["--artcraft-line-width", "--artcraft-grain-opacity", "--artcraft-header-tag", "--artcraft-header-tag-display"].forEach((v) =>
       document.documentElement.style.removeProperty(v)
     );
@@ -5087,9 +5298,14 @@ class AlchemyFlowPlugin extends Plugin {
     }
     document
       .querySelectorAll(
-        ".artcraft-task-progress-wrap, .artcraft-exlibris-corner-seal, .artcraft-quiet-meta-line, .artcraft-nutrient-margin-dock, .artcraft-focus-popover, .artcraft-graph-hud, .artcraft-graph-legend-pill, .artcraft-graph-hint-pill, .artcraft-graph-fx-canvas, .artcraft-wind-chain-footer, .artcraft-paper-grain-layer, .artcraft-sidebar-icon-slot"
+        ".artcraft-task-progress-wrap, .artcraft-exlibris-corner-seal, .artcraft-quiet-meta-line, .artcraft-nutrient-margin-dock, .artcraft-focus-popover, .artcraft-graph-hud, .artcraft-graph-legend-pill, .artcraft-graph-hint-pill, .artcraft-graph-fx-canvas, .artcraft-wind-chain-footer, .artcraft-paper-grain-layer, .artcraft-sidebar-icon-slot, .artcraft-folder-count-pill, .artcraft-pomodoro-popover"
       )
       .forEach((el) => el.remove());
+    document.querySelectorAll("[data-artcraft-mouse-wired]").forEach((el) => el.removeAttribute("data-artcraft-mouse-wired"));
+    document.querySelectorAll(".artcraft-folder-colored").forEach((el) => {
+      el.classList.remove("artcraft-folder-colored");
+      el.style.removeProperty("--ac-folder-color");
+    });
     document.querySelectorAll(".artcraft-graph-canvas-wrap").forEach((el) => el.classList.remove("artcraft-graph-canvas-wrap"));
     document.querySelectorAll(".artcraft-narrow-pane").forEach((el) => el.classList.remove("artcraft-narrow-pane"));
     // Key sentence marks are plain wrappers around text: put the text back as it was.
@@ -5500,6 +5716,9 @@ class AlchemyFlowPlugin extends Plugin {
 
   // --- FOCUS ANALYTICS RECORDER ---
   async recordCompletedSprint(minutes) {
+    try {
+      this.recordQuestActivity("focus", minutes);
+    } catch (e) {}
     if (!this.settings.focusAnalytics) {
       this.settings.focusAnalytics = {
         completedSprints: 0,
@@ -5535,7 +5754,10 @@ class AlchemyFlowPlugin extends Plugin {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      // Shared context (closed on unload). A new context per chime leaked one audio thread each time.
+      if (!this.keyAudioCtx) this.keyAudioCtx = new AudioCtx();
+      const ctx = this.keyAudioCtx;
+      if (ctx.state === "suspended") ctx.resume();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
@@ -5801,6 +6023,23 @@ class AlchemyFlowPlugin extends Plugin {
     this.timerTextEl.innerHTML = `${sicraftIcon('timer')}<span>${this.formatTime(this.timerSeconds)}</span>`;
   }
 
+  async setNoteStyle(id, announce) {
+    const next = NOTE_STYLE_IDS.includes(id) ? id : "default";
+    this.settings.noteStyle = next;
+    await this.saveSettings();
+    this.applyBodyClasses();
+    if (announce) {
+      const isRu = (this.settings.uiLanguage || "en") === "ru";
+      const lbl = NOTE_STYLE_LABELS[next];
+      new Notice((isRu ? "Стиль заметок: " : "Note style: ") + (isRu ? lbl.ru : lbl.en));
+    }
+  }
+
+  async cycleNoteStyle() {
+    const cur = NOTE_STYLE_IDS.indexOf(this.settings.noteStyle);
+    await this.setNoteStyle(NOTE_STYLE_IDS[(cur + 1) % NOTE_STYLE_IDS.length], true);
+  }
+
   isDarkPage() {
     return !!(
       this.settings.artcraftTheme &&
@@ -5836,7 +6075,9 @@ class AlchemyFlowPlugin extends Plugin {
     document.body.classList.toggle("artcraft-spotlight-mode", !!this.settings.spotlightFocus);
     document.body.classList.toggle("artcraft-magic-lamp", !!this.settings.magicLamp);
     document.body.classList.toggle("artcraft-book-spread", !!this.settings.bookSpreadMode);
-    document.body.classList.toggle("artcraft-breathing-spine", !!this.settings.breathingSpine);
+    // The breathing spine (an endless drop-shadow animation over the whole note) was removed in 5.7:
+    // it repainted the full page height every frame.
+    document.body.classList.remove("artcraft-breathing-spine");
     document.body.classList.remove("artcraft-margin-sandglass");
     document.body.classList.toggle("artcraft-chrono-ink", this.settings.chronoInkAging !== false);
     document.body.classList.toggle("artcraft-nightlight-comp", !!this.settings.nightLightCompensation);
@@ -5846,6 +6087,10 @@ class AlchemyFlowPlugin extends Plugin {
     document.body.classList.toggle("artcraft-surface-white", surf === "white");
     document.body.classList.toggle("artcraft-surface-book", surf === "book");
     document.body.classList.toggle("artcraft-surface-grain", surf === "grain");
+    const noteStyle = NOTE_STYLE_IDS.includes(this.settings.noteStyle) ? this.settings.noteStyle : "default";
+    NOTE_STYLE_IDS.forEach((id) => {
+      if (id !== "default") document.body.classList.toggle("artcraft-style-" + id, noteStyle === id);
+    });
     const widthMode = this.settings.pageWidthMode || "book";
     document.body.setAttribute("data-page-width", widthMode);
     document.body.classList.toggle("artcraft-width-book", widthMode === "book");
@@ -5864,7 +6109,8 @@ class AlchemyFlowPlugin extends Plugin {
     this.applyPaperTexture();
     const grainPct = Math.max(0, Math.min(100, Number(this.settings.paperGrain !== undefined ? this.settings.paperGrain : 28)));
     document.documentElement.style.setProperty("--artcraft-grain-opacity", (grainPct / 100 * 0.14).toFixed(3));
-    document.body.setAttribute("data-spine-material", this.settings.spineMaterial || "cognac");
+    // Spine materials were removed in 5.7: the book page is one clean sheet.
+    document.body.removeAttribute("data-spine-material");
 
     // settings may come from a hand-edited or synced data.json: never assume a string
     const rawTag = this.settings.headerTagText;
@@ -6075,12 +6321,50 @@ class AlchemyFlowPlugin extends Plugin {
         viewContent.appendChild(fxCanvas);
       }
 
-      // Apply live node coloring & physics immediately when graph opens
-      this._graphColorsDirty = true;
-      this.applyGraphPhysicsPreset(view, curPreset);
-      this.applyLiveGraphNodeStyling(view, true);
+      // Physics and colours are applied when a graph opens or a graph setting changes. This method is also
+      // called on every layout change and by a fallback timer; re-applying each time restarted the force
+      // simulation, so the graph kept shaking and never settled.
+      const appliedKey = `${curPreset}|${curColorMode}|${this.settings.graphFilterMode || "all"}`;
+      if (view._artcraftAppliedKey !== appliedKey) {
+        view._artcraftAppliedKey = appliedKey;
+        this._graphColorsDirty = true;
+        this.applyGraphPhysicsPreset(view, curPreset);
+        this.applyLiveGraphNodeStyling(view, true);
+      }
       this.wakeVisualLoop();
     });
+  }
+
+  async recheckGumroadMembership() {
+    const s = this.settings;
+    if (!s.isPro || s.proPlan !== "gumroad_year" || !s.proTxHash) return;
+    if (s.proLastCheckAt && Date.now() - s.proLastCheckAt < 7 * 24 * 3600 * 1000) return;
+    const lic = await checkGumroadLicence(s.proTxHash, false);
+    if (!lic) return; // offline: try again next start
+    s.proLastCheckAt = Date.now();
+    if (!lic.ok || !lic.active) {
+      s.isPro = false;
+      s.proExpired = true;
+      const isRu = (s.uiLanguage || "en") === "ru";
+      new Notice(isRu ? "Годовая подписка Alchemy Craft Pro закончилась." : "Your yearly Alchemy Craft Pro membership has ended.");
+      this.applyBodyClasses();
+      this.createFloatingDock();
+    }
+    await this.saveSettings();
+  }
+
+  // Rebuilds open graph views so Obsidian recreates its nodes without the plugin's colour patches.
+  restoreGraphViews() {
+    try {
+      this.app.workspace
+        .getLeavesOfType("graph")
+        .concat(this.app.workspace.getLeavesOfType("localgraph"))
+        .forEach((leaf) => {
+          const view = leaf.view;
+          if (view) view._artcraftAppliedKey = null;
+          if (typeof leaf.rebuildView === "function") leaf.rebuildView();
+        });
+    } catch (e) {}
   }
 
   // Tunes Obsidian's native D3 force engine (view.dataEngine) per preset
@@ -6114,7 +6398,11 @@ class AlchemyFlowPlugin extends Plugin {
     const renderer = view.renderer;
     const nodes = renderer.nodes;
     const now = Date.now();
-    if (!force && !this._graphColorsDirty && now - (renderer._artcraftLastColorTs || 0) < 1800 && renderer._artcraftNodeCount === nodes.length) {
+    // Re-colour only when something changed: a setting, the node count, or Obsidian rebuilt its nodes
+    // (fresh node objects carry no _artcraftRgb). A timer-driven repaint of every node cost CPU on large vaults.
+    const nodesFresh =
+      nodes[0]._artcraftRgb === undefined || nodes[nodes.length - 1]._artcraftRgb === undefined;
+    if (!force && !this._graphColorsDirty && renderer._artcraftNodeCount === nodes.length && !nodesFresh) {
       return;
     }
     this._graphColorsDirty = false;
@@ -6669,7 +6957,7 @@ class AlchemyFlowPlugin extends Plugin {
         }
 
         const curTitle = String(curGem.id || "").replace(/\.md$/i, "").split("/").pop();
-        const tourMsg = `Маршрут ${stepIdx + 1}/${this.constellationPath.length}: ${curTitle.slice(0, 28)}`;
+        const tourMsg = `${(this.settings.uiLanguage || "en") === "ru" ? "Маршрут" : "Tour"} ${stepIdx + 1}/${this.constellationPath.length}: ${curTitle.slice(0, 28)}`;
         ctx.font = '600 11px "Inter", sans-serif';
         const msgW = ctx.measureText(tourMsg).width + 24;
         const bx = Math.max(16, (cw - msgW) / 2);
@@ -6748,7 +7036,7 @@ class AlchemyFlowPlugin extends Plugin {
           const folder = rawId.includes("/") ? rawId.split("/")[0] : "Root";
           const deg = hovered._artcraftDegree || 0;
           const stampRec = this.getNoteStampRecord(hovered.id);
-          const badgeTxt = `${folder} • ${deg} связей${stampRec ? " • ★" : ""}`;
+          const badgeTxt = `${folder} • ${deg} ${(this.settings.uiLanguage || "en") === "ru" ? "связей" : "links"}${stampRec ? " • ★" : ""}`;
           ctx.font = '600 10px "JetBrains Mono", monospace';
           const bw = ctx.measureText(badgeTxt).width + 14;
           const bx = Math.max(8, Math.min(cw - bw - 8, hovPt.x - bw / 2));
@@ -6773,7 +7061,7 @@ class AlchemyFlowPlugin extends Plugin {
 
   triggerMemoryResonance(viewContent, renderer) {
     if (!renderer || !renderer.nodes || renderer.nodes.length === 0) {
-      new Notice("Откройте граф, чтобы запустить Резонанс памяти!");
+      new Notice((this.settings.uiLanguage || "en") === "ru" ? "Откройте граф, чтобы запустить Резонанс памяти." : "Open the graph view to run Memory Resonance.");
       return;
     }
     const isRu = (this.settings.uiLanguage || "en") === "ru";
@@ -6817,7 +7105,8 @@ class AlchemyFlowPlugin extends Plugin {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!this.keyAudioCtx) this.keyAudioCtx = new AudioCtx();
+      const ctx = this.keyAudioCtx;
       if (ctx.state === "suspended") ctx.resume();
 
       const now = ctx.currentTime;
@@ -6850,7 +7139,7 @@ class AlchemyFlowPlugin extends Plugin {
     }
 
     if (!renderer || !renderer.nodes || renderer.nodes.length === 0) {
-      new Notice("Откройте граф для запуска тура!");
+      new Notice((this.settings.uiLanguage || "en") === "ru" ? "Откройте граф, чтобы запустить тур." : "Open the graph view to start the tour.");
       return;
     }
 
@@ -8736,13 +9025,6 @@ class AlchemyFlowPlugin extends Plugin {
           sub: isRu ? "Мягкое приглушение всего текста, кроме текущего" : "Dims surrounding paragraphs to reduce visual noise"
         },
         {
-          id: "breathspine",
-          checked: !!this.settings.breathingSpine,
-          icon: SICRAFT_SVGS.lung,
-          title: isRu ? "Дыхание корешка (6 BPM)" : "Breathing Book Spine",
-          sub: isRu ? "Световой ритм 5.5 сек вдох / 5.5 сек выдох для спокойствия" : "Coherent 5.5s inhale / 5.5s exhale glow along spine"
-        },
-        {
           id: "meta",
           checked: showMeta,
           icon: SICRAFT_SVGS.book,
@@ -8791,7 +9073,17 @@ class AlchemyFlowPlugin extends Plugin {
       let tabBodyHtml = "";
 
       if (curTab === "canvas") {
+        const curNoteStyle = NOTE_STYLE_IDS.includes(this.settings.noteStyle) ? this.settings.noteStyle : "default";
         tabBodyHtml = `
+          <div class="focus-pop-divider">${isRu ? "СТИЛЬ ЗАМЕТОК" : "NOTE STYLE"}</div>
+          <div class="artcraft-notestyle-row">
+            ${NOTE_STYLE_IDS.map((id) => `
+              <button class="artcraft-notestyle-chip ${curNoteStyle === id ? "is-active" : ""}" data-note-style="${id}" title="${isRu ? NOTE_STYLE_LABELS[id].ru : NOTE_STYLE_LABELS[id].en}">
+                <span class="artcraft-notestyle-swatch is-${id}">${NOTE_STYLE_LABELS[id].glyph}</span><span>${isRu ? NOTE_STYLE_LABELS[id].ru : NOTE_STYLE_LABELS[id].en}</span>
+              </button>
+            `).join("")}
+          </div>
+
           <div class="focus-pop-divider">${isRu ? "ФОН СТРАНИЦЫ" : "PAGE SURFACE"}</div>
           <div class="artcraft-surface-picker-row">
             <button class="surface-mat-chip ${curSurface === "white" ? "is-active" : ""}" data-surface="white">
@@ -8821,21 +9113,6 @@ class AlchemyFlowPlugin extends Plugin {
             </button>
           </div>
 
-          <div class="focus-pop-divider">${isRu ? "МАТЕРИАЛ КОРЕШКА" : "SPINE MATERIAL"}</div>
-          <div class="artcraft-spine-picker-row">
-            <button class="spine-mat-chip ${curSpine === "cognac" ? "is-active" : ""}" data-spine="cognac">
-              <span class="spine-swatch" style="background:#8C5828"></span><span>${isRu ? "Коньяк" : "Cognac"}</span>
-            </button>
-            <button class="spine-mat-chip ${curSpine === "emerald" ? "is-active" : ""}" data-spine="emerald">
-              <span class="spine-swatch" style="background:#14532D"></span><span>${isRu ? "Сафьян" : "Emerald"}</span>
-            </button>
-            <button class="spine-mat-chip ${curSpine === "crimson" ? "is-active" : ""}" data-spine="crimson">
-              <span class="spine-swatch" style="background:#7F1D1D"></span><span>${isRu ? "Бархат" : "Crimson"}</span>
-            </button>
-            <button class="spine-mat-chip ${curSpine === "linen" ? "is-active" : ""}" data-spine="linen">
-              <span class="spine-swatch" style="background:#334155"></span><span>${isRu ? "Лён" : "Linen"}</span>
-            </button>
-          </div>
 
           <div class="focus-pop-divider">${isRu ? "ОФОРМЛЕНИЕ СТРАНИЦЫ" : "PAGE LAYERS"}</div>
           <div class="focus-pop-list">
@@ -8932,6 +9209,15 @@ class AlchemyFlowPlugin extends Plugin {
           this.settings.surfaceMode = chip.getAttribute("data-surface") || "white";
           await this.saveSettings();
           this.applyBodyClasses();
+          this.playTactileMicroFeedback("tap");
+          renderPopoverContent();
+        });
+      });
+
+      pop.querySelectorAll(".artcraft-notestyle-chip").forEach((chip) => {
+        chip.addEventListener("click", async (ev) => {
+          ev.stopPropagation();
+          await this.setNoteStyle(chip.getAttribute("data-note-style") || "default", false);
           this.playTactileMicroFeedback("tap");
           renderPopoverContent();
         });
@@ -9045,9 +9331,8 @@ class AlchemyFlowPlugin extends Plugin {
           } else if (act === "exlibris-png") {
             this.exportExLibrisBookCardPNG();
           } else if (act === "wax-seal") {
-            if (activeView && activeView.file) {
-              new TimeCapsuleSealModal(this.app, this, activeView.file).open();
-            }
+            // Same path as the dock button: it checks for an existing seal before offering a new one.
+            this.toggleNoteWaxSeal();
           } else if (act === "tour") {
             this.openInteractiveTourNote();
           } else if (act === "quest-chain") {
@@ -9219,18 +9504,20 @@ class AlchemyFlowPlugin extends Plugin {
     styleLivePreviewNodes();
 
     // Instant zero-lag MutationObserver when CodeMirror 6 virtual scroller mounts new lines
+    // New list lines arrive as added nodes; text edits inside a line do not change the list number,
+    // so characterData (fired on every keystroke anywhere in the app) is not observed.
     this.cmObserver = new MutationObserver((mutations) => {
+      if (!this.settings.artcraftTheme || !this.settings.colorizeNumbers) return;
       for (let i = 0; i < mutations.length; i++) {
-        if (mutations[i].addedNodes.length > 0 || mutations[i].type === "characterData") {
+        if (mutations[i].addedNodes.length > 0) {
           scheduleStyle();
           break;
         }
       }
     });
-    this.cmObserver.observe(document.body, {
+    this.cmObserver.observe(document.querySelector(".workspace") || document.body, {
       childList: true,
       subtree: true,
-      characterData: true,
     });
 
     // Passive scroll listener on capture phase so scrolling with mouse wheel colors badges on the exact same frame
@@ -9727,7 +10014,7 @@ class AlchemyFlowPlugin extends Plugin {
 
     const isRu = (this.settings.uiLanguage || "en") === "ru";
     const header = [
-      `# Obsidian Knowledge Vault — llms.txt (Compiled by Alchemy Craft v5.6.4)`,
+      `# Obsidian Knowledge Vault — llms.txt (Compiled by Alchemy Craft v${this.manifest.version})`,
       `> Dual-Cognition Knowledge Index for Human Readers & AI Agents (Cursor, Claude Code, MCP, Windsurf).`,
       `> Generated: ${new Date().toISOString()} | Indexed Notes: ${files.length}`,
       ``,
@@ -9770,12 +10057,33 @@ class AlchemyFlowPlugin extends Plugin {
     );
 
     const finalContent = header.join("\n");
-    const targetPath = "llms.txt";
-    const existing = this.app.vault.getAbstractFileByPath(targetPath);
+    // An llms.txt the user wrote by hand (or a folder with that name) is never overwritten:
+    // the plugin replaces only a file it generated itself, and otherwise writes next to it.
+    let targetPath = "llms.txt";
+    let existing = this.app.vault.getAbstractFileByPath(targetPath);
     if (existing) {
-      await this.app.vault.modify(existing, finalContent);
-    } else {
-      await this.app.vault.create(targetPath, finalContent);
+      let ours = false;
+      if (existing instanceof obsidian.TFile) {
+        try {
+          ours = (await this.app.vault.read(existing)).includes("(Compiled by Alchemy Craft");
+        } catch (e) {}
+      }
+      if (!ours) {
+        targetPath = "llms (Alchemy Craft).txt";
+        existing = this.app.vault.getAbstractFileByPath(targetPath);
+      }
+    }
+    try {
+      if (existing instanceof obsidian.TFile) {
+        await this.app.vault.modify(existing, finalContent);
+      } else if (!existing) {
+        await this.app.vault.create(targetPath, finalContent);
+      } else {
+        throw new Error("not a file");
+      }
+    } catch (e) {
+      new obsidian.Notice(isRu ? `Не удалось записать ${targetPath}.` : `Could not write ${targetPath}.`);
+      return;
     }
 
     new obsidian.Notice(
@@ -9805,7 +10113,7 @@ class AlchemyFlowPlugin extends Plugin {
   applyPaperTexture() {
     const raw = this.settings.paperGrain !== undefined ? Number(this.settings.paperGrain) : 42;
     const grainPct = Math.max(0, Math.min(100, Number.isFinite(raw) ? raw : 42));
-    const surface = this.isDarkPage() ? "dark" : (this.settings.surfaceMode || "white");
+    const surface = this.isDarkPage() || this.settings.noteStyle === "night" ? "dark" : (this.settings.surfaceMode || "white");
     const key = grainPct > 0 ? surface + ":" + grainPct : "off";
     if (this.paperTileKey === key) return;
     this.paperTileKey = key;
@@ -10222,6 +10530,17 @@ class AlchemyFlowPlugin extends Plugin {
           iconWrap.innerHTML = this.getBespokeSidebarIconSvg(name, true);
         }
 
+        // Folder colour chosen from the context menu
+        const folderPath = ft.getAttribute("data-path");
+        const folderColor = folderPath && this.settings.folderColors ? this.settings.folderColors[folderPath] : null;
+        if (folderColor) {
+          ft.style.setProperty("--ac-folder-color", folderColor);
+          ft.classList.add("artcraft-folder-colored");
+        } else if (ft.classList.contains("artcraft-folder-colored")) {
+          ft.style.removeProperty("--ac-folder-color");
+          ft.classList.remove("artcraft-folder-colored");
+        }
+
         // Number of items directly inside the folder
         const folderEl = ft.parentElement;
         const childrenWrap = folderEl ? folderEl.querySelector(":scope > .nav-folder-children") : null;
@@ -10378,7 +10697,9 @@ class AlchemyFlowPlugin extends Plugin {
   async kinSimilar(file, linked) {
     if (!this.kinSimCache) this.kinSimCache = new Map();
     const cached = this.kinSimCache.get(file.path);
-    if (cached && cached.mtime === file.stat.mtime && Date.now() - cached.at < 120000) return cached.list;
+    // Every save changes mtime; requiring an exact match re-ran up to 400 comparisons while the user typed.
+    // Similar notes barely move between saves, so the list is reused for 2 minutes.
+    if (cached && Date.now() - cached.at < 120000) return cached.list;
     const me = await this.kinVector(file);
     if (!me || me.size < 8) return [];
     let files = this.app.vault.getMarkdownFiles();
@@ -11240,17 +11561,21 @@ class AlchemyFlowPlugin extends Plugin {
     if (!file || !file.stat || file.extension !== "md") return null;
     if (!this.keyModelCache) this.keyModelCache = new Map();
     const cached = this.keyModelCache.get(sourcePath);
-    if (cached && cached.mtime === file.stat.mtime) return cached.model;
-    let raw = "";
-    try {
-      raw = await this.app.vault.cachedRead(file);
-    } catch (e) {
-      return null;
-    }
-    const model = this.buildKeySentenceModel(raw, file.basename);
+    // The post-processor calls this once per rendered section. Sharing one in-flight promise means a note
+    // with 300 sections builds its model once, not 300 times.
+    if (cached && cached.mtime === file.stat.mtime) return cached.promise;
+    const promise = (async () => {
+      let raw = "";
+      try {
+        raw = await this.app.vault.cachedRead(file);
+      } catch (e) {
+        return null;
+      }
+      return this.buildKeySentenceModel(raw, file.basename);
+    })();
     if (this.keyModelCache.size > 60) this.keyModelCache.clear();
-    this.keyModelCache.set(sourcePath, { mtime: file.stat.mtime, model });
-    return model;
+    this.keyModelCache.set(sourcePath, { mtime: file.stat.mtime, promise });
+    return promise;
   }
 
   buildKeySentenceModel(markdown, title) {
@@ -11673,7 +11998,7 @@ class AlchemyFlowPlugin extends Plugin {
 
     // 4.2. Undo button
     this.btnUndo = document.createElement("button");
-    this.btnUndo.className = "artcraft-dock-btn artcraft-dock-icon-btn";
+    this.btnUndo.className = "artcraft-dock-btn artcraft-dock-icon-btn artcraft-pen-extra";
     this.btnUndo.title = t("undoTip", this);
     this.btnUndo.innerHTML = SICRAFT_SVGS.undo;
     this.btnUndo.addEventListener("click", () => {
@@ -11683,7 +12008,7 @@ class AlchemyFlowPlugin extends Plugin {
 
     // 4.3. Redo button
     this.btnRedo = document.createElement("button");
-    this.btnRedo.className = "artcraft-dock-btn artcraft-dock-icon-btn";
+    this.btnRedo.className = "artcraft-dock-btn artcraft-dock-icon-btn artcraft-pen-extra";
     this.btnRedo.title = t("redoTip", this);
     this.btnRedo.innerHTML = SICRAFT_SVGS.redo;
     this.btnRedo.addEventListener("click", () => {
@@ -11693,7 +12018,7 @@ class AlchemyFlowPlugin extends Plugin {
 
     // 5. Palette dots (8 Colors: 4 Standard + 4 Pro)
     const dotsWrap = document.createElement("div");
-    dotsWrap.className = "artcraft-color-dots-wrap";
+    dotsWrap.className = "artcraft-color-dots-wrap artcraft-pen-extra";
     this.colorDots = [];
     PALETTE.forEach((p) => {
       if (p.pro && !this.settings.isPro) return;
@@ -11797,9 +12122,9 @@ class AlchemyFlowPlugin extends Plugin {
       });
       eqWrap.addEventListener("auxclick", (e) => {
         if (e.button === 1) {
+          // Play/pause is handled on mousedown; handling it here too undid the pause at once.
           e.preventDefault();
           e.stopPropagation();
-          this.toggleAudioPlayStop();
         } else if (e.button === 3) {
           e.preventDefault();
           e.stopPropagation();
@@ -11816,6 +12141,8 @@ class AlchemyFlowPlugin extends Plugin {
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
           if (this.ambientNodes || this.desktopAudioNodes) {
+            const playing = this.settings.ambientSound;
+            if (playing && playing !== "off") this._lastAmbientSound = playing;
             this.stopAmbientSound();
             this.settings.ambientSound = "off";
             this.saveSettings();
@@ -12216,6 +12543,9 @@ class AlchemyFlowPlugin extends Plugin {
         }
       }
 
+      // Sleep once the liquid has settled; a splash, hover or scroll wakes it again.
+      // Before 5.7 this ran 30 times a second for as long as the dock was collapsed.
+      if (lastTs && st.splashAmp < 0.03 && st.hoverHeat < 0.05 && Math.abs(st.tiltVel) < 0.08) return;
       this._flaskHydroRaf = requestAnimationFrame(tick);
     };
 
@@ -12384,6 +12714,8 @@ class AlchemyFlowPlugin extends Plugin {
     this.btnDraw?.classList.toggle("is-active", this.mode === "draw");
     this.btnEraser?.classList.toggle("is-active", this.mode === "eraser");
     this.btnLamp?.classList.toggle("is-active", !!this.settings.magicLamp);
+    // Colours, undo and redo only matter while a pen tool is on; the rest of the time they are hidden.
+    this.dockEl.classList.toggle("is-pen-active", this.mode === "laser" || this.mode === "draw" || this.mode === "eraser");
     if (this.colorDots) {
       this.colorDots.forEach((d) => {
         d.el.classList.toggle("is-active", d.key === this.settings.activeColorKey);
@@ -13063,7 +13395,15 @@ class AlchemyFlowPlugin extends Plugin {
     const mode = this.settings.eqMode || "craft";
     const colors = ["#69BD28", "#D97706", "#F4F3EF", "#10B981", "#2563EB", "#F59E0B", "#EAB308", "#A7F3D0"];
 
-    this.connectPageMediaElementsToAnalyser();
+    // Note media is hooked only after the user asked for it (capture fell back to in-app media),
+    // and new <audio>/<video> elements are picked up at most every 2 s instead of every frame.
+    if (this.desktopAudioNodes && this.desktopAudioNodes.ctx && this.desktopAudioNodes.ctx === this._pageMediaCtx) {
+      const nowMs = performance.now();
+      if (!this._pageMediaScanAt || nowMs - this._pageMediaScanAt > 2000) {
+        this._pageMediaScanAt = nowMs;
+        this.connectPageMediaElementsToAnalyser();
+      }
+    }
     const sysBands = this.desktopAudioNodes && this.desktopAudioNodes.analyser
       ? this.readSpectrumBands(this.desktopAudioNodes.analyser)
       : null;
@@ -13515,8 +13855,8 @@ class AlchemyFlowPlugin extends Plugin {
       const isRu = (this.settings.uiLanguage || "en") === "ru";
       new Notice(
         isRu
-          ? `Блок #${index} подписан в цепочке квестов! +${xpReward} XP • SHA-256: ${hash.slice(0, 10)}…`
-          : `Block #${index} mined in Quest Chain! +${xpReward} XP • SHA-256: ${hash.slice(0, 10)}…`
+          ? `+${xpReward} XP: ${questTitle}`
+          : `+${xpReward} XP: ${questTitle}`
       );
     }
     return newBlock;
@@ -13714,7 +14054,11 @@ class AlchemyFlowPlugin extends Plugin {
   // 60-Second Free Pro Test-Drive
   async startProTestDrive60s() {
     const isRu = (this.settings.uiLanguage || "en") === "ru";
-    if (this.settings.isPro && !this.proTestDriveActive) {
+    if (this.proTestDriveActive) {
+      new Notice(isRu ? "Тест-драйв Pro уже идёт." : "The Pro test drive is already running.");
+      return;
+    }
+    if (this.settings.isPro) {
       new Notice(isRu ? "У вас уже активирован полный статус Alchemy Craft Pro!" : "You already have full Alchemy Craft Pro unlocked!");
       return;
     }
@@ -13724,10 +14068,8 @@ class AlchemyFlowPlugin extends Plugin {
     }
     this.proTestDriveActive = true;
     const prevPro = this.settings.isPro;
-    const prevDark = this.settings.darkCraftTheme;
-    this.proTestDrivePrev = { isPro: prevPro, darkCraftTheme: prevDark };
+    this.proTestDrivePrev = { isPro: prevPro };
     this.settings.isPro = true;
-    // this.settings.darkCraftTheme = false; (dark mode removed from test drive)
     this.applyBodyClasses();
     this.createFloatingDock();
     this.playTactileMicroFeedback("anchor");
@@ -13772,7 +14114,6 @@ class AlchemyFlowPlugin extends Plugin {
       }
       if (!this.settings.proTxHash) {
         this.settings.isPro = prevPro;
-        this.settings.darkCraftTheme = prevDark;
         this.applyBodyClasses();
         this.createFloatingDock();
         if (showEndNotice) {
@@ -13818,7 +14159,7 @@ class AlchemyFlowPlugin extends Plugin {
 
   openQuestChainModal() {
     this.playTactileMicroFeedback("tap");
-    new LifeRpgQuestChainModal(this.app, this).open();
+    new QuestJournalModal(this.app, this).open();
   }
 
   openBioFlowModal() {
@@ -13831,9 +14172,9 @@ class AlchemyFlowPlugin extends Plugin {
     new CreativeMarginSketchModal(this.app, this).open();
   }
 
-  openCreatorOsModal() {
+  openCreatorOsModal(tab) {
     this.playTactileMicroFeedback("tap");
-    new CreatorOsStudioModal(this.app, this).open();
+    new CreatorOsStudioModal(this.app, this, tab || "brand").open();
   }
 
   openAutopilotInterruptModal(triggerTime = "") {
@@ -13846,6 +14187,7 @@ class AlchemyFlowPlugin extends Plugin {
     // constant, and a nested default added in a newer version reaches users who already have that object.
     const defaults = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
     const saved = (await this.loadData()) || {};
+    this._freshInstall = Object.keys(saved).length === 0;
     this.settings = Object.assign({}, defaults, saved);
     Object.keys(defaults).forEach((key) => {
       const d = defaults[key];
@@ -13854,6 +14196,13 @@ class AlchemyFlowPlugin extends Plugin {
         this.settings[key] = Object.assign({}, d, s);
       }
     });
+    // The $4.99 tier is a one-year pass: it ends 365 days after activation.
+    if (this.settings.isPro && this.settings.proPlan === "1_year" && this.settings.proActivatedAt) {
+      if (Date.now() - this.settings.proActivatedAt > 365 * 24 * 3600 * 1000) {
+        this.settings.isPro = false;
+        this.settings.proExpired = true;
+      }
+    }
     // Auto-detect Obsidian language if not explicitly chosen or if set to legacy auto
     if (!this.settings.uiLanguage || this.settings.uiLanguage === "auto" || !SUPPORTED_LANGS.includes(this.settings.uiLanguage)) {
       try {
@@ -14053,10 +14402,6 @@ class AlchemyFlowPlugin extends Plugin {
         makeToggleRow(body, "3D-Книжный разворот и изгиб листа", "3D Book Spread & Page Curl", this.settings.bookSpreadMode, async (v) => {
           this.settings.bookSpreadMode = v;
           await notifyChange("3D-переплёт книги обновлён", "3D Book Folio updated");
-        });
-        makeToggleRow(body, "Дыхание корешка 6 BPM", "6-BPM Breathing Book Spine", this.settings.breathingSpine, async (v) => {
-          this.settings.breathingSpine = v;
-          await notifyChange("Дыхательный ритм обновлён", "Breathing spine updated");
         });
       }
     );
@@ -14452,8 +14797,8 @@ class AlchemyCraftProModal extends Modal {
         svg: TIER_GOLD_SVG,
         planKey: "patron_lifetime",
         desc: isRu
-          ? "Вдохновить кофейню Алхимика на новые идеи: вечная Pro-лицензия + 3 подарочных ключа для друзей и приоритет ваших пожеланий."
-          : "Inspire the Alchemist Roastery: Lifetime Pro license + 3 gift keys for friends & priority feature requests.",
+          ? "Вечная Pro-лицензия, 3 ключа для друзей (автор пришлёт их в Telegram) и приоритет ваших пожеланий."
+          : "Lifetime Pro licence, 3 keys for friends (the author sends them on Telegram) and priority for your feature requests.",
       },
       custom: {
         id: "custom",
@@ -14544,23 +14889,18 @@ class AlchemyCraftProModal extends Modal {
         const expectedAmount = isPromoView ? 0 : parseFloat(tiers[this.selectedTier] && tiers[this.selectedTier].amount) || 0;
         const verified = await this.verifyOnChain(val, isPromoView ? "promo" : this.selectedNetwork, expectedAmount);
         if (verified) {
-          const uniqueLicenseKey = isValidSiCraftLicenseKey(val) ? val.toUpperCase() : generateSiCraftLicenseKey(val);
+          const uniqueLicenseKey = val.trim();
           const chosenPlan = this.verifiedPlan || tiers[this.selectedTier]?.planKey || "1_year";
           this.plugin.settings.isPro = true;
           this.plugin.settings.proTxHash = uniqueLicenseKey;
           this.plugin.settings.proActivatedAt = Date.now();
           this.plugin.settings.proPlan = chosenPlan;
-          if (chosenPlan === "patron_lifetime") {
-            this.plugin.settings.patronGiftKeys = [
-              generateSiCraftLicenseKey(uniqueLicenseKey + "-GIFT1"),
-              generateSiCraftLicenseKey(uniqueLicenseKey + "-GIFT2"),
-              generateSiCraftLicenseKey(uniqueLicenseKey + "-GIFT3"),
-            ];
-          }
+          // Gift keys for friends are issued by the author (promo codes on the server), not minted locally:
+          // a key the plugin can generate is a key anyone can generate.
           await this.plugin.saveSettings();
           this.plugin.applyBodyClasses();
           this.plugin.createFloatingDock();
-          this.triggerProKeyMintingForge(verifyBox, uniqueLicenseKey, this.plugin.settings.patronGiftKeys);
+          this.triggerProKeyMintingForge(verifyBox, uniqueLicenseKey, []);
           this.plugin.burstParticles(window.innerWidth / 2, window.innerHeight / 2, 75);
 
           statusMsg.setText(t("successMsg", this.plugin));
@@ -14726,6 +15066,7 @@ class AlchemyCraftProModal extends Modal {
 
       const methodPills = bodyContainer.createDiv({ cls: "artcraft-soft-method-pills" });
       const methods = [
+        { id: "gumroad", icon: SICRAFT_SVGS.globe, label: isRu ? "Карта / PayPal (Gumroad)" : "Card / PayPal (Gumroad)" },
         { id: "cryptobot", icon: SICRAFT_SVGS.send, label: "@CryptoBot (Telegram)" },
         { id: "evm", icon: SICRAFT_SVGS.globe, label: "Universal EVM (0x...)" },
         { id: "bybit", icon: SICRAFT_SVGS.zap, label: "Bybit UID" },
@@ -14745,6 +15086,36 @@ class AlchemyCraftProModal extends Modal {
         const activeTierObj = getActiveTier();
         const curAmount = activeTierObj.amount;
         const amountValid = parseFloat(curAmount) >= 1;
+
+        if (netId === "gumroad") {
+          paymentDetailBox.innerHTML = `
+            <div class="soft-pay-summary-row">
+              <span class="soft-pay-tier-tag">${escHtml(activeTierObj.name)}</span>
+              <span class="soft-pay-direct-badge">${isRu ? "Карта, Apple Pay, PayPal" : "Card, Apple Pay, PayPal"}</span>
+            </div>
+            <div class="artcraft-pay-cta-row">
+              <button class="artcraft-pay-action-btn is-green" id="pro-open-gumroad">
+                <span>${isRu ? "Купить на Gumroad" : "Buy on Gumroad"}</span>
+                <span class="svg-inline-icon">${SICRAFT_SVGS.external}</span>
+              </button>
+            </div>
+            <div class="soft-pay-muted-hint">${
+              isRu
+                ? "После оплаты Gumroad пришлёт на почту ключ вида XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX. Вставьте его в поле ниже."
+                : "After payment Gumroad emails you a key like XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX. Paste it below."
+            }</div>
+          `;
+          const gBtn = paymentDetailBox.querySelector("#pro-open-gumroad");
+          if (gBtn) {
+            gBtn.onclick = () => {
+              // $4.99 tier -> yearly membership, every other tier -> lifetime product
+              const wantPlan = activeTierObj.planKey === "1_year" ? "1_year" : "lifetime";
+              const prod = GUMROAD_PRODUCTS.find((g) => g.plan === wantPlan) || GUMROAD_PRODUCTS[0];
+              openExternalUrl(prod.url);
+            };
+          }
+          return;
+        }
 
         if (netId === "cryptobot") {
           paymentDetailBox.innerHTML = `
@@ -15012,9 +15383,29 @@ class AlchemyCraftProModal extends Modal {
       serverReached = false;
     }
 
-    // 2. Offline licence key or built-in promo code
-    if (isValidSiCraftLicenseKey(rawCode)) {
-      say("Лицензионный ключ принят.", "Licence key accepted.");
+    // 2. A Gumroad licence key (XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX). Gumroad issues the key at purchase
+    // and answers whether it is real, refunded or charged back. Offline ACPRO keys are no longer accepted:
+    // their checksum could be computed by anyone from this file.
+    if (/^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/.test(rawCode) || network === "gumroad") {
+      const lic = await checkGumroadLicence(input, true);
+      if (!lic) {
+        say("Нет связи с Gumroad. Повторите позже.", "Could not reach Gumroad. Try again later.");
+        return false;
+      }
+      if (!lic.ok) {
+        say("Gumroad не подтвердил этот ключ.", "Gumroad did not confirm this key.");
+        return false;
+      }
+      if (!lic.active) {
+        say("Покупка возвращена или подписка закончилась.", "The purchase was refunded or the membership has ended.");
+        return false;
+      }
+      if (lic.uses > 3) {
+        say("Этот ключ уже активирован на 3 устройствах.", "This key is already active on 3 devices.");
+        return false;
+      }
+      this.verifiedPlan = lic.plan === "1_year" ? "gumroad_year" : "lifetime";
+      say("Ключ Gumroad принят.", "Gumroad licence key accepted.");
       return true;
     }
     const PROMO_HASHES = [
@@ -15074,7 +15465,7 @@ class AlchemyCraftProModal extends Modal {
       const paid = !!((d && d.ok && d.paid) || paidItem);
       const amount = parseFloat((paidItem && paidItem.amount) || (d && d.amount) || "0") || 0;
       if (paid) {
-        if (expectedAmount && amount && amount + 0.01 < expectedAmount) {
+        if (expectedAmount && (!amount || amount + 0.01 < expectedAmount)) {
           say(
             `Счёт #${digits} оплачен на $${amount}, а выбранный тариф стоит $${expectedAmount}. Выберите тариф по сумме оплаты.`,
             `Invoice #${digits} was paid for $${amount}, the selected tier costs $${expectedAmount}. Pick the tier that matches the payment.`
@@ -15174,13 +15565,30 @@ class AlchemyCraftProModal extends Modal {
           );
           return false;
         }
+        // Only USDT or USDC on BNB Chain count (both use 18 decimals there), and the amount is checked.
+        // A plain transfer to the wallet, a zero-value transfer or a spam token no longer unlocks Pro.
         const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+        const BSC_STABLES = ["0x55d398326f99059ff775485246999027b3197955", "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d"];
         const walletTail = EVM_WALLET.slice(2);
-        const toAuthor =
-          String(r.to || "").toLowerCase() === EVM_WALLET ||
-          (r.logs || []).some((log) => log && log.topics && log.topics[0] === TRANSFER_TOPIC && String(log.topics[2] || "").toLowerCase().endsWith(walletTail));
-        if (r.status !== "0x1" || !toAuthor) {
+        let paidEvm = 0;
+        (r.logs || []).forEach((log) => {
+          if (!log || !log.topics || log.topics[0] !== TRANSFER_TOPIC) return;
+          if (!BSC_STABLES.includes(String(log.address || "").toLowerCase())) return;
+          if (!String(log.topics[2] || "").toLowerCase().endsWith(walletTail)) return;
+          if (String(log.topics[1] || "").toLowerCase().endsWith(walletTail)) return;
+          try {
+            paidEvm += Number(BigInt(log.data || "0x0") / 10n ** 14n) / 1e4;
+          } catch (e) {}
+        });
+        if (r.status !== "0x1" || paidEvm <= 0) {
           notToAuthor();
+          return false;
+        }
+        if (expectedAmount && paidEvm + 0.01 < expectedAmount) {
+          say(
+            `Переведено ${paidEvm} USDT/USDC, а выбранный тариф стоит $${expectedAmount}.`,
+            `${paidEvm} USDT/USDC was sent, the selected tier costs $${expectedAmount}.`
+          );
           return false;
         }
         return true;
@@ -15204,10 +15612,31 @@ class AlchemyCraftProModal extends Modal {
           tx = null;
         }
         if (rpc.status >= 400) throw new Error("solana rpc " + rpc.status);
-        const keys = (tx && tx.transaction && tx.transaction.message && tx.transaction.message.accountKeys) || [];
-        const tokenOwners = ((tx && tx.meta && tx.meta.postTokenBalances) || []).map((b) => b && b.owner);
-        if (!tx || !tx.meta || tx.meta.err !== null || !(keys.includes(SOL_WALLET) || tokenOwners.includes(SOL_WALLET))) {
+        // The author's USDT or USDC balance must grow in this transaction; merely appearing in it is not a payment.
+        const SOL_STABLES = ["Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"];
+        if (!tx || !tx.meta || tx.meta.err !== null) {
           notToAuthor();
+          return false;
+        }
+        const balOf = (list) => {
+          let sum = 0;
+          (list || []).forEach((b) => {
+            if (b && b.owner === SOL_WALLET && SOL_STABLES.includes(b.mint) && b.uiTokenAmount) {
+              sum += Number(b.uiTokenAmount.uiAmount || 0);
+            }
+          });
+          return sum;
+        };
+        const paidSol = Math.round((balOf(tx.meta.postTokenBalances) - balOf(tx.meta.preTokenBalances)) * 100) / 100;
+        if (paidSol <= 0) {
+          notToAuthor();
+          return false;
+        }
+        if (expectedAmount && paidSol + 0.01 < expectedAmount) {
+          say(
+            `Переведено ${paidSol} USDT/USDC, а выбранный тариф стоит $${expectedAmount}.`,
+            `${paidSol} USDT/USDC was sent, the selected tier costs $${expectedAmount}.`
+          );
           return false;
         }
         return true;
@@ -15663,6 +16092,20 @@ class AlchemyFlowSettingTab extends PluginSettingTab {
       );
 
     new Setting(secReadability)
+      .setName(isRu ? "Стиль заметок" : "Note style")
+      .setDesc(isRu
+        ? "Как выглядит текст заметки в режиме чтения и в Live Preview. Ночь даёт тёмную страницу в любой теме Obsidian."
+        : "How note text looks in reading view and Live Preview. Night gives a dark page in either Obsidian theme.")
+      .addDropdown((drop) => {
+        NOTE_STYLE_IDS.forEach((id) => drop.addOption(id, isRu ? NOTE_STYLE_LABELS[id].ru : NOTE_STYLE_LABELS[id].en));
+        drop
+          .setValue(NOTE_STYLE_IDS.includes(this.plugin.settings.noteStyle) ? this.plugin.settings.noteStyle : "default")
+          .onChange(async (val) => {
+            await this.plugin.setNoteStyle(val, false);
+          });
+      });
+
+    new Setting(secReadability)
       .setName(isRu ? "Расположение нижней панели" : "Floating Dock Position")
       .setDesc(isRu ? "Снизу по центру или вертикально справа." : "Bottom horizontal bar or right vertical bar.")
       .addDropdown((drop) =>
@@ -15976,17 +16419,6 @@ class AlchemyFlowSettingTab extends PluginSettingTab {
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.darkCraftTheme).onChange(async (val) => {
           this.plugin.settings.darkCraftTheme = val;
-          await this.plugin.saveSettings();
-          this.plugin.applyBodyClasses();
-        })
-      );
-
-    new Setting(secPro)
-      .setName(isRu ? "Дыхание корешка книги (6 BPM)" : "Breathing Book Spine (6 BPM)")
-      .setDesc(isRu ? "Плавное свечение вдоль корешка для спокойного ритма чтения." : "Subtle rhythmic glow along the book spine.")
-      .addToggle((toggle) =>
-        toggle.setValue(!!this.plugin.settings.breathingSpine).onChange(async (val) => {
-          this.plugin.settings.breathingSpine = val;
           await this.plugin.saveSettings();
           this.plugin.applyBodyClasses();
         })
@@ -16426,31 +16858,33 @@ class LifeRpgQuestChainModal extends Modal {
       this.plugin.settings.lifeRpg = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.lifeRpg));
     }
     const rpg = this.plugin.settings.lifeRpg;
-    const chain = this.plugin.settings.questBlockchain || [];
-    const latestBlock = chain[chain.length - 1] || { hash: "0000a48f...", index: 0 };
-    const xpInLevel = (rpg.xp || 0) % 100;
+    let chain, latestBlock, xpInLevel;
 
     const render = () => {
+      // Recomputed on every render: a new entry can replace the array and change XP while the window is open.
+      chain = this.plugin.settings.questBlockchain || [];
+      latestBlock = chain[chain.length - 1] || { hash: "0000a48f...", index: 0 };
+      xpInLevel = (rpg.xp || 0) % 100;
       contentEl.empty();
       const head = contentEl.createDiv({ cls: "artcraft-rpg-hero" });
       head.innerHTML = `
         <div class="artcraft-rpg-hero-top">
           <div>
             <div class="artcraft-rpg-badge">${sicraftIcon('chain')} <span>${i18n({
-              en: "QUEST JOURNAL · SHA-256 TASK LEDGER",
-              ru: "ЖУРНАЛ ЗАДАЧ · РЕЕСТР SHA-256",
-              zh: "人生 RPG · SHA-256 工作量证明账本",
-              ja: "ライフRPG · SHA-256 プルーフ・オブ・ワーク台帳",
-              es: "LIFE RPG · REGISTRO SHA-256",
-              de: "LIFE RPG · SHA-256 PROOF-OF-WORK REGISTER"
+              en: "QUEST JOURNAL · GOALS",
+              ru: "ЖУРНАЛ КВЕСТОВ · ЦЕЛИ",
+              zh: "任务日志 · 目标",
+              ja: "クエスト日誌 · 目標",
+              es: "DIARIO DE MISIONES · METAS",
+              de: "QUEST-JOURNAL · ZIELE"
             }, this.plugin)}</span></div>
             <h2 class="artcraft-rpg-title">${i18n({
-              en: "Quest Architecture & Cryptographic Task Chain",
-              ru: "Архитектура Квестов и Крипто-Цепочка Задач",
-              zh: "任务架构与加密任务链",
-              ja: "クエスト設計と暗号化タスクチェーン",
-              es: "Arquitectura de Misiones y Cadena de Tareas",
-              de: "Quest-Architektur & Kryptografische Aufgabenkette"
+              en: "Goals, Vision & Daily Levers",
+              ru: "Цели, видение и ежедневные рычаги",
+              zh: "目标、愿景与每日杠杆",
+              ja: "目標・ビジョン・毎日の習慣",
+              es: "Metas, visión y palancas diarias",
+              de: "Ziele, Vision & tägliche Hebel"
             }, this.plugin)}</h2>
           </div>
           <div class="artcraft-rpg-level-card">
@@ -16639,12 +17073,12 @@ class LifeRpgQuestChainModal extends Modal {
             <div class="heatmap-head-row">
               <div>
                 <div class="rpg-card-kicker">${i18n({
-                  en: "365-DAY PROOF-OF-WORK ACTIVITY",
-                  ru: "АКТИВНОСТЬ ЗА 365 ДНЕЙ (PROOF-OF-WORK)",
-                  zh: "365天工作量证明热力图",
-                  ja: "365日プルーフ・オブ・ワーク活動記録",
-                  es: "MAPA DE ACTIVIDAD DE 365 DÍAS",
-                  de: "365-TAGE PROOF-OF-WORK AKTIVITÄT"
+                  en: "365-DAY ACTIVITY",
+                  ru: "АКТИВНОСТЬ ЗА 365 ДНЕЙ",
+                  zh: "365天活动",
+                  ja: "365日の活動",
+                  es: "ACTIVIDAD DE 365 DÍAS",
+                  de: "365-TAGE AKTIVITÄT"
                 }, this.plugin)}</div>
                 <div class="heatmap-sub">${i18n({
                   en: `Active days: ${activeDaysCount} · Signed blocks: ${chain.length} · Level ${rpg.level || 1}`,
@@ -16776,7 +17210,7 @@ class LifeRpgQuestChainModal extends Modal {
 
             <div class="rpg-add-row">
               <input type="text" class="onchain-tx-input" value="${escHtml(oc.lastAnchorTx || "")}" placeholder="${i18n({ en: "Paste transaction hash (0x...)...", ru: "Вставьте хеш транзакции (0x...)...", zh: "粘贴交易哈希 (0x...)...", ja: "トランザクションハッシュ (0x...)...", es: "Pegar hash de transacción (0x...)...", de: "Transaktions-Hash einfügen (0x...)..." }, this.plugin)}" />
-              <button class="rpg-add-quest-btn mod-cta" data-act="save-tx">${i18n({ en: "Verify On-Chain", ru: "Подтвердить хеш", zh: "确认上链", ja: "オンチェーン確認", es: "Verificar", de: "Bestätigen" }, this.plugin)}</button>
+              <button class="rpg-add-quest-btn mod-cta" data-act="save-tx">${i18n({ en: "Save TX hash", ru: "Сохранить хеш", zh: "保存哈希", ja: "ハッシュを保存", es: "Guardar hash", de: "Hash speichern" }, this.plugin)}</button>
             </div>
           </div>
         `;
@@ -16914,14 +17348,13 @@ class LifeRpgQuestChainModal extends Modal {
         const blk = chain[chain.length - 1];
         const certMd = [
           "",
-          `> [!success] PROOF-OF-WORK CERTIFICATE // BLOCK #${blk.index} (LVL ${rpg.level || 1} · ${rpg.xp || 0} XP)`,
+          `> [!success] QUEST CERTIFICATE // ENTRY #${blk.index} (LVL ${rpg.level || 1} · ${rpg.xp || 0} XP)`,
           `> - **Quest:** ${blk.quest}`,
           `> - **Timestamp:** \`${blk.timestamp}\` · **Nonce:** \`${blk.nonce}\``,
           `> - **SHA-256 Signature:** \`${blk.hash}\``,
           ""
         ].join("\n");
-        const cur = await this.app.vault.read(view.file);
-        await this.app.vault.modify(view.file, cur + "\n" + certMd);
+        await this.plugin.editNote(view.file, (cur) => cur + "\n" + certMd);
         this.close();
       });
     };
@@ -17145,8 +17578,7 @@ class BioRhythmFlowModal extends Modal {
             `> - **Focus Note:** ${diag.advice}`,
             ""
           ].join("\n");
-          const cur = await this.app.vault.read(view.file);
-          await this.app.vault.modify(view.file, cur + "\n" + md);
+          await this.plugin.editNote(view.file, (cur) => cur + "\n" + md);
         }
         this.close();
       });
@@ -17475,6 +17907,7 @@ class CreatorOsStudioModal extends Modal {
 
   onOpen() {
     const { contentEl, modalEl } = this;
+    const isRu = (this.plugin.settings.uiLanguage || "en") === "ru";
     if (modalEl) modalEl.addClass("artcraft-wide-craft-modal", "artcraft-creator-os-modal", "artcraft-airy-modal");
     contentEl.empty();
 
@@ -17651,8 +18084,7 @@ class CreatorOsStudioModal extends Modal {
           const obsidian = require("obsidian");
           const view = this.app.workspace.getActiveViewOfType(obsidian.MarkdownView);
           if (view && view.file) {
-            const cur = await this.app.vault.read(view.file);
-            await this.app.vault.modify(view.file, cur + "\n\n## APAG Draft\n\n" + buildApagText() + "\n");
+            await this.plugin.editNote(view.file, (cur) => cur + "\n\n## APAG Draft\n\n" + buildApagText() + "\n");
           }
           await this.plugin.mineQuestBlock("APAG Post Drafted", 40, true);
           this.close();
@@ -17734,8 +18166,7 @@ class CreatorOsStudioModal extends Modal {
               `- **04 // Action:** Daily lever to track progress.`,
               ""
             ].join("\n");
-            const cur = await this.app.vault.read(view.file);
-            await this.app.vault.modify(view.file, cur + "\n" + md);
+            await this.plugin.editNote(view.file, (cur) => cur + "\n" + md);
             await this.plugin.mineQuestBlock(`Content outline: ${shortTopic}`, 30, true);
           }
           this.close();
@@ -18435,10 +18866,9 @@ class DualCognitionNeuralStudioModal extends require("obsidian").Modal {
         btn.addEventListener("click", async () => {
           const targetTitle = btn.getAttribute("data-link-note");
           if (!this.activeFile || !targetTitle) return;
-          const cur = await this.app.vault.read(this.activeFile);
           const appendBlock = `\n- Related: [[${targetTitle}]]`;
-          await this.app.vault.modify(this.activeFile, cur + appendBlock);
-          this.rawText = cur + appendBlock;
+          await this.plugin.editNote(this.activeFile, (cur) => cur + appendBlock);
+          this.rawText = await this.app.vault.cachedRead(this.activeFile);
           this.radarData = null;
           new obsidian.Notice(
             isRu ? `Ссылка [[${targetTitle}]] добавлена в заметку!` : `Linked [[${targetTitle}]] into active note!`
@@ -18524,9 +18954,8 @@ class DualCognitionNeuralStudioModal extends require("obsidian").Modal {
         btn.addEventListener("click", async () => {
           const sealName = btn.getAttribute("data-stamp-seal");
           if (!this.activeFile) return;
-          const cur = await this.app.vault.read(this.activeFile);
-          const badgeMd = `\n> [!success] **EX-LIBRIS SEAL // ${sealName}** — Verified \`0x${a.hashHex}\` (${new Date().toLocaleDateString()})\n`;
-          await this.app.vault.modify(this.activeFile, cur + badgeMd);
+          const badgeMd = `\n> [!success] **EX-LIBRIS SEAL // ${sealName}** (${new Date().toLocaleDateString()})\n`;
+          await this.plugin.editNote(this.activeFile, (cur) => cur + badgeMd);
           new obsidian.Notice(
             isRu ? `Печать «${sealName}» поставлена в заметку!` : `Seal "${sealName}" stamped into note!`
           );
@@ -18541,8 +18970,924 @@ class DualCognitionNeuralStudioModal extends require("obsidian").Modal {
   }
 }
 
+// =========================================================================
+// QUEST JOURNAL (5.7): life as a game, built on what you actually do in the vault.
+// XP comes from closed tasks, words written and focus minutes. Daily quests, a weekly
+// boss, a streak and achievements. A journal entry can be anchored in Bitcoin through
+// OpenTimestamps: only a SHA-256 fingerprint leaves the computer, never the text.
+// =========================================================================
+const QJ_DAILY = [
+  { id: "tasks", target: 3, xp: 30, icon: "check", en: "Close 3 tasks", ru: "Закрыть 3 задачи", uEn: "tasks", uRu: "задач" },
+  { id: "words", target: 300, xp: 30, icon: "spark", en: "Write 300 words", ru: "Написать 300 слов", uEn: "words", uRu: "слов" },
+  { id: "focus", target: 25, xp: 30, icon: "target", en: "Focus for 25 minutes", ru: "25 минут фокуса", uEn: "min", uRu: "мин" },
+];
+const QJ_WEEKLY = { target: 12, xp: 120, en: "Weekly boss: complete 12 daily quests", ru: "Босс недели: выполнить 12 квестов дня" };
+const QJ_ACHIEVEMENTS = [
+  { id: "first_task", en: "First step", ru: "Первый шаг", dEn: "Close your first task", dRu: "Закрыть первую задачу", test: (q) => q.totals.tasks >= 1 },
+  { id: "tasks_50", en: "Doer", ru: "Человек дела", dEn: "Close 50 tasks", dRu: "Закрыть 50 задач", test: (q) => q.totals.tasks >= 50 },
+  { id: "tasks_500", en: "Task machine", ru: "Машина задач", dEn: "Close 500 tasks", dRu: "Закрыть 500 задач", test: (q) => q.totals.tasks >= 500 },
+  { id: "words_1k", en: "First thousand", ru: "Первая тысяча", dEn: "Write 1,000 words", dRu: "Написать 1 000 слов", test: (q) => q.totals.words >= 1000 },
+  { id: "words_20k", en: "Author", ru: "Автор", dEn: "Write 20,000 words", dRu: "Написать 20 000 слов", test: (q) => q.totals.words >= 20000 },
+  { id: "focus_10h", en: "Deep diver", ru: "Глубокое погружение", dEn: "10 hours of focus", dRu: "10 часов фокуса", test: (q) => q.totals.focus >= 600 },
+  { id: "streak_3", en: "On a roll", ru: "Разгон", dEn: "3-day streak", dRu: "Серия 3 дня", test: (q) => q.streak.best >= 3 },
+  { id: "streak_7", en: "Week warrior", ru: "Неделя без пропусков", dEn: "7-day streak", dRu: "Серия 7 дней", test: (q) => q.streak.best >= 7 },
+  { id: "streak_30", en: "Unbreakable", ru: "Несгибаемый", dEn: "30-day streak", dRu: "Серия 30 дней", test: (q) => q.streak.best >= 30 },
+  { id: "boss_1", en: "Boss slayer", ru: "Победитель босса", dEn: "Beat a weekly boss", dRu: "Победить босса недели", test: (q) => q.totals.bosses >= 1 },
+  { id: "level_5", en: "Apprentice", ru: "Подмастерье", dEn: "Reach level 5", dRu: "Достичь 5 уровня", test: (q, lvl) => lvl >= 5 },
+  { id: "level_10", en: "Master alchemist", ru: "Мастер-алхимик", dEn: "Reach level 10", dRu: "Достичь 10 уровня", test: (q, lvl) => lvl >= 10 },
+  { id: "proof_1", en: "Proven", ru: "Доказано", dEn: "Anchor an entry in Bitcoin", dRu: "Закрепить запись в Bitcoin", test: (q) => q.totals.proofs >= 1 },
+];
+const QJ_OTS_CALENDAR = "https://a.pool.opentimestamps.org/digest";
+// Header of a detached .ots file ("\0OpenTimestamps\0\0Proof\0" + 8 magic bytes), major version 1, op SHA256.
+const QJ_OTS_HEADER = [
+  0x00, 0x4f, 0x70, 0x65, 0x6e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x73, 0x00, 0x00, 0x50, 0x72, 0x6f, 0x6f,
+  0x66, 0x00, 0xbf, 0x89, 0xe2, 0xe8, 0x84, 0xe8, 0x92, 0x94, 0x01, 0x08,
+];
+
+function qjWeekKey(date) {
+  const d = new Date(date || Date.now());
+  const day = (d.getDay() + 6) % 7; // Monday = 0
+  d.setDate(d.getDate() - day);
+  return localDayKey(d);
+}
+
+function qjCountWords(markdown) {
+  const body = String(markdown || "")
+    .replace(/^---\n[\s\S]*?\n---\n?/, "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/[#>*_`~\-\[\]()|]/g, " ");
+  const m = body.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu);
+  return m ? m.length : 0;
+}
+
+function qjEntryText(entry) {
+  return [
+    "Alchemy Craft journal entry",
+    `Date: ${entry.timestamp}`,
+    `Quest: ${entry.quest}`,
+    `XP: ${entry.xp}`,
+    `Note: ${entry.notePath}`,
+    `Fingerprint: ${entry.hash}`,
+    "",
+  ].join("\n");
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  getQuestState() {
+    const s = this.settings;
+    if (!s.questJournal || typeof s.questJournal !== "object") s.questJournal = {};
+    const q = s.questJournal;
+    const today = localDayKey();
+    const week = qjWeekKey();
+    if (!q.totals) q.totals = { tasks: 0, words: 0, focus: 0, quests: 0, bosses: 0, proofs: 0 };
+    if (!q.streak) q.streak = { current: 0, best: 0, lastDay: "" };
+    if (!q.achievements) q.achievements = {};
+    if (!q.wordCounts) q.wordCounts = {};
+    if (!q.history) q.history = {};
+    if (!q.day || q.day.key !== today) {
+      if (q.day && q.day.key) {
+        q.history[q.day.key] = { tasks: q.day.tasks || 0, words: q.day.words || 0, focus: q.day.focus || 0 };
+        const keys = Object.keys(q.history).sort();
+        while (keys.length > 400) delete q.history[keys.shift()];
+      }
+      q.day = { key: today, tasks: 0, words: 0, focus: 0, done: {}, taskKeys: [] };
+    }
+    if (!q.week || q.week.key !== week) q.week = { key: week, quests: 0, bossWon: false };
+    return q;
+  },
+
+  questLevel() {
+    const xp = (this.settings.lifeRpg && this.settings.lifeRpg.xp) || 0;
+    return Math.max(1, Math.floor(xp / 100) + 1);
+  },
+
+  // The streak shown today: yesterday's streak still counts until today ends.
+  questStreakNow() {
+    const q = this.getQuestState();
+    const today = localDayKey();
+    const yesterday = localDayKey(new Date(Date.now() - 86400000));
+    return q.streak.lastDay === today || q.streak.lastDay === yesterday ? q.streak.current : 0;
+  },
+
+  recordQuestActivity(kind, amount, key) {
+    if (this._unloaded) return;
+    const q = this.getQuestState();
+    if (kind === "task") {
+      const k = String(key || "").slice(0, 120);
+      if (k && q.day.taskKeys.includes(k)) return; // ticking the same task again today earns nothing
+      if (k) q.day.taskKeys.push(k);
+      if (q.day.taskKeys.length > 400) q.day.taskKeys.shift();
+      q.day.tasks += 1;
+      q.totals.tasks += 1;
+    } else if (kind === "words") {
+      const n = Math.max(0, Math.min(2000, Math.round(amount || 0)));
+      if (!n) return;
+      q.day.words += n;
+      q.totals.words += n;
+    } else if (kind === "focus") {
+      const n = Math.max(0, Math.round(amount || 0));
+      q.day.focus += n;
+      q.totals.focus += n;
+    }
+    this.checkDailyQuests(q);
+    this.checkQuestAchievements(q);
+    this.scheduleQuestSave();
+  },
+
+  checkDailyQuests(q) {
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    QJ_DAILY.forEach((d) => {
+      if (q.day.done[d.id] || (q.day[d.id] || 0) < d.target) return;
+      q.day.done[d.id] = true;
+      q.totals.quests += 1;
+      q.week.quests += 1;
+      // The first quest of the day extends the streak.
+      const today = localDayKey();
+      if (q.streak.lastDay !== today) {
+        const yesterday = localDayKey(new Date(Date.now() - 86400000));
+        q.streak.current = q.streak.lastDay === yesterday ? q.streak.current + 1 : 1;
+        q.streak.best = Math.max(q.streak.best, q.streak.current);
+        q.streak.lastDay = today;
+      }
+      this.mineQuestBlock(isRu ? `Квест дня: ${d.ru}` : `Daily quest: ${d.en}`, d.xp, false);
+      new Notice(isRu ? `Квест дня выполнен: ${d.ru}. +${d.xp} XP` : `Daily quest done: ${d.en}. +${d.xp} XP`, 5000);
+    });
+    if (!q.week.bossWon && q.week.quests >= QJ_WEEKLY.target) {
+      q.week.bossWon = true;
+      q.totals.bosses += 1;
+      this.mineQuestBlock(isRu ? "Босс недели побеждён" : "Weekly boss defeated", QJ_WEEKLY.xp, false);
+      new Notice(isRu ? `Босс недели побеждён! +${QJ_WEEKLY.xp} XP` : `Weekly boss defeated! +${QJ_WEEKLY.xp} XP`, 6000);
+      try {
+        this.burstParticles(window.innerWidth / 2, window.innerHeight / 3, 60);
+      } catch (e) {}
+    }
+  },
+
+  checkQuestAchievements(q) {
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const lvl = this.questLevel();
+    QJ_ACHIEVEMENTS.forEach((a) => {
+      if (q.achievements[a.id]) return;
+      let ok = false;
+      try {
+        ok = a.test(q, lvl);
+      } catch (e) {}
+      if (!ok) return;
+      q.achievements[a.id] = new Date().toISOString();
+      new Notice(isRu ? `Новое достижение: ${a.ru}` : `Achievement unlocked: ${a.en}`, 6000);
+    });
+  },
+
+  scheduleQuestSave() {
+    if (this._qjSaveTimer) clearTimeout(this._qjSaveTimer);
+    this._qjSaveTimer = setTimeout(() => {
+      this._qjSaveTimer = null;
+      if (!this._unloaded) this.saveSettings();
+    }, 1500);
+  },
+
+  // Words written: the word count of a note is compared with the last count the plugin saw.
+  // The first sighting of a note only sets the baseline, so opening old notes earns nothing.
+  setupQuestWordTracking() {
+    const obsidian = require("obsidian");
+    const pending = new Map();
+    const measure = async (file, award) => {
+      if (!(file instanceof obsidian.TFile) || file.extension !== "md" || this._unloaded) return;
+      let text = "";
+      try {
+        text = await this.app.vault.cachedRead(file);
+      } catch (e) {
+        return;
+      }
+      const q = this.getQuestState();
+      const now = qjCountWords(text);
+      const prev = q.wordCounts[file.path];
+      q.wordCounts[file.path] = now;
+      const keys = Object.keys(q.wordCounts);
+      if (keys.length > 400) delete q.wordCounts[keys[0]];
+      if (award && typeof prev === "number" && now > prev) this.recordQuestActivity("words", now - prev);
+      else this.scheduleQuestSave();
+    };
+    this.registerEvent(
+      this.app.vault.on("modify", (file) => {
+        if (!file || file.extension !== "md") return;
+        if (pending.has(file.path)) clearTimeout(pending.get(file.path));
+        pending.set(
+          file.path,
+          setTimeout(() => {
+            pending.delete(file.path);
+            measure(file, true);
+          }, 3000)
+        );
+      })
+    );
+    this.registerEvent(
+      this.app.workspace.on("file-open", (file) => {
+        if (file && this.getQuestState().wordCounts[file.path] === undefined) measure(file, false);
+      })
+    );
+    this.register(() => pending.forEach((t) => clearTimeout(t)));
+  },
+
+  // Anchors one journal entry in Bitcoin through an OpenTimestamps calendar. Writes the entry as a
+  // .txt and its proof as a .ots next to it; both files together can be checked on opentimestamps.org.
+  async stampJournalEntry(entry) {
+    const obsidian = require("obsidian");
+    const text = qjEntryText(entry);
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+    const res = await obsidian.requestUrl({
+      url: QJ_OTS_CALENDAR,
+      method: "POST",
+      headers: { Accept: "application/vnd.opentimestamps.v1" },
+      contentType: "application/x-www-form-urlencoded",
+      body: digest.buffer,
+      throw: false,
+    });
+    if (!res || res.status !== 200 || !res.arrayBuffer) throw new Error("calendar " + (res && res.status));
+    const answer = new Uint8Array(res.arrayBuffer);
+    const ots = new Uint8Array(QJ_OTS_HEADER.length + digest.length + answer.length);
+    ots.set(QJ_OTS_HEADER, 0);
+    ots.set(digest, QJ_OTS_HEADER.length);
+    ots.set(answer, QJ_OTS_HEADER.length + digest.length);
+
+    const folder = "Alchemy Craft/Proofs";
+    for (const part of ["Alchemy Craft", folder]) {
+      if (!this.app.vault.getAbstractFileByPath(part)) {
+        try {
+          await this.app.vault.createFolder(part);
+        } catch (e) {}
+      }
+    }
+    const base = `${folder}/journal-${entry.index}`;
+    const txtFile = this.app.vault.getAbstractFileByPath(base + ".txt");
+    if (txtFile instanceof obsidian.TFile) await this.app.vault.modify(txtFile, text);
+    else await this.app.vault.create(base + ".txt", text);
+    const otsFile = this.app.vault.getAbstractFileByPath(base + ".txt.ots");
+    if (otsFile instanceof obsidian.TFile) await this.app.vault.modifyBinary(otsFile, ots.buffer);
+    else await this.app.vault.createBinary(base + ".txt.ots", ots.buffer);
+
+    entry.proofAt = new Date().toISOString();
+    entry.proofPath = base + ".txt";
+    const q = this.getQuestState();
+    q.totals.proofs += 1;
+    this.checkQuestAchievements(q);
+    await this.saveSettings();
+    return base;
+  },
+});
+
+class QuestJournalModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  onOpen() {
+    this.modalEl.addClass("artcraft-qj-modal");
+    this.render();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  render() {
+    const p = this.plugin;
+    const isRu = (p.settings.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
+    const q = p.getQuestState();
+    const xp = (p.settings.lifeRpg && p.settings.lifeRpg.xp) || 0;
+    const lvl = p.questLevel();
+    const inLevel = xp % 100;
+    const streak = p.questStreakNow();
+    const chain = (p.settings.questBlockchain || []).filter((b) => b && b.index > 0).slice(-30).reverse();
+    const el = this.contentEl;
+    el.empty();
+
+    const dailyHtml = QJ_DAILY.map((d) => {
+      const v = Math.min(d.target, q.day[d.id] || 0);
+      const pct = Math.round((v / d.target) * 100);
+      const done = !!q.day.done[d.id];
+      return `<div class="artcraft-qj-quest${done ? " is-done" : ""}">
+        <div class="artcraft-qj-quest-top"><span class="artcraft-qj-quest-icon">${sicraftIcon(d.icon)}</span>
+          <span class="artcraft-qj-quest-name">${escHtml(L(d.ru, d.en))}</span>
+          <span class="artcraft-qj-quest-xp">+${d.xp} XP</span></div>
+        <div class="artcraft-qj-bar"><span style="width:${pct}%"></span></div>
+        <div class="artcraft-qj-quest-meta">${done ? L("Выполнено", "Done") : `${v} / ${d.target} ${escHtml(L(d.uRu, d.uEn))}`}</div>
+      </div>`;
+    }).join("");
+
+    const bossPct = Math.min(100, Math.round((q.week.quests / QJ_WEEKLY.target) * 100));
+    const achHtml = QJ_ACHIEVEMENTS.map((a) => {
+      const at = q.achievements[a.id];
+      return `<div class="artcraft-qj-badge${at ? " is-unlocked" : ""}" title="${escHtml(L(a.dRu, a.dEn))}">
+        <div class="artcraft-qj-badge-mark">${at ? sicraftIcon("check") : ""}</div>
+        <div class="artcraft-qj-badge-name">${escHtml(L(a.ru, a.en))}</div>
+        <div class="artcraft-qj-badge-desc">${at ? escHtml(new Date(at).toLocaleDateString()) : escHtml(L(a.dRu, a.dEn))}</div>
+      </div>`;
+    }).join("");
+
+    const entriesHtml = chain.length
+      ? chain
+          .map((b) => {
+            const proof = b.proofAt
+              ? `<button class="artcraft-qj-proof is-done" data-open="${escHtml(b.proofPath || "")}">${L("В Bitcoin ✓", "In Bitcoin ✓")}</button>`
+              : `<button class="artcraft-qj-proof" data-stamp="${b.index}">${L("Закрепить в Bitcoin", "Anchor in Bitcoin")}</button>`;
+            return `<div class="artcraft-qj-entry">
+              <div class="artcraft-qj-entry-main"><div class="artcraft-qj-entry-title">${escHtml(b.quest)}</div>
+              <div class="artcraft-qj-entry-meta">${escHtml(new Date(b.timestamp).toLocaleString())} · +${safeNum(b.xp, 0)} XP</div></div>
+              ${proof}</div>`;
+          })
+          .join("")
+      : `<div class="artcraft-qj-empty">${L("Отметьте задачу в любой заметке, и здесь появится первая запись.", "Tick a task in any note and your first entry appears here.")}</div>`;
+
+    el.innerHTML = `
+      <div class="artcraft-qj-hero">
+        <div class="artcraft-qj-level"><div class="artcraft-qj-level-num">${lvl}</div><div class="artcraft-qj-level-lbl">${L("уровень", "level")}</div></div>
+        <div class="artcraft-qj-hero-mid">
+          <div class="artcraft-qj-title">${L("Журнал квестов", "Quest Journal")}</div>
+          <div class="artcraft-qj-bar is-xp"><span style="width:${inLevel}%"></span></div>
+          <div class="artcraft-qj-hero-meta">${inLevel} / 100 XP ${L("до следующего уровня", "to next level")} · ${xp} XP ${L("всего", "total")}</div>
+        </div>
+        <div class="artcraft-qj-streak"><div class="artcraft-qj-streak-num">${streak}</div><div class="artcraft-qj-level-lbl">${L("дней подряд", "day streak")}</div>
+          <div class="artcraft-qj-streak-best">${L("рекорд", "best")} ${q.streak.best}</div></div>
+      </div>
+      <div class="artcraft-qj-section-title">${L("Квесты дня", "Today's quests")}</div>
+      <div class="artcraft-qj-quests">${dailyHtml}</div>
+      <div class="artcraft-qj-boss">
+        <div class="artcraft-qj-quest-top"><span class="artcraft-qj-quest-name">${escHtml(L(QJ_WEEKLY.ru, QJ_WEEKLY.en))}</span>
+          <span class="artcraft-qj-quest-xp">+${QJ_WEEKLY.xp} XP</span></div>
+        <div class="artcraft-qj-bar is-boss"><span style="width:${bossPct}%"></span></div>
+        <div class="artcraft-qj-quest-meta">${q.week.bossWon ? L("Побеждён на этой неделе", "Defeated this week") : `${q.week.quests} / ${QJ_WEEKLY.target}`}</div>
+      </div>
+      <div class="artcraft-qj-section-title">${L("Достижения", "Achievements")} · ${Object.keys(q.achievements).length} / ${QJ_ACHIEVEMENTS.length}</div>
+      <div class="artcraft-qj-badges">${achHtml}</div>
+      <div class="artcraft-qj-section-title">${L("Журнал", "Journal")}</div>
+      <div class="artcraft-qj-hint">${L(
+        "«Закрепить в Bitcoin» отправляет только отпечаток записи (SHA-256) в OpenTimestamps. Через несколько часов он попадёт в блокчейн Bitcoin. Файлы .txt и .ots появятся в папке «Alchemy Craft/Proofs»: перетащите оба на opentimestamps.org, чтобы проверить.",
+        "“Anchor in Bitcoin” sends only the entry's SHA-256 fingerprint to OpenTimestamps. Within a few hours it is in the Bitcoin blockchain. The .txt and .ots files land in “Alchemy Craft/Proofs”: drop both on opentimestamps.org to verify."
+      )}</div>
+      <div class="artcraft-qj-entries">${entriesHtml}</div>
+      <div class="artcraft-qj-footer">
+        <button class="artcraft-qj-share mod-cta">${L("Поделиться неделей", "Share my week")}</button>
+        <button class="artcraft-qj-share-month">${L("Месяц", "Month")}</button>
+        <button class="artcraft-qj-goals">${L("Цели и видение", "Goals and vision")}</button>
+      </div>
+    `;
+
+    el.querySelectorAll("[data-stamp]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const idx = Number(btn.getAttribute("data-stamp"));
+        const entry = (p.settings.questBlockchain || []).find((b) => b.index === idx);
+        if (!entry) return;
+        btn.disabled = true;
+        btn.textContent = L("Отправляем…", "Sending…");
+        try {
+          await p.stampJournalEntry(entry);
+          new Notice(L("Запись отправлена в OpenTimestamps. Подтверждение в Bitcoin появится через несколько часов.", "Entry sent to OpenTimestamps. Bitcoin confirmation follows within a few hours."), 7000);
+          this.render();
+        } catch (e) {
+          btn.disabled = false;
+          btn.textContent = L("Закрепить в Bitcoin", "Anchor in Bitcoin");
+          new Notice(L("Сервер OpenTimestamps недоступен. Повторите позже.", "The OpenTimestamps server could not be reached. Try again later."));
+        }
+      });
+    });
+    el.querySelectorAll("[data-open]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const path = btn.getAttribute("data-open");
+        if (path) this.app.workspace.openLinkText(path, "", true);
+      });
+    });
+    el.querySelector(".artcraft-qj-share")?.addEventListener("click", () => {
+      this.close();
+      p.exportShareCard(7);
+    });
+    el.querySelector(".artcraft-qj-share-month")?.addEventListener("click", () => {
+      this.close();
+      p.exportShareCard(30);
+    });
+    el.querySelector(".artcraft-qj-goals")?.addEventListener("click", () => {
+      this.close();
+      new LifeRpgQuestChainModal(this.app, p).open();
+    });
+  }
+}
+
+
+// Draws the 1080x1350 share card. Pure canvas code: no Obsidian API, so it can be previewed in a browser.
+// data: { days, isRu, level, xp, xpInLevel, streak, bestStreak, tasks, words, focusMin, activeDays,
+//         hist: [{key, v}], badges: [names], badgesTotal, premium, rangeLabel, title }
+function drawShareCard(c, data) {
+  const W = 1080, H = 1350;
+  const P = data.premium
+    ? { bg0: "#1c1a16", bg1: "#0e0d0b", card: "rgba(255,255,255,0.045)", line: "rgba(255,255,255,0.08)", ink: "#f4ecdc", muted: "rgba(244,236,220,0.56)",
+        accent: "#e8b04b", accent2: "#9bd35a", track: "rgba(255,255,255,0.09)", dot: "rgba(255,255,255,0.025)" }
+    : { bg0: "#fbf8f1", bg1: "#f1eadb", card: "#ffffff", line: "rgba(40,30,15,0.08)", ink: "#1d1913", muted: "rgba(29,25,19,0.55)",
+        accent: "#c96f05", accent2: "#4f8f1c", track: "rgba(29,25,19,0.08)", dot: "rgba(60,40,10,0.035)" };
+  const F = (w, s) => `${w} ${s}px "Inter", "Segoe UI", system-ui, -apple-system, sans-serif`;
+  const L = (ru, en) => (data.isRu ? ru : en);
+  const rr = (x, y, w, h, r) => {
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x, y, w, h, r);
+    else c.rect(x, y, w, h);
+  };
+
+  // Background with a soft vignette and fine paper grain
+  const bg = c.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, P.bg0);
+  bg.addColorStop(1, P.bg1);
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, H);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  c.fillStyle = P.dot;
+  for (let i = 0; i < 2600; i++) c.fillRect(rnd() * W, rnd() * H, 1.6, 1.6);
+  const glow = c.createRadialGradient(W * 0.85, 120, 10, W * 0.85, 120, 520);
+  glow.addColorStop(0, data.premium ? "rgba(232,176,75,0.16)" : "rgba(201,111,5,0.10)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = glow;
+  c.fillRect(0, 0, W, H);
+
+  const M = 72;
+  // Header: brand + range
+  c.fillStyle = P.accent2;
+  rr(M, 70, 34, 34, 10);
+  c.fill();
+  c.fillStyle = data.premium ? "#11100d" : "#ffffff";
+  c.font = F(800, 20);
+  c.textAlign = "center";
+  c.fillText("A", M + 17, 94);
+  c.textAlign = "left";
+  c.fillStyle = P.ink;
+  c.font = F(700, 26);
+  c.fillText("Alchemy Craft", M + 48, 96);
+  c.fillStyle = P.muted;
+  c.font = F(600, 24);
+  c.textAlign = "right";
+  c.fillText(data.rangeLabel, W - M, 96);
+  c.textAlign = "left";
+
+  // Title
+  c.fillStyle = P.muted;
+  c.font = F(700, 24);
+  c.fillText(data.title.toUpperCase(), M, 186);
+
+  // Level ring
+  const cx = M + 120, cy = 330, R = 108;
+  c.lineWidth = 20;
+  c.lineCap = "round";
+  c.strokeStyle = P.track;
+  c.beginPath();
+  c.arc(cx, cy, R, 0, Math.PI * 2);
+  c.stroke();
+  const frac = Math.max(0.02, Math.min(1, data.xpInLevel / 100));
+  const ringGrad = c.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  ringGrad.addColorStop(0, P.accent2);
+  ringGrad.addColorStop(1, P.accent);
+  c.strokeStyle = ringGrad;
+  c.beginPath();
+  c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+  c.stroke();
+  c.fillStyle = P.ink;
+  c.textAlign = "center";
+  c.font = F(800, 92);
+  c.fillText(String(data.level), cx, cy + 30);
+  c.fillStyle = P.muted;
+  c.font = F(700, 20);
+  c.fillText(L("УРОВЕНЬ", "LEVEL"), cx, cy + 66);
+  c.textAlign = "left";
+
+  // Hero text right of the ring
+  const hx = cx + R + 64;
+  c.fillStyle = P.ink;
+  c.font = F(800, 58);
+  c.fillText(`${data.streak} ${L(data.streak === 1 ? "день" : data.streak < 5 && data.streak > 1 ? "дня" : "дней", data.streak === 1 ? "day" : "days")}`, hx, 300);
+  c.fillStyle = P.accent;
+  c.font = F(700, 28);
+  c.fillText(L("подряд без пропусков", "in a row, no misses"), hx, 344);
+  c.fillStyle = P.muted;
+  c.font = F(600, 24);
+  c.fillText(L(`рекорд ${data.bestStreak} · ${data.xp.toLocaleString("ru-RU")} XP`, `best ${data.bestStreak} · ${data.xp.toLocaleString("en-US")} XP`), hx, 390);
+  c.fillText(L(`${100 - data.xpInLevel} XP до уровня ${data.level + 1}`, `${100 - data.xpInLevel} XP to level ${data.level + 1}`), hx, 426);
+
+  // Stats: 4 tiles
+  const tiles = [
+    [String(data.tasks), L("задач закрыто", "tasks closed"), P.accent2],
+    [data.words.toLocaleString(data.isRu ? "ru-RU" : "en-US"), L("слов написано", "words written"), P.accent],
+    [String(Math.round(data.focusMin / 6) / 10), L("часов фокуса", "hours of focus"), P.accent2],
+    [`${data.activeDays}/${data.days}`, L("активных дней", "active days"), P.accent],
+  ];
+  const tw = (W - M * 2 - 24) / 2, th = 150;
+  tiles.forEach(([num, label, col], i) => {
+    const x = M + (i % 2) * (tw + 24);
+    const y = 500 + Math.floor(i / 2) * (th + 24);
+    c.fillStyle = P.card;
+    rr(x, y, tw, th, 26);
+    c.fill();
+    c.strokeStyle = P.line;
+    c.lineWidth = 1.5;
+    c.stroke();
+    c.fillStyle = col;
+    rr(x + 30, y + 32, 8, th - 64, 4);
+    c.fill();
+    c.fillStyle = P.ink;
+    c.font = F(800, 62);
+    c.fillText(num, x + 62, y + 88);
+    c.fillStyle = P.muted;
+    c.font = F(600, 24);
+    c.fillText(label, x + 62, y + 124);
+  });
+
+  // Activity
+  const ay = 870;
+  c.fillStyle = P.muted;
+  c.font = F(700, 22);
+  c.fillText(L("АКТИВНОСТЬ", "ACTIVITY"), M, ay);
+  const maxV = Math.max(1, ...data.hist.map((d) => d.v));
+  if (data.days <= 7) {
+    const bw = (W - M * 2) / data.hist.length;
+    const ch = 170;
+    data.hist.forEach((d, i) => {
+      const h = Math.max(10, (d.v / maxV) * ch);
+      const x = M + i * bw + 14;
+      const g = c.createLinearGradient(0, ay + 30 + ch - h, 0, ay + 30 + ch);
+      g.addColorStop(0, d.v ? P.accent2 : P.track);
+      g.addColorStop(1, d.v ? P.accent : P.track);
+      c.fillStyle = g;
+      rr(x, ay + 30 + ch - h, bw - 28, h, 12);
+      c.fill();
+      c.fillStyle = P.muted;
+      c.font = F(600, 20);
+      c.textAlign = "center";
+      c.fillText(d.label, x + (bw - 28) / 2, ay + 30 + ch + 34);
+      c.textAlign = "left";
+    });
+  } else {
+    // Month: a heat grid, 7 columns by weeks
+    const cols = 10, size = (W - M * 2 - (cols - 1) * 12) / cols;
+    data.hist.forEach((d, i) => {
+      const x = M + (i % cols) * (size + 12);
+      const y = ay + 28 + Math.floor(i / cols) * (size * 0.62 + 12);
+      const k = d.v / maxV;
+      c.fillStyle = d.v ? P.accent2 : P.track;
+      c.globalAlpha = d.v ? 0.3 + 0.7 * k : 1;
+      rr(x, y, size, size * 0.62, 10);
+      c.fill();
+      c.globalAlpha = 1;
+    });
+  }
+
+  // Badges
+  const by = 1150;
+  c.fillStyle = P.muted;
+  c.font = F(700, 22);
+  c.fillText(L(`ДОСТИЖЕНИЯ · ${data.badges.length} ИЗ ${data.badgesTotal}`, `ACHIEVEMENTS · ${data.badges.length} OF ${data.badgesTotal}`), M, by);
+  let bx = M;
+  c.font = F(700, 26);
+  data.badges.slice(-4).forEach((name) => {
+    const w = c.measureText(name).width + 48;
+    if (bx + w > W - M) return;
+    c.fillStyle = data.premium ? "rgba(232,176,75,0.14)" : "rgba(201,111,5,0.10)";
+    rr(bx, by + 22, w, 54, 27);
+    c.fill();
+    c.fillStyle = P.accent;
+    c.fillText(name, bx + 24, by + 58);
+    bx += w + 12;
+  });
+  if (!data.badges.length) {
+    c.fillStyle = P.muted;
+    c.font = F(600, 24);
+    c.fillText(L("Первое достижение впереди", "First achievement ahead"), M, by + 58);
+  }
+
+  // Footer
+  c.strokeStyle = P.line;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(M, 1262);
+  c.lineTo(W - M, 1262);
+  c.stroke();
+  c.fillStyle = P.muted;
+  c.font = F(600, 22);
+  c.fillText(L("Жизнь как игра · Obsidian", "Life as a game · Obsidian"), M, 1300);
+  c.textAlign = "right";
+  c.fillText(data.premium ? "Alchemy Craft Pro" : "Alchemy Craft", W - M, 1300);
+  c.textAlign = "left";
+}
+
+// =========================================================================
+// 5.7: SHARE CARDS, FOLDER COLOURS, FIRST-RUN PRESETS, AI CONTEXT
+// =========================================================================
+const AC_FOLDER_COLORS = [
+  { key: "emerald", hex: "#4f8f1c", en: "Green", ru: "Зелёный" },
+  { key: "amber", hex: "#d97706", en: "Amber", ru: "Янтарный" },
+  { key: "sky", hex: "#0284c7", en: "Blue", ru: "Синий" },
+  { key: "violet", hex: "#7c3aed", en: "Violet", ru: "Фиолетовый" },
+  { key: "rose", hex: "#e11d48", en: "Rose", ru: "Розовый" },
+  { key: "teal", hex: "#0d9488", en: "Teal", ru: "Бирюзовый" },
+  { key: "slate", hex: "#475569", en: "Slate", ru: "Графит" },
+  { key: "gold", hex: "#ca8a04", en: "Gold", ru: "Золотой" },
+];
+
+const AC_PRESETS = {
+  reader: {
+    en: "Reader", ru: "Чтение",
+    dEn: "A calm book page for long reading: warm paper, book typography, related notes under the note.",
+    dRu: "Спокойная книжная страница для долгого чтения: тёплая бумага, книжный шрифт, связанные заметки внизу.",
+    set: { bookSpreadMode: true, surfaceMode: "book", noteStyle: "book", pageCards: false, showEqualizer: false, windChainFooter: true,
+      keySentenceMarker: true, sentenceFocus: false, colorizeNumbers: false, enableBentoGraph: false, hoverCards: true, chronoInkAging: false, spotlightFocus: false },
+  },
+  focus: {
+    en: "Focus", ru: "Фокус",
+    dEn: "A clean page, the focus timer and soundscapes. Nothing that pulls your attention.",
+    dRu: "Чистая страница, таймер фокуса и фоновые звуки. Ничего, что отвлекает.",
+    set: { bookSpreadMode: false, surfaceMode: "white", noteStyle: "minimal", pageCards: false, showEqualizer: true, windChainFooter: false,
+      keySentenceMarker: false, sentenceFocus: true, colorizeNumbers: false, enableBentoGraph: false, hoverCards: false, chronoInkAging: false, spotlightFocus: false },
+  },
+  game: {
+    en: "Life as a game", ru: "Жизнь как игра",
+    dEn: "Quests, XP and streaks for the tasks in your notes, a task bar on every checklist and colourful headings.",
+    dRu: "Квесты, XP и серии за задачи в заметках, полоса прогресса у каждого чек-листа и яркие заголовки.",
+    set: { bookSpreadMode: false, surfaceMode: "white", noteStyle: "default", pageCards: true, showEqualizer: true, windChainFooter: true,
+      keySentenceMarker: false, sentenceFocus: false, colorizeNumbers: true, enableBentoGraph: true, hoverCards: true, chronoInkAging: false, showTaskProgress: true },
+  },
+};
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // Per-day totals, kept for 400 days, so cards can show a week or a month.
+  questHistoryDays(n) {
+    const q = this.getQuestState();
+    const hist = q.history || {};
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const key = localDayKey(new Date(Date.now() - i * 86400000));
+      const rec = key === q.day.key ? q.day : hist[key];
+      out.push({ key, tasks: (rec && rec.tasks) || 0, words: (rec && rec.words) || 0, focus: (rec && rec.focus) || 0 });
+    }
+    return out;
+  },
+
+  async applyPreset(id) {
+    const preset = AC_PRESETS[id];
+    if (!preset) return;
+    Object.assign(this.settings, preset.set);
+    this.settings.onboardingDone = true;
+    this.settings.presetId = id;
+    await this.saveSettings();
+    this.applyBodyClasses();
+    this.createFloatingDock();
+    try {
+      this.injectGraphViewHUD();
+      this.updateTaskProgressBar(true);
+    } catch (e) {}
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    new Notice(isRu ? `Пресет «${preset.ru}» включён. Всё можно поменять в настройках.` : `Preset “${preset.en}” is on. Everything can be changed in settings.`);
+  },
+
+  setupV57Features() {
+    const obsidian = require("obsidian");
+    const isRu = () => (this.settings.uiLanguage || "en") === "ru";
+
+    // Folder colour from the file explorer's context menu
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!(file instanceof obsidian.TFolder) || file.isRoot()) return;
+        menu.addItem((item) =>
+          item
+            .setTitle(isRu() ? "Цвет папки" : "Folder colour")
+            .setIcon("palette")
+            .onClick((evt) => {
+              const sub = new obsidian.Menu();
+              AC_FOLDER_COLORS.forEach((c) =>
+                sub.addItem((it) =>
+                  it.setTitle(isRu() ? c.ru : c.en).onClick(async () => {
+                    if (!this.settings.folderColors) this.settings.folderColors = {};
+                    this.settings.folderColors[file.path] = c.hex;
+                    await this.saveSettings();
+                    this.decorateSidebarFileExplorer();
+                  })
+                )
+              );
+              sub.addSeparator();
+              sub.addItem((it) =>
+                it.setTitle(isRu() ? "Без цвета" : "No colour").onClick(async () => {
+                  if (this.settings.folderColors) delete this.settings.folderColors[file.path];
+                  await this.saveSettings();
+                  this.decorateSidebarFileExplorer();
+                })
+              );
+              if (evt instanceof MouseEvent) sub.showAtMouseEvent(evt);
+              else sub.showAtPosition({ x: window.innerWidth / 2, y: window.innerHeight / 3 });
+            })
+        );
+      })
+    );
+    // A renamed or moved folder keeps its colour
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        const fc = this.settings.folderColors;
+        if (!fc || !(file instanceof obsidian.TFolder)) return;
+        let changed = false;
+        Object.keys(fc).forEach((p) => {
+          if (p === oldPath || p.startsWith(oldPath + "/")) {
+            fc[file.path + p.slice(oldPath.length)] = fc[p];
+            delete fc[p];
+            changed = true;
+          }
+        });
+        if (changed) this.saveSettings();
+      })
+    );
+
+    this.addCommand({
+      id: "share-week-card",
+      name: "Share card: my week",
+      callback: () => this.exportShareCard(7),
+    });
+    this.addCommand({
+      id: "share-month-card",
+      name: "Share card: my month",
+      callback: () => this.exportShareCard(30),
+    });
+    this.addCommand({
+      id: "choose-preset",
+      name: "Choose a preset (Reader, Focus, Life as a game)",
+      callback: () => new AcPresetModal(this.app, this).open(),
+    });
+    this.addCommand({
+      id: "copy-note-ai-context",
+      name: "Copy note as AI context",
+      callback: () => this.copyNoteAsAiContext(),
+    });
+
+    // First run: a new user picks how the plugin should feel instead of getting every feature at once.
+    if (this._freshInstall && !this.settings.onboardingDone) {
+      this.app.workspace.onLayoutReady(() => {
+        window.setTimeout(() => {
+          if (!this._unloaded) new AcPresetModal(this.app, this).open();
+        }, 1200);
+      });
+    }
+  },
+
+  // ---- AI context: one note as a compact, well-labelled block an agent can read in one pass ----
+  async copyNoteAsAiContext() {
+    const obsidian = require("obsidian");
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const file = this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") {
+      new Notice(isRu ? "Откройте заметку." : "Open a note first.");
+      return;
+    }
+    const raw = await this.app.vault.cachedRead(file);
+    const cache = this.app.metadataCache.getFileCache(file) || {};
+    const fm = cache.frontmatter || {};
+    const headings = (cache.headings || []).map((h) => `${"  ".repeat(h.level - 1)}- ${h.heading}`).join("\n");
+    const outLinks = Object.keys((this.app.metadataCache.resolvedLinks || {})[file.path] || {});
+    const backLinks = [];
+    const rl = this.app.metadataCache.resolvedLinks || {};
+    Object.keys(rl).forEach((src) => {
+      if (rl[src] && rl[src][file.path]) backLinks.push(src);
+    });
+    const tags = obsidian.getAllTags ? obsidian.getAllTags(cache) || [] : [];
+    const tasksOpen = (raw.match(/^\s*[-*] \[ \]/gm) || []).length;
+    const tasksDone = (raw.match(/^\s*[-*] \[[xX]\]/gm) || []).length;
+    const body = raw.replace(/^---\n[\s\S]*?\n---\n?/, "").trim();
+    const text = [
+      `<note path="${file.path}" title="${file.basename}" modified="${new Date(file.stat.mtime).toISOString()}" words="${qjCountWords(body)}">`,
+      Object.keys(fm).length ? `<properties>\n${Object.entries(fm).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\n")}\n</properties>` : "",
+      tags.length ? `<tags>${tags.join(" ")}</tags>` : "",
+      headings ? `<outline>\n${headings}\n</outline>` : "",
+      `<tasks open="${tasksOpen}" done="${tasksDone}"/>`,
+      outLinks.length ? `<links_out>\n${outLinks.slice(0, 40).join("\n")}\n</links_out>` : "",
+      backLinks.length ? `<links_in>\n${backLinks.slice(0, 40).join("\n")}\n</links_in>` : "",
+      `<content>\n${body}\n</content>`,
+      `</note>`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    await navigator.clipboard.writeText(text);
+    new Notice(isRu ? "Заметка скопирована как контекст для ИИ (Claude, ChatGPT, Cursor)." : "Note copied as AI context (Claude, ChatGPT, Cursor).");
+  },
+
+  // ---- Share card: a 1080x1350 image of the last 7 or 30 days, saved to the vault and copied ----
+  async exportShareCard(days) {
+    const obsidian = require("obsidian");
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
+    const q = this.getQuestState();
+    const hist = this.questHistoryDays(days);
+    const sum = hist.reduce((a, d) => ({ tasks: a.tasks + d.tasks, words: a.words + d.words, focus: a.focus + d.focus }), { tasks: 0, words: 0, focus: 0 });
+    const activeDays = hist.filter((d) => d.tasks || d.words || d.focus).length;
+    const xp = (this.settings.lifeRpg && this.settings.lifeRpg.xp) || 0;
+    const lvl = this.questLevel();
+    const streak = this.questStreakNow();
+    const badges = QJ_ACHIEVEMENTS.filter((a) => q.achievements[a.id]);
+    const premium = !!this.settings.isPro;
+
+    const dayNamesRu = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+    const dayNamesEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const first = new Date(Date.now() - (days - 1) * 86400000);
+    const fmt = (d) => d.toLocaleDateString(isRu ? "ru-RU" : "en-US", { day: "numeric", month: "short" });
+    const cv = document.createElement("canvas");
+    cv.width = 1080;
+    cv.height = 1350;
+    drawShareCard(cv.getContext("2d"), {
+      days,
+      isRu,
+      level: lvl,
+      xp,
+      xpInLevel: xp % 100,
+      streak,
+      bestStreak: q.streak.best || 0,
+      tasks: sum.tasks,
+      words: sum.words,
+      focusMin: sum.focus,
+      activeDays,
+      hist: hist.map((d) => {
+        const dt = new Date(d.key + "T12:00:00");
+        return { label: (isRu ? dayNamesRu : dayNamesEn)[dt.getDay()], v: d.tasks * 40 + d.words + d.focus * 10 };
+      }),
+      badges: badges.map((b) => (isRu ? b.ru : b.en)),
+      badgesTotal: QJ_ACHIEVEMENTS.length,
+      premium,
+      rangeLabel: `${fmt(first)} – ${fmt(new Date())}`,
+      title: days <= 7 ? L("Моя неделя", "My week") : L("Мой месяц", "My month"),
+    });
+
+    const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+    const buf = await blob.arrayBuffer();
+    const folder = "Alchemy Craft/Cards";
+    for (const part of ["Alchemy Craft", folder]) {
+      if (!this.app.vault.getAbstractFileByPath(part)) {
+        try {
+          await this.app.vault.createFolder(part);
+        } catch (e) {}
+      }
+    }
+    const path = `${folder}/${days <= 7 ? "week" : "month"}-${localDayKey()}.png`;
+    const existing = this.app.vault.getAbstractFileByPath(path);
+    if (existing instanceof obsidian.TFile) await this.app.vault.modifyBinary(existing, buf);
+    else await this.app.vault.createBinary(path, buf);
+    let copied = false;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      copied = true;
+    } catch (e) {}
+    new Notice(
+      copied
+        ? L(`Карточка скопирована, вставьте её в X, Telegram или Reddit. Файл: ${path}`, `Card copied: paste it into X, Telegram or Reddit. File: ${path}`)
+        : L(`Карточка сохранена: ${path}`, `Card saved: ${path}`),
+      8000
+    );
+    this.app.workspace.openLinkText(path, "", true);
+  },
+});
+
+class AcPresetModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+  onOpen() {
+    const isRu = (this.plugin.settings.uiLanguage || "en") === "ru";
+    this.modalEl.addClass("artcraft-preset-modal");
+    const el = this.contentEl;
+    el.empty();
+    el.createEl("h2", { text: isRu ? "Каким будет Alchemy Craft?" : "How should Alchemy Craft feel?" });
+    el.createEl("p", {
+      cls: "artcraft-preset-lead",
+      text: isRu
+        ? "Выберите один вариант. Остальное выключено, пока вы сами не включите это в настройках."
+        : "Pick one. Everything else stays off until you turn it on in settings.",
+    });
+    const grid = el.createDiv({ cls: "artcraft-preset-grid" });
+    Object.entries(AC_PRESETS).forEach(([id, p]) => {
+      const card = grid.createEl("button", { cls: "artcraft-preset-card" + (this.plugin.settings.presetId === id ? " is-current" : "") });
+      card.createDiv({ cls: "artcraft-preset-name", text: isRu ? p.ru : p.en });
+      card.createDiv({ cls: "artcraft-preset-desc", text: isRu ? p.dRu : p.dEn });
+      card.addEventListener("click", async () => {
+        await this.plugin.applyPreset(id);
+        this.close();
+      });
+    });
+    const skip = el.createEl("button", { cls: "artcraft-preset-skip", text: isRu ? "Оставить как есть" : "Keep everything as it is" });
+    skip.addEventListener("click", async () => {
+      this.plugin.settings.onboardingDone = true;
+      await this.plugin.saveSettings();
+      this.close();
+    });
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+
 module.exports = AlchemyFlowPlugin;
 
+/* nosourcemap */
 /* nosourcemap */
 /* nosourcemap */
 /* nosourcemap */
