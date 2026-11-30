@@ -426,7 +426,13 @@ body.artcraft-theme-active li.task-list-item.is-checked {
 }
 
 body.is-phone .artcraft-task-progress-wrap,
-body.is-mobile .artcraft-task-progress-wrap,
+body.is-mobile .artcraft-task-progress-wrap {
+  margin-top: calc(var(--header-height, 48px) + env(safe-area-inset-top, 0px));
+  padding: 6px 12px;
+  font-size: 0.72rem;
+  gap: 8px;
+}
+
 @media (max-width: 680px) {
   .artcraft-task-progress-wrap {
     margin-top: calc(var(--header-height, 48px) + env(safe-area-inset-top, 0px));
@@ -1336,7 +1342,11 @@ body.is-mobile.has-active-menu .artcraft-floating-dock:not(.is-collapsed) {
 }
 
 body.is-phone .artcraft-overlay-canvas,
-body.is-mobile .artcraft-overlay-canvas,
+body.is-mobile .artcraft-overlay-canvas {
+  top: 0;
+  height: 100dvh;
+}
+
 @media (max-width: 680px) {
   .artcraft-overlay-canvas {
     top: 0;
@@ -10273,7 +10283,6 @@ pre.artcraft-ide-code-window > code {
   border-radius: 4px;
   padding: 1px 4px;
   box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
   transition: background-size var(--key-time, 600ms) cubic-bezier(0.22, 1, 0.36, 1) var(--key-delay, 0ms);
 }
 
@@ -13264,7 +13273,6 @@ body.artcraft-theme-active .cm-hashtag {
 :is(html, body) .artcraft-pay-action-btn.is-green:hover,
 :is(html, body) .artcraft-hero-soft-btn.is-primary-soft:hover {
   background: rgba(79, 143, 28, 0.22);
-  border-color: rgba(79, 143, 28, 0.50);
   border-color: rgba(79, 143, 28, 0.58);
   transform: translateY(-1px);
   box-shadow: 0 3px 8px rgba(20, 83, 45, 0.12);
@@ -14358,5 +14366,1035 @@ body.theme-dark:not(.artcraft-dark-craft) .ko-custom-chip.is-active-chip {
   .pro-hub-switch-thumb,
   .artcraft-pay-action-btn {
     transition: none;
+  }
+}
+
+
+/* ===== Note styles (5.7) ===== */
+/* Five looks for the text of a note, one body class at a time:
+   body.artcraft-style-book | -magazine | -minimal | -notebook | -night.
+   "Default" adds no class. Each style sets its palette as variables on the
+   markdown leaf (they win over the body-level surface variables because they
+   are declared closer to the text), then sets type for reading view and
+   Live Preview. Selectors carry enough weight to sit above the plain page,
+   decorated heading cards, paper grain and book folio rules without !important. */
+
+/* --- shared: one heading look per style, no boxes from the decorated page --- */
+body:is(.artcraft-style-book, .artcraft-style-magazine, .artcraft-style-minimal, .artcraft-style-notebook, .artcraft-style-night) .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered :is(h1, h2, h3, h4, h5, h6), .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6)) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  transform: none;
+}
+
+body:is(.artcraft-style-book, .artcraft-style-magazine, .artcraft-style-minimal, .artcraft-style-notebook, .artcraft-style-night) .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered :is(h1, h2, h3, h4, h5, h6), .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6)):hover {
+  border: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+body:is(.artcraft-style-book, .artcraft-style-magazine, .artcraft-style-minimal, .artcraft-style-notebook, .artcraft-style-night) .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+/* ===================== 1. BOOK ===================== */
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] {
+  --artcraft-style-serif: "Literata", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-text: var(--artcraft-style-serif);
+  --h2-variant: small-caps;
+}
+
+body.artcraft-style-book:not(.artcraft-dark-craft) .workspace-leaf-content[data-type="markdown"] {
+  color-scheme: light;
+  --background-primary: #F7F2E7;
+  --background-primary-alt: #EFE8D9;
+  --background-secondary: #F1EBDE;
+  --background-modifier-border: #E2D8C4;
+  --text-normal: #2E2921;
+  --text-muted: #6B6151;
+  --text-faint: #A0957F;
+  --text-accent: #8A5A2B;
+  --text-accent-hover: #6E4520;
+  --link-color: #8A5A2B;
+  --link-color-hover: #6E4520;
+  --link-external-color: #8A5A2B;
+  --code-background: #EFE8D9;
+  --code-normal: #3A342B;
+  --blockquote-border-color: #C9B99A;
+  --hr-color: #D6C9AF;
+  --text-selection: rgba(138, 90, 43, 0.18);
+  --artcraft-bg-canvas: #F7F2E7;
+  --artcraft-ink-primary: #2E2921;
+  --artcraft-paper-light:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 251, 240, 0.7) 0%, rgba(255, 251, 240, 0) 60%),
+    linear-gradient(180deg, rgba(90, 66, 30, 0) 60%, rgba(90, 66, 30, 0.06) 100%);
+  background-color: var(--background-primary);
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-preview-view, .markdown-source-view.mod-cm6 .cm-content) {
+  font-family: var(--artcraft-style-serif);
+  font-feature-settings: "kern", "liga", "onum";
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered :is(p, li) {
+  line-height: 1.72;
+  text-indent: 0;
+  hyphens: auto;
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered :is(h1, h2, h3, h4, h5, h6), .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6)),
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  font-family: var(--artcraft-style-serif);
+  letter-spacing: 0;
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  font-size: 2.1em;
+  font-weight: 600;
+  line-height: 1.18;
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h1, .cm-line.HyperMD-header-1) {
+  font-size: 1.7em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h2, .cm-line.HyperMD-header-2) {
+  font-size: 1.32em;
+  font-weight: 600;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h3, .cm-line.HyperMD-header-3) {
+  font-size: 1.12em;
+  font-weight: 600;
+  font-style: italic;
+  line-height: 1.35;
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered blockquote {
+  margin: 1.4em 0;
+  padding: 0 0 0 1.2em;
+  border: 0;
+  border-left: 2px solid var(--blockquote-border-color, #C9B99A);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-style: italic;
+}
+
+body.artcraft-style-book .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered hr {
+  width: 30%;
+  margin: 2.2em auto;
+  border: 0;
+  border-top: 1px solid var(--hr-color, #D6C9AF);
+}
+
+/* ===================== 2. MAGAZINE ===================== */
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] {
+  --artcraft-style-display: "Inter", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  --artcraft-style-body: "Charter", "Bitstream Charter", "Sitka Text", Georgia, serif;
+  --font-text: var(--artcraft-style-body);
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-preview-view, .markdown-source-view.mod-cm6 .cm-content) {
+  font-family: var(--artcraft-style-body);
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered :is(h1, h2, h3, h4, h5, h6), .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6)),
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  font-family: var(--artcraft-style-display);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  font-size: 2.7em;
+  font-weight: 850;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h1, .cm-line.HyperMD-header-1) {
+  margin-top: 1.4em;
+  padding-bottom: 0.28em;
+  border-bottom: 3px solid var(--text-accent);
+  font-size: 2.3em;
+  line-height: 1.06;
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h1, .cm-line.HyperMD-header-1):hover {
+  border-bottom: 3px solid var(--text-accent);
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h2, .cm-line.HyperMD-header-2) {
+  font-size: 1.6em;
+  font-weight: 780;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h3, .cm-line.HyperMD-header-3) {
+  font-size: 1.22em;
+  font-weight: 760;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h4, .cm-line.HyperMD-header-4) {
+  color: var(--text-accent);
+  font-size: 0.82em;
+  font-weight: 760;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* pull quote */
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered blockquote {
+  margin: 1.8em 0;
+  padding: 0.7em 0;
+  border: 0;
+  border-top: 2px solid var(--text-accent);
+  border-bottom: 2px solid var(--text-accent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-family: var(--artcraft-style-display);
+  font-size: 1.32em;
+  font-style: normal;
+  font-weight: 650;
+  line-height: 1.34;
+  letter-spacing: -0.015em;
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered blockquote :is(p, li, span) {
+  color: inherit;
+}
+
+body.artcraft-style-magazine .workspace-leaf-content[data-type="markdown"] .view-content .cm-line.HyperMD-quote {
+  font-family: var(--artcraft-style-display);
+  font-size: 1.16em;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* ===================== 3. MINIMAL ===================== */
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] {
+  --artcraft-style-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-text: var(--artcraft-style-system);
+}
+
+/* light page (Obsidian light, or the plugin's light page in Obsidian dark): neutral greys, no tint */
+body.artcraft-style-minimal.theme-light:not(.artcraft-dark-craft) .workspace-leaf-content[data-type="markdown"],
+body.artcraft-style-minimal.artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content[data-type="markdown"] {
+  --background-primary: #FFFFFF;
+  --text-normal: #1F1F1F;
+  --text-muted: #5E5E5E;
+  --text-faint: #9A9A9A;
+  --background-modifier-border: #E5E5E5;
+  --artcraft-bg-canvas: #FFFFFF;
+  --artcraft-ink-primary: #1F1F1F;
+  background-color: var(--background-primary);
+}
+
+/* no paper, no grain */
+body.artcraft-style-minimal .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-view, .cm-scroller) {
+  background-image: none;
+}
+
+body.artcraft-style-minimal .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.view-content, .cm-sizer, .markdown-preview-sizer)::after {
+  content: none;
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-preview-view, .markdown-source-view.mod-cm6 .cm-content) {
+  font-family: var(--artcraft-style-system);
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered :is(h1, h2, h3, h4, h5, h6), .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6)),
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  font-family: var(--artcraft-style-system);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  font-size: 1.9em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h1, .cm-line.HyperMD-header-1) {
+  font-size: 1.5em;
+  line-height: 1.25;
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h2, .cm-line.HyperMD-header-2) {
+  font-size: 1.25em;
+  line-height: 1.3;
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h3, .cm-line.HyperMD-header-3) {
+  font-size: 1.08em;
+  line-height: 1.35;
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered blockquote {
+  margin: 1.2em 0;
+  padding: 0 0 0 1em;
+  border: 0;
+  border-left: 2px solid var(--background-modifier-border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-style: normal;
+}
+
+body.artcraft-style-minimal .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered a {
+  color: var(--text-normal);
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 0.18em;
+}
+
+/* ===================== 4. NOTEBOOK ===================== */
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] {
+  --artcraft-style-hand: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Neue", "Marker Felt", cursive;
+  --artcraft-nb-line: calc(var(--font-text-size, 16px) * 1.75);
+  --artcraft-nb-rule: rgba(70, 120, 190, 0.2);
+  --artcraft-nb-margin: rgba(214, 86, 86, 0.45);
+  --artcraft-nb-ink: #234B8A;
+}
+
+body.artcraft-style-notebook:not(.artcraft-dark-craft) .workspace-leaf-content[data-type="markdown"] {
+  color-scheme: light;
+  --background-primary: #FBFAF3;
+  --background-primary-alt: #F3F1E6;
+  --background-secondary: #F5F3EA;
+  --background-modifier-border: #E1DED0;
+  --text-normal: #262A33;
+  --text-muted: #5E6470;
+  --text-faint: #9AA0AA;
+  --text-accent: #2F5D9E;
+  --text-accent-hover: #234B8A;
+  --link-color: #2F5D9E;
+  --link-external-color: #2F5D9E;
+  --code-background: #F0EEE3;
+  --code-normal: #30343C;
+  --artcraft-bg-canvas: #FBFAF3;
+  --artcraft-ink-primary: #262A33;
+  background-color: var(--background-primary);
+}
+
+body.artcraft-style-notebook.artcraft-dark-craft .workspace-leaf-content[data-type="markdown"] {
+  --artcraft-nb-rule: rgba(150, 180, 230, 0.12);
+  --artcraft-nb-margin: rgba(230, 120, 120, 0.32);
+  --artcraft-nb-ink: #A9C1E8;
+}
+
+/* ruled sheet with a margin line, drawn on the text column so it scrolls with the text */
+body.artcraft-style-notebook .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-sizer, .cm-sizer) {
+  padding-left: 2.75em;
+  background-color: var(--background-primary);
+  background-image:
+    linear-gradient(90deg, transparent 0, transparent 1.9em, var(--artcraft-nb-margin) 1.9em, var(--artcraft-nb-margin) calc(1.9em + 1px), transparent calc(1.9em + 1px)),
+    repeating-linear-gradient(180deg, transparent 0, transparent calc(var(--artcraft-nb-line) - 1px), var(--artcraft-nb-rule) calc(var(--artcraft-nb-line) - 1px), var(--artcraft-nb-rule) var(--artcraft-nb-line));
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 100% var(--artcraft-nb-line);
+  background-position: 0 0, 0 0;
+}
+
+body.artcraft-style-notebook .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-view, .cm-scroller) {
+  background-image: none;
+}
+
+body.artcraft-style-notebook .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.view-content, .cm-sizer, .markdown-preview-sizer)::after {
+  content: none;
+}
+
+/* body text sits on the rules: one line-height everywhere */
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content .cm-s-obsidian .cm-line:not(.HyperMD-header):not(.HyperMD-codeblock):not(.HyperMD-frontmatter) {
+  line-height: 1.75;
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered :is(p, li) {
+  line-height: 1.75;
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered p {
+  margin-top: 0;
+  margin-bottom: var(--artcraft-nb-line);
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered :is(h1, h2, h3, h4, h5, h6), .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6)),
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  color: var(--artcraft-nb-ink);
+  font-family: var(--artcraft-style-hand);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  font-size: 2em;
+  line-height: 1.3;
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h1, .cm-line.HyperMD-header-1) {
+  font-size: 1.6em;
+  line-height: 1.6;
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h2, .cm-line.HyperMD-header-2) {
+  font-size: 1.3em;
+  line-height: 1.6;
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h3, .cm-line.HyperMD-header-3) {
+  font-size: 1.12em;
+  line-height: 1.6;
+}
+
+body.artcraft-style-notebook .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered blockquote {
+  margin: 0 0 var(--artcraft-nb-line);
+  padding: 0 0 0 1em;
+  border: 0;
+  border-left: 2px solid var(--artcraft-nb-ink);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+/* ===================== 5. NIGHT ===================== */
+/* A dark page in either Obsidian base theme. Paper #1B1A17, ink #E2DCCF: about 12.7:1. */
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] {
+  color-scheme: dark;
+  --background-primary: #1B1A17;
+  --background-primary-alt: #23211D;
+  --background-secondary: #171613;
+  --background-secondary-alt: #171613;
+  --background-modifier-border: #36332D;
+  --background-modifier-hover: rgba(226, 220, 207, 0.06);
+  --background-modifier-form-field: #23211D;
+  --text-normal: #E2DCCF;
+  --text-muted: #A39C8E;
+  --text-faint: #7A7468;
+  --text-accent: #C9A46C;
+  --text-accent-hover: #DDBB86;
+  --link-color: #C9A46C;
+  --link-color-hover: #DDBB86;
+  --link-external-color: #C9A46C;
+  --link-unresolved-color: #A88E68;
+  --interactive-accent: #A88A55;
+  --text-selection: rgba(201, 164, 108, 0.26);
+  --text-highlight-bg: rgba(201, 164, 108, 0.3);
+  --caret-color: #E2DCCF;
+  --code-background: #26241F;
+  --code-normal: #DCCDB2;
+  --blockquote-border-color: #5A5347;
+  --hr-color: #3A372F;
+  --table-border-color: #36332D;
+  --checkbox-border-color: #7A7468;
+  --artcraft-bg-canvas: #1B1A17;
+  --artcraft-bg-card: #23211D;
+  --artcraft-ink-primary: #E2DCCF;
+  --artcraft-ink-secondary: #CFC8B9;
+  --artcraft-ink-muted: #A39C8E;
+  --artcraft-border-hairline: #36332D;
+  --artcraft-paper-light:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 240, 214, 0.05) 0%, rgba(255, 240, 214, 0) 60%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 0.16) 100%);
+  color: var(--text-normal);
+}
+
+body.artcraft-style-night .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"],
+body.artcraft-style-night .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.view-content, .markdown-preview-view, .markdown-source-view, .cm-scroller) {
+  background-color: var(--background-primary);
+  background-image: none;
+}
+
+body.artcraft-style-night.artcraft-paper-on .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-view, .cm-scroller) {
+  background-image: var(--artcraft-paper-light), var(--artcraft-paper-tile);
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, 400px 400px;
+  background-attachment: scroll, scroll, local;
+}
+
+/* book folio: dark desk and a dark sheet */
+body.artcraft-style-night.artcraft-book-spread .app-container :is(.workspace-split.mod-root, .workspace-leaf) {
+  background: #141311;
+}
+
+body.artcraft-style-night.artcraft-book-spread .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"],
+body.artcraft-style-night.artcraft-book-spread .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.view-content, .markdown-preview-view, .markdown-source-view, .cm-scroller) {
+  background-color: #141311;
+}
+
+body.artcraft-style-night.artcraft-book-spread .app-container .workspace-split .workspace-leaf .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
+  border-top-color: #36332D;
+  border-right-color: #36332D;
+  border-bottom-color: #36332D;
+  background: linear-gradient(90deg, #191815 0%, #1F1D1A 3.8%, #1B1A17 96%, #181714 100%);
+  box-shadow:
+    inset 32px 0 42px -16px rgba(0, 0, 0, 0.5),
+    5px 4px 0 -1px #1E1C19,
+    5px 4px 0 0 #34312B,
+    10px 8px 0 -1px #1A1916,
+    10px 8px 0 0 #2D2A25,
+    22px 20px 44px rgba(0, 0, 0, 0.45);
+}
+
+/* text: also covers the aged-ink tint for old notes, which is drawn for a light page */
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered :is(p, li),
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content .cm-line {
+  color: var(--text-normal);
+}
+
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered h1, .cm-line.HyperMD-header-1),
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content .inline-title {
+  color: #EDE7DA;
+}
+
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered blockquote {
+  border: 0;
+  border-left: 2px solid var(--blockquote-border-color);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--artcraft-ink-secondary);
+}
+
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content .markdown-rendered blockquote :is(p, li, span) {
+  color: inherit;
+}
+
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content .callout {
+  border-color: var(--background-modifier-border);
+  background-color: rgba(226, 220, 207, 0.04);
+}
+
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content :is(.callout-content, .callout-content p) {
+  color: var(--text-normal);
+}
+
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered, .cm-embed-block) table :is(th, td) {
+  border-color: var(--background-modifier-border);
+  background: transparent;
+  color: var(--text-normal);
+}
+
+body.artcraft-style-night .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered code:not(pre code), .cm-s-obsidian span.cm-inline-code) {
+  border-color: transparent;
+  background-color: var(--code-background);
+  color: var(--code-normal);
+}
+
+/* ===================== picker (Focus popover, Canvas tab) ===================== */
+.artcraft-notestyle-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 4px;
+}
+
+.artcraft-notestyle-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  height: auto;
+  padding: 5px 7px;
+  border: 1.5px solid #E2DDD2;
+  border-radius: 8px;
+  background: #FFFFFF;
+  box-shadow: none;
+  color: #374151;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.artcraft-notestyle-chip:hover {
+  border-color: #8C5828;
+}
+
+.artcraft-notestyle-chip.is-active {
+  border-color: #18181B;
+  background: #18181B;
+  color: #FFFFFF;
+}
+
+.artcraft-notestyle-chip span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artcraft-notestyle-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.artcraft-notestyle-swatch.is-default {
+  background: #FFFFFF;
+  color: #24272D;
+  font-family: var(--font-interface);
+}
+
+.artcraft-notestyle-swatch.is-book {
+  background: #F7F2E7;
+  color: #2E2921;
+  font-family: "Literata", Georgia, serif;
+}
+
+.artcraft-notestyle-swatch.is-magazine {
+  border-bottom: 2px solid #65B71E;
+  background: #FFFFFF;
+  color: #111111;
+  font-family: "Inter", Arial, sans-serif;
+  font-weight: 900;
+}
+
+.artcraft-notestyle-swatch.is-minimal {
+  background: #FFFFFF;
+  color: #5E5E5E;
+  font-family: -apple-system, "Segoe UI", sans-serif;
+  font-weight: 500;
+}
+
+.artcraft-notestyle-swatch.is-notebook {
+  background: repeating-linear-gradient(180deg, #FBFAF3 0, #FBFAF3 3px, #C7D6EB 3px, #C7D6EB 4px);
+  color: #234B8A;
+  font-family: "Segoe Print", "Bradley Hand", cursive;
+}
+
+.artcraft-notestyle-swatch.is-night {
+  border-color: #1B1A17;
+  background: #1B1A17;
+  color: #E2DCCF;
+  font-family: Georgia, serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artcraft-notestyle-chip {
+    transition: none;
+  }
+}
+
+/* ===== Quest Journal (5.7) ===== */
+.artcraft-qj-modal {
+  width: min(760px, 94vw);
+}
+.artcraft-qj-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.artcraft-qj-hero {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+.artcraft-qj-level,
+.artcraft-qj-streak {
+  text-align: center;
+  min-width: 72px;
+}
+.artcraft-qj-level-num,
+.artcraft-qj-streak-num {
+  font-size: 2.2em;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.artcraft-qj-level-num {
+  color: #4f8f1c;
+}
+.artcraft-qj-streak-num {
+  color: #d97706;
+}
+.artcraft-qj-level-lbl,
+.artcraft-qj-streak-best {
+  font-size: 0.72em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 4px;
+}
+.artcraft-qj-title {
+  font-size: 1.25em;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.artcraft-qj-hero-meta,
+.artcraft-qj-quest-meta {
+  font-size: 0.78em;
+  color: var(--text-muted);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.artcraft-qj-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+.artcraft-qj-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #69bd28;
+  transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.artcraft-qj-bar.is-xp > span {
+  background: linear-gradient(90deg, #4f8f1c, #69bd28);
+}
+.artcraft-qj-bar.is-boss > span {
+  background: linear-gradient(90deg, #d97706, #f59e0b);
+}
+.artcraft-qj-section-title {
+  font-size: 0.78em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+.artcraft-qj-quests {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.artcraft-qj-quest,
+.artcraft-qj-boss {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}
+.artcraft-qj-quest.is-done {
+  border-color: rgba(79, 143, 28, 0.45);
+  background: rgba(105, 189, 40, 0.08);
+}
+.artcraft-qj-quest-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.artcraft-qj-quest-icon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  color: #4f8f1c;
+}
+.artcraft-qj-quest-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.artcraft-qj-quest-name {
+  flex: 1;
+  font-weight: 600;
+  font-size: 0.9em;
+}
+.artcraft-qj-quest-xp {
+  font-size: 0.75em;
+  font-weight: 700;
+  color: #d97706;
+  white-space: nowrap;
+}
+.artcraft-qj-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.artcraft-qj-badge {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--background-modifier-border);
+  opacity: 0.55;
+}
+.artcraft-qj-badge.is-unlocked {
+  opacity: 1;
+  border-style: solid;
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+}
+.artcraft-qj-badge-mark {
+  float: right;
+  width: 16px;
+  height: 16px;
+  color: #d97706;
+}
+.artcraft-qj-badge-mark svg {
+  width: 16px;
+  height: 16px;
+}
+.artcraft-qj-badge-name {
+  font-weight: 700;
+  font-size: 0.86em;
+}
+.artcraft-qj-badge-desc {
+  font-size: 0.74em;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.artcraft-qj-hint {
+  font-size: 0.78em;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.artcraft-qj-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.artcraft-qj-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+.artcraft-qj-entry-main {
+  flex: 1;
+  min-width: 0;
+}
+.artcraft-qj-entry-title {
+  font-size: 0.88em;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.artcraft-qj-entry-meta {
+  font-size: 0.74em;
+  color: var(--text-muted);
+}
+.artcraft-qj-proof,
+.artcraft-qj-goals {
+  font-size: 0.78em;
+  padding: 4px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.artcraft-qj-proof.is-done {
+  color: #4f8f1c;
+}
+.artcraft-qj-empty {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  padding: 12px 0;
+}
+.artcraft-qj-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  .artcraft-qj-hero {
+    grid-template-columns: auto 1fr;
+  }
+  .artcraft-qj-streak {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .artcraft-qj-quests {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artcraft-qj-bar > span {
+    transition: none;
+  }
+}
+
+/* ===== 5.7: calm book page and paused decorative motion ===== */
+/* The book page is one clean sheet: no coloured spine, no stack of five sheets, no glowing crease.
+   The repeated class only raises specificity above the older spine-material rules. */
+/* Sheet and desk colours follow the page surface (White / Book / Grain). */
+body.artcraft-book-spread {
+  --ac-sheet: #fbf7ee;
+  --ac-desk: #e9e1cf;
+}
+body.artcraft-book-spread.artcraft-surface-white {
+  --ac-sheet: #ffffff;
+  --ac-desk: #eceef0;
+}
+body.artcraft-book-spread.artcraft-surface-book {
+  --ac-sheet: #fbf7ee;
+  --ac-desk: #e9e1cf;
+}
+body.artcraft-book-spread.artcraft-surface-grain {
+  --ac-sheet: #f8f2e5;
+  --ac-desk: #e2d8c3;
+}
+html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread:not(.artcraft-dark-craft):not(.artcraft-style-night) .workspace-leaf-content[data-type="markdown"] :is(.view-content, .markdown-preview-view, .markdown-source-view, .cm-scroller) {
+  background: var(--ac-desk);
+}
+html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread:not(.artcraft-dark-craft):not(.artcraft-style-night) .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
+  border-left: 0;
+  border-radius: 8px;
+  background: var(--ac-sheet);
+  box-shadow:
+    0 0 0 1px rgba(60, 45, 25, 0.06),
+    0 2px 4px rgba(60, 45, 25, 0.05),
+    0 22px 50px -18px rgba(60, 45, 25, 0.28);
+}
+html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
+  border-left: 0;
+}
+html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer)::before {
+  content: none;
+  animation: none;
+}
+html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraft-dark-craft .workspace-leaf-content[data-type="markdown"] :is(.cm-sizer, .markdown-preview-sizer) {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+
+/* Endless decorative animations run only while the pointer is over them.
+   Running all the time, they kept the GPU busy even when nobody was looking. */
+.artcraft-floating-dock .artcraft-flask-bubble,
+.artcraft-floating-dock .artcraft-flask-liquid,
+.artcraft-floating-dock .artcraft-flask-spark,
+.artcraft-floating-dock .artcraft-flask-wrap,
+.artcraft-holo-shimmer::after,
+.wind-arrow-path,
+.wind-leaf-card {
+  animation-play-state: paused;
+}
+.artcraft-floating-dock:hover .artcraft-flask-bubble,
+.artcraft-floating-dock:hover .artcraft-flask-liquid,
+.artcraft-floating-dock:hover .artcraft-flask-spark,
+.artcraft-floating-dock:hover .artcraft-flask-wrap,
+.artcraft-holo-shimmer:hover::after,
+.artcraft-wind-chain-footer:hover .wind-arrow-path,
+.artcraft-wind-chain-footer:hover .wind-leaf-card {
+  animation-play-state: running;
+}
+
+/* ===== 5.7: quieter interface ===== */
+/* Dock: colours, undo and redo appear only while laser, draw or eraser is on. */
+.artcraft-floating-dock:not(.is-pen-active) .artcraft-pen-extra {
+  display: none;
+}
+/* Tool row under the tab header: five main actions stay, the rest slide out on hover. */
+.artcraft-note-craft-actions :is([data-act="bookmark"], [data-act="width-cycle"], [data-act="bookshelf"], [data-act="bio-flow"], [data-act="neural-brief"], [data-act="grain-cycle"]) {
+  display: none;
+}
+.artcraft-note-craft-actions:hover :is([data-act="bookmark"], [data-act="width-cycle"], [data-act="bookshelf"], [data-act="bio-flow"], [data-act="neural-brief"], [data-act="grain-cycle"]) {
+  display: inline-flex;
+}
+.artcraft-note-craft-actions::after {
+  content: "⋯";
+  align-self: center;
+  padding: 0 6px;
+  color: var(--text-faint);
+  font-size: 1.1em;
+  line-height: 1;
+}
+.artcraft-note-craft-actions:hover::after {
+  content: none;
+}
+
+/* ===== 5.7: folder colours, presets, share ===== */
+/* The older explorer rules force a transparent row and a grey icon with a long selector;
+   the repeated class lifts these above them without !important. */
+html body .workspace-split .nav-files-container .nav-folder > .nav-folder-title.artcraft-folder-colored.artcraft-folder-colored.artcraft-folder-colored.artcraft-folder-colored {
+  background: color-mix(in srgb, var(--ac-folder-color) 11%, transparent);
+  box-shadow: inset 3px 0 0 var(--ac-folder-color);
+}
+html body .workspace-split .nav-files-container .nav-folder > .nav-folder-title.artcraft-folder-colored.artcraft-folder-colored.artcraft-folder-colored.artcraft-folder-colored:hover {
+  background: color-mix(in srgb, var(--ac-folder-color) 18%, transparent);
+}
+html body .nav-files-container .nav-folder-title.artcraft-folder-colored.artcraft-folder-colored .artcraft-sidebar-icon-slot .artcraft-bespoke-squircle,
+html body .nav-files-container .nav-folder-title.artcraft-folder-colored.artcraft-folder-colored .nav-folder-collapse-indicator {
+  color: var(--ac-folder-color);
+  opacity: 1;
+}
+html body .nav-files-container .nav-folder-title.artcraft-folder-colored.artcraft-folder-colored + .nav-folder-children {
+  border-left-color: color-mix(in srgb, var(--ac-folder-color) 45%, transparent);
+}
+.artcraft-preset-modal {
+  width: min(720px, 94vw);
+}
+.artcraft-preset-lead {
+  color: var(--text-muted);
+  margin-top: -6px;
+}
+.artcraft-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.artcraft-preset-modal .artcraft-preset-card {
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 14px;
+  text-align: left;
+  white-space: normal;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  cursor: pointer;
+}
+.artcraft-preset-modal .artcraft-preset-card:hover,
+.artcraft-preset-modal .artcraft-preset-card.is-current {
+  border-color: #69bd28;
+  background: rgba(105, 189, 40, 0.07);
+}
+.artcraft-preset-name {
+  font-weight: 700;
+  font-size: 1.05em;
+}
+.artcraft-preset-desc {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.artcraft-preset-skip {
+  font-size: 0.85em;
+}
+.artcraft-qj-footer {
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .artcraft-preset-grid {
+    grid-template-columns: 1fr;
   }
 }
