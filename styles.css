@@ -15480,7 +15480,7 @@ html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[da
 body.artcraft-theme-active { --ac-text: 760px; }
 body.artcraft-theme-active.artcraft-width-wide { --ac-text: 1000px; }
 body.artcraft-theme-active.artcraft-width-expanded { --ac-text: 1180px; }
-body.artcraft-theme-active.artcraft-width-full { --ac-text: 100%; }
+body.artcraft-theme-active.artcraft-width-full { --ac-text: min(100%, 1320px); }
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] {
   --file-line-width: var(--ac-text);
   --line-width: var(--ac-text);
@@ -15503,4 +15503,11 @@ html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artc
 }
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3) {
   padding-bottom: 0.35em;
+}
+
+/* Lines stay a centred column inside the sheet in every width mode. */
+html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] .markdown-preview-sizer > div,
+html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] .cm-contentContainer > .cm-content > div {
+  margin-left: auto;
+  margin-right: auto;
 }
