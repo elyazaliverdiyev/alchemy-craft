@@ -3153,6 +3153,9 @@ class AlchemyFlowPlugin extends Plugin {
     registerSicraftMenuIcons();
     this.setupQuestWordTracking();
     this.setupV57Features();
+    this.setupReadingProgress();
+    this.addCommand({ id: "open-view-panel", name: "Open View panel (text size, style, width, page)", callback: () => this.openViewPanel() });
+    this.addRibbonIcon("type", "Alchemy Craft: how notes look", () => this.openViewPanel());
     // A yearly Gumroad membership is re-checked at most once a week, 20 s after start-up.
     window.setTimeout(() => {
       if (!this._unloaded) this.recheckGumroadMembership();
@@ -6099,10 +6102,6 @@ class AlchemyFlowPlugin extends Plugin {
     document.body.classList.toggle("artcraft-width-full", widthMode === "full");
     const lineWidthCss = widthMode === "wide" ? "1080px" : widthMode === "expanded" ? "1220px" : widthMode === "full" ? "100%" : "760px";
     document.documentElement.style.setProperty("--artcraft-line-width", lineWidthCss);
-    // Notes are read at the text size chosen in Obsidian's Appearance settings, even when another
-    // plugin or theme shrinks --font-text-size for the whole app.
-    const baseSize = Number(this.app.vault.getConfig && this.app.vault.getConfig("baseFontSize")) || 16;
-    document.documentElement.style.setProperty("--artcraft-read-size", Math.max(14, Math.min(28, baseSize)) + "px");
     document.body.classList.toggle("artcraft-bionic-active", !!this.settings.bionicAnchors);
     document.body.classList.toggle("artcraft-key-marker", this.settings.keySentenceMarker !== false);
     const markerCol = this.settings.keyMarkerColor || "lime";
@@ -7586,7 +7585,7 @@ class AlchemyFlowPlugin extends Plugin {
           <div class="artcraft-header-meta-group">
             ${
               showStats
-                ? `<span class="artcraft-reading-stats-pill" title="${
+                ? `<span class="artcraft-reading-stats-pill" data-words="${wordCount}" title="${
                     isRu ? "Расчетное время чтения (~200 слов/мин)" : "Estimated reading time (~200 wpm)"
                   }">${sicraftIcon('book')}<span>${readingText}</span></span>`
                 : ""
@@ -7605,6 +7604,7 @@ class AlchemyFlowPlugin extends Plugin {
           </div>
           <div class="artcraft-note-craft-actions">
             ${stampBadgeHtml}
+            <button class="artcraft-craft-mini-btn is-view-btn" data-act="view-panel" title="${isRu ? "Размер, стиль, ширина и бумага заметки" : "Size, style, width and paper of the note"}">${sicraftIcon('palette')}<span>${isRu ? "Вид" : "View"}</span></button>
             <button class="artcraft-craft-mini-btn" data-act="bookmark" title="${
               isRu
                 ? "Добавить закладку к текущей строке"
@@ -7748,6 +7748,10 @@ class AlchemyFlowPlugin extends Plugin {
       this.showCornerStampMenu(e, filePath);
     });
 
+    wrap.querySelector('[data-act="view-panel"]')?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.openViewPanel();
+    });
     wrap.querySelector('[data-act="bookmark"]')?.addEventListener("click", (e) => {
       e.stopPropagation();
       this.addMarginBookmarkToActiveNote();
@@ -19885,6 +19889,233 @@ class AcPresetModal extends Modal {
   }
   onClose() {
     this.contentEl.empty();
+  }
+}
+
+
+// =========================================================================
+// 5.7.4: ONE "VIEW" PANEL AND READING PROGRESS
+// Everything about how a note looks sits in one window with visual tiles. Text size is Obsidian's
+// own setting, so the plugin and Obsidian can never disagree about it.
+// =========================================================================
+const AC_STYLE_TILES = [
+  { id: "default", en: "Alchemy", ru: "Алхимия", font: "Inter, 'Segoe UI', sans-serif", bg: "#ffffff", ink: "#1d1913", accent: "#4f8f1c" },
+  { id: "book", en: "Book", ru: "Книга", font: "Literata, Georgia, 'Times New Roman', serif", bg: "#fbf6ea", ink: "#2b2318", accent: "#8a5a22" },
+  { id: "magazine", en: "Magazine", ru: "Журнал", font: "Inter, 'Segoe UI', sans-serif", bg: "#ffffff", ink: "#0f0f0f", accent: "#e11d48", heavy: true },
+  { id: "minimal", en: "Minimal", ru: "Минимал", font: "system-ui, 'Segoe UI', sans-serif", bg: "#ffffff", ink: "#333333", accent: "#888888" },
+  { id: "notebook", en: "Notebook", ru: "Тетрадь", font: "'Segoe Print', 'Comic Neue', cursive", bg: "#fdfcf6", ink: "#1e3a8a", accent: "#dc2626", ruled: true },
+  { id: "night", en: "Night", ru: "Ночь", font: "Inter, 'Segoe UI', sans-serif", bg: "#1a1916", ink: "#ece4d4", accent: "#e8b04b" },
+];
+const AC_WIDTH_TILES = [
+  { id: "book", en: "Book", ru: "Книга", bar: 45 },
+  { id: "wide", en: "Wide", ru: "Широко", bar: 62 },
+  { id: "expanded", en: "Wider", ru: "Шире", bar: 76 },
+  { id: "full", en: "Full", ru: "Во всю", bar: 92 },
+];
+const AC_SURFACE_TILES = [
+  { id: "white", en: "White", ru: "Белая", color: "#ffffff" },
+  { id: "book", en: "Cream", ru: "Кремовая", color: "#fbf6ea" },
+  { id: "grain", en: "Paper", ru: "Бумага", color: "#f4ecda" },
+];
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  currentTextSize() {
+    const v = parseFloat(getComputedStyle(document.body).getPropertyValue("--font-text-size"));
+    return Number.isFinite(v) ? Math.round(v) : Number(this.app.vault.getConfig("baseFontSize")) || 16;
+  },
+
+  // Changes Obsidian's own text size (Settings → Appearance → Font size), the same value Ctrl + wheel changes.
+  setTextSize(px) {
+    const n = Math.max(10, Math.min(30, Math.round(px)));
+    try {
+      this.app.vault.setConfig("baseFontSize", n);
+      if (typeof this.app.updateFontSize === "function") this.app.updateFontSize();
+    } catch (e) {}
+    document.body.style.setProperty("--font-text-size", n + "px");
+    return n;
+  },
+
+  async setViewOption(key, value) {
+    this.settings[key] = value;
+    if (key === "surfaceMode" || key === "pageWidthMode") this.settings.bookSpreadMode = this.settings.bookSpreadMode !== false;
+    await this.saveSettings();
+    this.applyBodyClasses();
+  },
+
+  // Reading progress: the reading-time chip shows what is left, and a thin bar runs along the top.
+  setupReadingProgress() {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (this._unloaded) return;
+      const leafEl = document.querySelector(".workspace-split.mod-root .workspace-leaf.mod-active");
+      if (!leafEl) return;
+      const reading = leafEl.querySelector(".markdown-reading-view");
+      const scroller =
+        reading && getComputedStyle(reading).display !== "none"
+          ? leafEl.querySelector(".markdown-preview-view")
+          : leafEl.querySelector(".cm-scroller");
+      const pill = leafEl.querySelector(".artcraft-reading-stats-pill");
+      if (!scroller) return;
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      const frac = max > 40 ? Math.max(0, Math.min(1, scroller.scrollTop / max)) : 0;
+      let bar = leafEl.querySelector(".artcraft-read-progress");
+      if (!bar) {
+        const host = leafEl.querySelector(".view-content");
+        if (!host) return;
+        bar = document.createElement("div");
+        bar.className = "artcraft-read-progress";
+        host.appendChild(bar);
+      }
+      bar.style.transform = `scaleX(${frac.toFixed(4)})`;
+      bar.classList.toggle("is-visible", frac > 0.005);
+      if (pill) {
+        const words = Number(pill.getAttribute("data-words")) || 0;
+        const label = pill.querySelector("span:last-child");
+        if (words && label) {
+          const isRu = (this.settings.uiLanguage || "en") === "ru";
+          const left = Math.max(0, Math.ceil((words * (1 - frac)) / 200));
+          const pct = Math.round(frac * 100);
+          label.textContent =
+            frac < 0.02
+              ? isRu ? `~${Math.max(1, Math.ceil(words / 200))} мин чтения • ${words} слов` : `~${Math.max(1, Math.ceil(words / 200))} min read • ${words} words`
+              : frac > 0.98
+              ? isRu ? "Прочитано ✓" : "Finished ✓"
+              : isRu ? `осталось ~${left} мин • ${pct}%` : `~${left} min left • ${pct}%`;
+        }
+      }
+    };
+    this.registerDomEvent(
+      document,
+      "scroll",
+      () => {
+        if (!frame) frame = requestAnimationFrame(update);
+      },
+      { capture: true, passive: true }
+    );
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => setTimeout(update, 200)));
+  },
+
+  openViewPanel() {
+    new AcViewModal(this.app, this).open();
+  },
+});
+
+class AcViewModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+  onOpen() {
+    this.modalEl.addClass("artcraft-view-modal");
+    this.render();
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+  render() {
+    const p = this.plugin;
+    const s = p.settings;
+    const isRu = (s.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
+    const el = this.contentEl;
+    el.empty();
+    const size = p.currentTextSize();
+    const style = NOTE_STYLE_IDS.includes(s.noteStyle) ? s.noteStyle : "default";
+    const width = s.pageWidthMode || "book";
+    const surface = s.surfaceMode || "white";
+
+    const head = el.createDiv({ cls: "acv-head" });
+    head.createDiv({ cls: "acv-title", text: L("Вид заметок", "How notes look") });
+    head.createDiv({ cls: "acv-sub", text: L("Всё меняется сразу, заметка за окном обновляется на ходу.", "Changes apply at once; the note behind updates live.") });
+
+    // 1. Text size
+    const sec1 = el.createDiv({ cls: "acv-section" });
+    sec1.createDiv({ cls: "acv-label", text: L("Размер текста", "Text size") });
+    const sizeRow = sec1.createDiv({ cls: "acv-size-row" });
+    const minus = sizeRow.createEl("button", { cls: "acv-size-btn", text: "A−" });
+    const val = sizeRow.createDiv({ cls: "acv-size-val", text: `${size}px` });
+    const plus = sizeRow.createEl("button", { cls: "acv-size-btn is-big", text: "A+" });
+    sizeRow.createDiv({ cls: "acv-hint", text: L("Это настройка самого Obsidian, как Ctrl + колесо мыши.", "This is Obsidian's own setting, same as Ctrl + mouse wheel.") });
+    minus.onclick = () => (val.textContent = `${p.setTextSize(p.currentTextSize() - 1)}px`);
+    plus.onclick = () => (val.textContent = `${p.setTextSize(p.currentTextSize() + 1)}px`);
+
+    // 2. Style
+    const sec2 = el.createDiv({ cls: "acv-section" });
+    sec2.createDiv({ cls: "acv-label", text: L("Стиль текста", "Text style") });
+    const grid = sec2.createDiv({ cls: "acv-style-grid" });
+    AC_STYLE_TILES.forEach((t) => {
+      const b = grid.createEl("button", { cls: "acv-style" + (t.id === style ? " is-on" : "") });
+      const prev = b.createDiv({ cls: "acv-style-prev" + (t.ruled ? " is-ruled" : "") });
+      prev.style.background = t.bg;
+      prev.style.color = t.ink;
+      prev.style.fontFamily = t.font;
+      const h = prev.createDiv({ cls: "acv-style-h", text: L("Заголовок", "Heading") });
+      h.style.color = t.id === "magazine" || t.id === "notebook" ? t.accent : t.ink;
+      if (t.heavy) h.style.fontWeight = "900";
+      prev.createDiv({ cls: "acv-style-p", text: L("Текст читается легко и спокойно.", "Text reads easily and calmly.") });
+      const rule = prev.createDiv({ cls: "acv-style-rule" });
+      rule.style.background = t.accent;
+      b.createDiv({ cls: "acv-style-name", text: L(t.ru, t.en) });
+      b.onclick = async () => {
+        await p.setNoteStyle(t.id, false);
+        this.render();
+      };
+    });
+
+    // 3. Width
+    const sec3 = el.createDiv({ cls: "acv-section" });
+    sec3.createDiv({ cls: "acv-label", text: L("Ширина текста", "Text width") });
+    const wrow = sec3.createDiv({ cls: "acv-width-row" });
+    AC_WIDTH_TILES.forEach((t) => {
+      const b = wrow.createEl("button", { cls: "acv-width" + (t.id === width ? " is-on" : "") });
+      const frame = b.createDiv({ cls: "acv-width-frame" });
+      for (let i = 0; i < 3; i++) {
+        const line = frame.createDiv({ cls: "acv-width-line" });
+        line.style.width = `${t.bar - i * 6}%`;
+      }
+      b.createDiv({ cls: "acv-width-name", text: L(t.ru, t.en) });
+      b.onclick = async () => {
+        await p.setViewOption("pageWidthMode", t.id);
+        this.render();
+      };
+    });
+
+    // 4. Page
+    const sec4 = el.createDiv({ cls: "acv-section" });
+    sec4.createDiv({ cls: "acv-label", text: L("Страница", "Page") });
+    const prow = sec4.createDiv({ cls: "acv-page-row" });
+    const bookBtn = prow.createEl("button", {
+      cls: "acv-chip" + (s.bookSpreadMode ? " is-on" : ""),
+      text: s.bookSpreadMode ? L("Лист на столе: вкл", "Sheet on a desk: on") : L("Лист на столе: выкл", "Sheet on a desk: off"),
+    });
+    bookBtn.onclick = async () => {
+      await p.setViewOption("bookSpreadMode", !s.bookSpreadMode);
+      this.render();
+    };
+    AC_SURFACE_TILES.forEach((t) => {
+      const b = prow.createEl("button", { cls: "acv-chip acv-surface" + (t.id === surface ? " is-on" : "") });
+      const sw = b.createSpan({ cls: "acv-swatch" });
+      sw.style.background = t.color;
+      b.createSpan({ text: L(t.ru, t.en) });
+      b.onclick = async () => {
+        await p.setViewOption("surfaceMode", t.id);
+        this.render();
+      };
+    });
+
+    // 5. Presets
+    const sec5 = el.createDiv({ cls: "acv-section" });
+    sec5.createDiv({ cls: "acv-label", text: L("Готовые наборы", "Ready-made sets") });
+    const pr = sec5.createDiv({ cls: "acv-page-row" });
+    Object.entries(AC_PRESETS).forEach(([id, preset]) => {
+      const b = pr.createEl("button", { cls: "acv-chip" + (s.presetId === id ? " is-on" : ""), text: L(preset.ru, preset.en) });
+      b.title = L(preset.dRu, preset.dEn);
+      b.onclick = async () => {
+        await p.applyPreset(id);
+        this.render();
+      };
+    });
   }
 }
 

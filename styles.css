@@ -15467,9 +15467,9 @@ html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content .c
   padding-top: 0.7em;
 }
 
-/* Reading size and letter spacing: the note uses the size from Obsidian's settings, with normal tracking. */
+/* Text size is Obsidian's own (Appearance slider, Ctrl + mouse wheel). The plugin never sets it,
+   so the two can never disagree. Only the letter spacing is normalised. */
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered, .cm-content) {
-  font-size: var(--artcraft-read-size, var(--font-text-size));
   letter-spacing: 0;
 }
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered p, .markdown-rendered li, .cm-line) {
@@ -15477,10 +15477,12 @@ html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[da
 }
 /* Text width follows the plugin's width mode (Book / Wide / Expanded / Full) and also drives the
    line-width variables of themes such as Minimal, which otherwise keep lines at about 480 px. */
-body.artcraft-theme-active { --ac-text: 760px; }
-body.artcraft-theme-active.artcraft-width-wide { --ac-text: 1000px; }
-body.artcraft-theme-active.artcraft-width-expanded { --ac-text: 1180px; }
-body.artcraft-theme-active.artcraft-width-full { --ac-text: min(100%, 1320px); }
+/* Widths are measured in characters of the current text size (about 45, 60, 70 and 80 em),
+   so a larger font gives a proportionally wider column and lines keep the same length. */
+body.artcraft-theme-active { --ac-text: calc(var(--font-text-size, 16px) * 45); }
+body.artcraft-theme-active.artcraft-width-wide { --ac-text: calc(var(--font-text-size, 16px) * 60); }
+body.artcraft-theme-active.artcraft-width-expanded { --ac-text: calc(var(--font-text-size, 16px) * 70); }
+body.artcraft-theme-active.artcraft-width-full { --ac-text: min(100%, calc(var(--font-text-size, 16px) * 80)); }
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] {
   --file-line-width: var(--ac-text);
   --line-width: var(--ac-text);
@@ -15510,4 +15512,195 @@ html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[da
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] .cm-contentContainer > .cm-content > div {
   margin-left: auto;
   margin-right: auto;
+}
+
+/* ===== 5.7.4: View panel and reading progress ===== */
+.artcraft-view-modal {
+  width: min(780px, 94vw);
+}
+.artcraft-view-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.acv-title {
+  font-size: 1.35em;
+  font-weight: 800;
+}
+.acv-sub,
+.acv-hint {
+  font-size: 0.82em;
+  color: var(--text-muted);
+}
+.acv-label {
+  font-size: 0.74em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.acv-size-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.artcraft-view-modal button.acv-size-btn {
+  width: 52px;
+  height: 40px;
+  font-weight: 800;
+  font-size: 1em;
+  border-radius: 10px;
+}
+.artcraft-view-modal button.acv-size-btn.is-big {
+  font-size: 1.25em;
+}
+.acv-size-val {
+  min-width: 56px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.1em;
+  font-variant-numeric: tabular-nums;
+}
+.acv-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.artcraft-view-modal button.acv-style,
+.artcraft-view-modal button.acv-width {
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 2px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  box-shadow: none;
+  cursor: pointer;
+  white-space: normal;
+}
+.artcraft-view-modal button.acv-style:hover,
+.artcraft-view-modal button.acv-width:hover {
+  border-color: var(--text-faint);
+}
+.artcraft-view-modal button.acv-style.is-on,
+.artcraft-view-modal button.acv-width.is-on {
+  border-color: #69bd28;
+  box-shadow: 0 0 0 3px rgba(105, 189, 40, 0.18);
+}
+.acv-style-prev {
+  position: relative;
+  border-radius: 9px;
+  padding: 12px 12px 14px;
+  text-align: left;
+  min-height: 84px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+.acv-style-prev.is-ruled {
+  background-image: repeating-linear-gradient(transparent 0 19px, rgba(30, 58, 138, 0.14) 19px 20px);
+}
+.acv-style-h {
+  font-weight: 750;
+  font-size: 1.02em;
+  margin-bottom: 4px;
+}
+.acv-style-p {
+  font-size: 0.8em;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+.acv-style-rule {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+}
+.acv-style-name,
+.acv-width-name {
+  font-size: 0.85em;
+  font-weight: 650;
+  text-align: center;
+}
+.acv-width-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.acv-width-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 6px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+.acv-width-line {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--text-faint);
+}
+.acv-page-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.artcraft-view-modal button.acv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  box-shadow: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+.artcraft-view-modal button.acv-chip.is-on {
+  border-color: #69bd28;
+  background: rgba(105, 189, 40, 0.1);
+}
+.acv-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+@media (max-width: 640px) {
+  .acv-style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .acv-width-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.artcraft-read-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #69bd28, #d97706);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+  transition: opacity 0.3s ease;
+}
+.artcraft-read-progress.is-visible {
+  opacity: 0.85;
+}
+.workspace-leaf-content[data-type="markdown"] > .view-content {
+  position: relative;
 }
