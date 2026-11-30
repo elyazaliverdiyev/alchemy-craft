@@ -15704,3 +15704,33 @@ html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[da
 .workspace-leaf-content[data-type="markdown"] > .view-content {
   position: relative;
 }
+
+/* 5.7.6: equalizer label with a controls hint, and the music aura around the collapsed flask */
+.artcraft-dock-eq-pill .artcraft-island-capsule.has-hint {
+  flex-wrap: wrap;
+  justify-content: center;
+  height: auto;
+  row-gap: 3px;
+  padding: 6px 14px 7px;
+  border-radius: 14px;
+}
+.artcraft-dock-eq-pill .artcraft-island-capsule.has-hint .island-track-title {
+  font-weight: 600;
+  font-size: 12px;
+}
+.artcraft-dock-eq-pill .artcraft-island-capsule .island-hint {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.72;
+  letter-spacing: 0;
+}
+.artcraft-flask-aura {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 10002;
+  will-change: transform;
+}
