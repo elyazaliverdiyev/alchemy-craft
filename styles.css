@@ -15734,3 +15734,8 @@ html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[da
   z-index: 10002;
   will-change: transform;
 }
+
+/* An older capsule rule forced display: inline-flex, so the label never hid. Only a visible capsule shows. */
+.artcraft-floating-dock .artcraft-dock-eq-pill .artcraft-island-capsule:not(.is-visible) {
+  display: none;
+}
