@@ -5254,7 +5254,7 @@ class AlchemyFlowPlugin extends Plugin {
       .filter((c) => c.startsWith("artcraft-") || c.startsWith("sicraft-"))
       .forEach((c) => document.body.classList.remove(c));
     ["data-surface-mode", "data-page-width", "data-spine-material", "data-chrono-age"].forEach((a) => document.body.removeAttribute(a));
-    ["--artcraft-line-width", "--artcraft-grain-opacity", "--artcraft-header-tag", "--artcraft-header-tag-display"].forEach((v) =>
+    ["--artcraft-line-width", "--artcraft-grain-opacity", "--artcraft-header-tag", "--artcraft-header-tag-display", "--artcraft-read-size"].forEach((v) =>
       document.documentElement.style.removeProperty(v)
     );
     this.stopAmbientSound();
@@ -6099,6 +6099,10 @@ class AlchemyFlowPlugin extends Plugin {
     document.body.classList.toggle("artcraft-width-full", widthMode === "full");
     const lineWidthCss = widthMode === "wide" ? "1080px" : widthMode === "expanded" ? "1220px" : widthMode === "full" ? "100%" : "760px";
     document.documentElement.style.setProperty("--artcraft-line-width", lineWidthCss);
+    // Notes are read at the text size chosen in Obsidian's Appearance settings, even when another
+    // plugin or theme shrinks --font-text-size for the whole app.
+    const baseSize = Number(this.app.vault.getConfig && this.app.vault.getConfig("baseFontSize")) || 16;
+    document.documentElement.style.setProperty("--artcraft-read-size", Math.max(14, Math.min(28, baseSize)) + "px");
     document.body.classList.toggle("artcraft-bionic-active", !!this.settings.bionicAnchors);
     document.body.classList.toggle("artcraft-key-marker", this.settings.keySentenceMarker !== false);
     const markerCol = this.settings.keyMarkerColor || "lime";
