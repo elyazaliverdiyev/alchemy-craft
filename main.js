@@ -22765,6 +22765,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const b = document.body;
     b.classList.toggle("ac-el", st !== "off");
     ["warm", "calm", "theme"].forEach((id) => b.classList.toggle("ac-el-" + id, st === id));
+    b.classList.toggle("ac-rhythm", st !== "off" && this.settings.elementsRhythm !== false);
     if (st !== "off") {
       // drop the solid colours the older Live Preview colouring wrote inline
       document.querySelectorAll(".HyperMD-list-line .cm-formatting-list-ol[data-artcraft-mod]").forEach((el) => {
@@ -22777,8 +22778,43 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   setupElements() {
     this.applyElementsClasses();
     this.register(() => {
-      document.body.classList.remove("ac-el", "ac-el-warm", "ac-el-calm", "ac-el-theme");
+      document.body.classList.remove("ac-el", "ac-el-warm", "ac-el-calm", "ac-el-theme", "ac-rhythm");
       this.closeTaskPicker();
+    });
+
+    // 5.9.1: a section number at the start of a heading ("1.", "3.5.") becomes a small chip
+    this.registerMarkdownPostProcessor((el) => {
+      el.querySelectorAll("h2, h3").forEach((h) => {
+        if (h.querySelector(".ace-hnum")) return;
+        const walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+        let t = walker.nextNode();
+        while (t && !t.nodeValue.trim()) t = walker.nextNode();
+        if (!t) return;
+        const m = t.nodeValue.match(/^\s*(\d{1,3}(?:\.\d{1,3})*)\.?\s+(?=\S)/);
+        if (!m) return;
+        const chip = createSpan({ cls: "ace-hnum", text: m[1] });
+        t.nodeValue = t.nodeValue.slice(m[0].length);
+        t.parentNode.insertBefore(chip, t);
+      });
+      // a bold run that opens a list item or a paragraph is a label ("Who:", "Format:")
+      el.querySelectorAll("li, p").forEach((blk) => {
+        const host = blk.tagName === "LI" && blk.querySelector(":scope > p") ? blk.querySelector(":scope > p") : blk;
+        for (const n of Array.from(host.childNodes)) {
+          if (n.nodeType === 3) {
+            if (n.nodeValue.trim()) return;
+            continue;
+          }
+          if (n.nodeType !== 1) continue;
+          const tag = n.tagName;
+          if (tag === "STRONG" || tag === "B") {
+            n.classList.add("ace-label");
+            return;
+          }
+          // skip the bullet, the fold arrow and the checkbox that sit before the text
+          if (n.classList.contains("list-bullet") || n.classList.contains("list-collapse-indicator") || n.classList.contains("task-list-item-checkbox") || tag === "INPUT") continue;
+          return;
+        }
+      });
     });
 
     // Reading view: remember the real file line of each checkbox, so the picker can edit it later.
@@ -22794,6 +22830,47 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         if (info && Number.isFinite(rel)) li.dataset.acLine = String(info.lineStart + rel);
       });
     });
+
+    // 5.9.1: in Live Preview, mark the bold label that opens a line or a list item ("**Who:** ...").
+    // CSS alone cannot find it: the editor puts hidden widgets between the spans.
+    try {
+      const { ViewPlugin, Decoration } = require("@codemirror/view");
+      const { RangeSetBuilder } = require("@codemirror/state");
+      const LABEL_RE = /^(\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?)?)(\*\*|__)(?=\S)(.+?\S)\2/;
+      const labelMark = Decoration.mark({ class: "ace-label" });
+      const build = (view) => {
+        const b = new RangeSetBuilder();
+        if (!document.body.classList.contains("ac-rhythm")) return b.finish();
+        for (const { from, to } of view.visibleRanges) {
+          let pos = from;
+          while (pos <= to) {
+            const line = view.state.doc.lineAt(pos);
+            const m = line.text.match(LABEL_RE);
+            if (m) {
+              const start = line.from + m[1].length;
+              b.add(start, start + m[2].length * 2 + m[3].length, labelMark);
+            }
+            pos = line.to + 1;
+          }
+        }
+        return b.finish();
+      };
+      this.registerEditorExtension(
+        ViewPlugin.fromClass(
+          class {
+            constructor(view) {
+              this.decorations = build(view);
+            }
+            update(u) {
+              if (u.docChanged || u.viewportChanged) this.decorations = build(u.view);
+            }
+          },
+          { decorations: (v) => v.decorations }
+        )
+      );
+    } catch (e) {
+      console.warn("Alchemy Craft: label marks in the editor are off", e);
+    }
 
     this.registerDomEvent(
       document,
@@ -23038,6 +23115,19 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         modal.render();
       };
     });
+    const rrow = sec.createDiv({ cls: "acv-page-row" });
+    [
+      [true, "Заголовки и метки: выразительные", "Headings and labels: expressive"],
+      [false, "Как в стиле текста", "As the text style"],
+    ].forEach(([on, a, b]) => {
+      const btn = rrow.createEl("button", { cls: "acv-chip" + ((s.elementsRhythm !== false) === on ? " is-on" : ""), text: L(a, b) });
+      btn.onclick = async () => {
+        s.elementsRhythm = on;
+        await this.saveSettings();
+        this.applyElementsClasses();
+        modal.render();
+      };
+    });
     const prow = sec.createDiv({ cls: "acv-page-row" });
     [
       [true, "Правый клик по галочке: выбор состояния", "Right click a checkbox: pick a state"],
@@ -23082,8 +23172,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     sec.createDiv({
       cls: "acv-hint",
       text: L(
-        "Галочки, списки, цитаты, callout, выделение, код, таблицы, ссылки, теги и сноски в одном спокойном стиле. Правый клик по галочке открывает 24 состояния: в процессе, важно, вопрос, звезда, идея и другие. Новые callout: idea, goal, book, event, key, heart, step, fox.",
-        "Checkboxes, lists, quotes, callouts, highlights, code, tables, links, tags and footnotes in one calm style. Right click a checkbox for 24 states: in progress, important, question, star, idea and more. New callouts: idea, goal, book, event, key, heart, step, fox."
+        "Галочки, списки, цитаты, callout, выделение, код, таблицы, ссылки, теги и сноски в одном спокойном стиле. Выразительные заголовки дают разделам воздух и чёткие ступени, а жирные метки в начале строки окрашиваются, чтобы глазу было за что зацепиться. Правый клик по галочке открывает 24 состояния: в процессе, важно, вопрос, звезда, идея и другие. Новые callout: idea, goal, book, event, key, heart, step, fox.",
+        "Checkboxes, lists, quotes, callouts, highlights, code, tables, links, tags and footnotes in one calm style. Expressive headings give sections air and clear steps, and bold labels at the start of a line take the accent colour, so the eye always has a place to land. Right click a checkbox for 24 states: in progress, important, question, star, idea and more. New callouts: idea, goal, book, event, key, heart, step, fox."
       ),
     });
   },
