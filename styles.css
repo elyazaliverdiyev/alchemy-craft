@@ -16081,3 +16081,85 @@ svg.ac-fox.is-sleep .fox-head { translate: 0 1.6px; rotate: -4deg; }
 .ac-hl-modal .ac-hl-row { display: flex; gap: 8px; }
 .ac-hl-modal .ac-hl-count { margin-top: 12px; color: var(--text-faint); font-size: 0.82em; }
 .ac-hl-modal .ac-hl-empty { color: var(--text-muted); line-height: 1.5; }
+
+/* 5.8.2: curled up asleep. The standing fox fades out, the ball fades in. */
+svg.ac-fox .fox-all { transition: opacity 0.35s ease; }
+/* Groups placed with a transform attribute keep the plain SVG coordinate system */
+svg.ac-fox g.fx { transform-box: view-box; transform-origin: 0 0; }
+svg.ac-fox .fox-curl { opacity: 0; transition: opacity 0.4s ease; transform-origin: 50% 100%; pointer-events: none; }
+svg.ac-fox.is-curl .fox-all { opacity: 0; }
+svg.ac-fox.is-curl .fox-all,
+svg.ac-fox.is-curl .fox-all * { animation-play-state: paused; }
+svg.ac-fox.is-curl .fox-curl { opacity: 1; }
+svg.ac-fox .fox-ground { transition: transform 0.4s ease; }
+svg.ac-fox.is-curl .fox-ground { transform: scaleX(1.35); }
+svg.ac-fox .fox-curl-breathe { transform-origin: 50% 100%; }
+svg.ac-fox.is-curl .fox-curl-breathe { animation: acFoxCurlBreathe 4.4s ease-in-out infinite; }
+svg.ac-fox .fox-curl-headwrap { transform-origin: 20% 90%; }
+svg.ac-fox .fox-curl-ear.l { transform-origin: 80% 95%; }
+svg.ac-fox .fox-curl-ear.r { transform-origin: 20% 95%; }
+svg.ac-fox .fox-curl-tip { transform-origin: 100% 50%; }
+svg.ac-fox .fox-curl-happy,
+svg.ac-fox .fox-curl-peek,
+svg.ac-fox .fox-curl-z { display: none; }
+svg.ac-fox.is-happy .fox-curl-eyes,
+svg.ac-fox.is-peek .fox-curl-eyes { display: none; }
+svg.ac-fox.is-happy:not(.is-peek) .fox-curl-happy { display: inline; }
+svg.ac-fox.is-peek .fox-curl-peek { display: inline; }
+svg.ac-fox.is-curl .fox-curl-z { display: inline; }
+svg.ac-fox.is-curl .fox-curl-z text { animation: acFoxZ 2.8s ease-in-out infinite; }
+svg.ac-fox.is-curl .fox-curl-z .z2 { animation-delay: 1.4s; }
+svg.ac-fox.is-peek .fox-curl-z { display: none; }
+@keyframes acFoxCurlBreathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.012 1.035; } }
+
+/* The butterfly */
+svg.ac-fox .fox-fly { display: none; }
+svg.ac-fox.is-fly .fox-fly { display: inline; }
+svg.ac-fox .fox-fly .w1 { transform-box: fill-box; transform-origin: 100% 40%; animation: acFoxWing 0.16s ease-in-out infinite alternate; }
+svg.ac-fox .fox-fly .w2 { transform-box: fill-box; transform-origin: 0% 40%; animation: acFoxWing 0.16s ease-in-out infinite alternate; }
+@keyframes acFoxWing { from { scale: 1 1; } to { scale: 0.45 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  svg.ac-fox.is-curl .fox-curl-breathe, svg.ac-fox.is-curl .fox-curl-z text { animation: none; }
+}
+
+/* A kind word in a speech bubble, to the left of the fox in the corner */
+.ac-fox-host .ac-fox-say {
+  position: absolute;
+  right: calc(100% + 16px);
+  bottom: 22px;
+  width: max-content;
+  max-width: 200px;
+  padding: 7px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 6;
+  transform-origin: 100% 100%;
+  animation: acFoxSayIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ac-fox-host .ac-fox-say.is-sleepy { font-style: italic; color: var(--text-muted); }
+.ac-fox-host .ac-fox-say.is-out { animation: acFoxSayOut 0.28s ease-in forwards; }
+.ac-fox-host.is-mini .ac-fox-say { right: -8px; bottom: calc(100% + 14px); border-radius: 14px 14px 4px 14px; }
+@keyframes acFoxSayIn { from { opacity: 0; scale: 0.6; translate: 6px 4px; } }
+@keyframes acFoxSayOut { to { opacity: 0; scale: 0.85; translate: 0 -4px; } }
+
+/* 5.8.2: the mini player follows the Obsidian theme */
+.artcraft-floating-dock > .ac-mini {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border);
+  color: var(--text-normal);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+.artcraft-floating-dock > .ac-mini .ac-mini-btn { color: var(--text-normal); }
+.artcraft-floating-dock > .ac-mini .ac-mini-btn:hover { background: var(--background-modifier-hover); }
+.artcraft-floating-dock > .ac-mini .ac-mini-btn.is-running { color: var(--color-green); }

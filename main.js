@@ -3162,6 +3162,7 @@ class AlchemyFlowPlugin extends Plugin {
     this.setupFox();
     this.setupReadAloud();
     this.setupFoxLife();
+    this.setupFoxNap();
     this.setupDailyHighlight();
     this.addCommand({ id: "open-view-panel", name: "Open View panel (text size, style, width, page)", callback: () => this.openViewPanel() });
     this.addRibbonIcon("type", "Alchemy Craft: how notes look", () => this.openViewPanel());
@@ -20234,11 +20235,23 @@ class AcViewModal extends Modal {
         this.render();
       };
     });
+    const trow = sec6.createDiv({ cls: "acv-page-row" });
+    [
+      [true, "Фразы: вкл", "Phrases on"],
+      [false, "Фразы: выкл", "Phrases off"],
+    ].forEach(([on, ru, en]) => {
+      const b = trow.createEl("button", { cls: "acv-chip" + ((s.foxTalk !== false) === on ? " is-on" : ""), text: L(ru, en) });
+      b.onclick = async () => {
+        s.foxTalk = on;
+        await p.saveSettings();
+        this.render();
+      };
+    });
     sec6.createDiv({
       cls: "acv-hint",
       text: L(
-        "Лисёнок реагирует на музыку, дождь, кафе, фокус, выполненные задачи и засыпает, когда вас нет. Наведите на него, чтобы погладить.",
-        "The fox reacts to music, rain, the cafe, focus and finished tasks, and falls asleep while you are away. Hover to pet her."
+        "Лисёнок реагирует на музыку, дождь, кафе и выполненные задачи. Во время фокуса со звуком сворачивается клубочком и дремлет рядом. Иногда говорит пару тёплых слов. Наведите на него, чтобы погладить.",
+        "The fox reacts to music, rain, the cafe and finished tasks. During focus with sound on she curls up and naps next to you, and now and then says a kind word. Hover to pet her."
       ),
     });
   }
@@ -20888,6 +20901,76 @@ const FOX_SVG = `
       <text class="z2" x="55" y="3" font-size="9">z</text>
     </g>
   </g>
+  <g class="fox-curl">
+    <g class="fox-curl-breathe">
+      <path d="M10 60.5 C8.2 48.6 16.6 39.4 30.5 38.6 C45 37.8 55.4 43.6 57 52 C58 57.4 55.6 61 51.8 61.8 L14 62 C11.9 62 10.4 61.5 10 60.5 Z" fill="url(#acFoxBodyFur)"/>
+      <path d="M19 44 C25.5 40.4 37 39.8 46 43" fill="none" stroke="#FFD9B8" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+      <path d="M44.5 45.5 C50.5 47 53.6 51.4 53.2 56.4" fill="none" stroke="#D67542" stroke-width="0.7" stroke-linecap="round" opacity="0.5"/>
+      <ellipse cx="27" cy="56.5" rx="13" ry="3.6" fill="url(#acFoxAO)"/>
+      <g class="fox-curl-headwrap">
+        <g class="fx" transform="translate(24 50) rotate(-12) scale(0.56) translate(-32 -30)">
+          <g class="fx" transform="rotate(-38 21 23)"><g class="fox-curl-ear l">
+            <path d="M13.5 25 C12.3 17 12.6 9.5 14.4 6.4 C15.2 5.1 16.5 5.2 17.6 6.1 C21.2 9.2 24.8 12.8 27.5 16.5 Z" fill="url(#acFoxFur)"/>
+            <path d="M14.4 6.4 C15.2 5.1 16.5 5.2 17.6 6.1 C18.8 7.1 20 8.2 21 9.3 C18.5 9.7 16 10.8 14 12.4 C13.9 10 14 7.9 14.4 6.4 Z" fill="#6E4636"/>
+            <path d="M16.2 20.5 C15.7 15.5 16 11.4 16.8 9.2 C19.2 11.3 21.7 13.8 23.3 16.2 Z" fill="url(#acFoxEar)"/>
+          </g></g>
+          <g class="fx" transform="rotate(38 43 23)"><g class="fox-curl-ear r">
+            <path d="M50.5 25 C51.7 17 51.4 9.5 49.6 6.4 C48.8 5.1 47.5 5.2 46.4 6.1 C42.8 9.2 39.2 12.8 36.5 16.5 Z" fill="url(#acFoxFur)"/>
+            <path d="M49.6 6.4 C48.8 5.1 47.5 5.2 46.4 6.1 C45.2 7.1 44 8.2 43 9.3 C45.5 9.7 48 10.8 50 12.4 C50.1 10 50 7.9 49.6 6.4 Z" fill="#6E4636"/>
+            <path d="M47.8 20.5 C48.3 15.5 48 11.4 47.2 9.2 C44.8 11.3 42.3 13.8 40.7 16.2 Z" fill="url(#acFoxEar)"/>
+          </g></g>
+          <path d="M13.6 30.6 L9.4 33.2 L12.9 34.1 L10.2 37.2 L14.4 36.8 L13.6 39.4 L17.6 37.6 Z" fill="#F2A068"/>
+          <path d="M50.4 30.6 L54.6 33.2 L51.1 34.1 L53.8 37.2 L49.6 36.8 L50.4 39.4 L46.4 37.6 Z" fill="#F2A068"/>
+          <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/>
+          <ellipse cx="27" cy="19.6" rx="7.4" ry="3.1" fill="#FFFFFF" opacity="0.22" transform="rotate(-12 27 19.6)"/>
+          <path d="M32 26.5 C36 30.5 44 30 50.6 32.4 C48.6 39.4 41.6 44 32 44 C22.4 44 15.4 39.4 13.4 32.4 C20 30 28 30.5 32 26.5 Z" fill="url(#acFoxCream)"/>
+          <ellipse cx="18.4" cy="35.8" rx="4.4" ry="2.6" fill="url(#acFoxBlush)" opacity="0.75"/>
+          <ellipse cx="45.6" cy="35.8" rx="4.4" ry="2.6" fill="url(#acFoxBlush)" opacity="0.75"/>
+          <g class="fox-curl-eyes" fill="none" stroke="#3B2724" stroke-width="2.3" stroke-linecap="round">
+            <path d="M21.4 30.6 C23 32.8 26 32.8 27.6 30.6"/>
+            <path d="M36.4 30.6 C38 32.8 41 32.8 42.6 30.6"/>
+          </g>
+          <g class="fox-curl-happy" fill="none" stroke="#3B2724" stroke-width="2.3" stroke-linecap="round">
+            <path d="M21 31.5 C22.4 28.2 26.6 28.2 28 31.5"/>
+            <path d="M36 31.5 C37.4 28.2 41.6 28.2 43 31.5"/>
+          </g>
+          <g class="fox-curl-peek">
+            <ellipse cx="24.5" cy="31.4" rx="3" ry="2.6" fill="url(#acFoxIris)"/>
+            <circle cx="25.6" cy="30.4" r="1.1" fill="#fff"/>
+            <path d="M20.8 30.2 C22.6 28.6 26.6 28.6 28.2 30.2" fill="none" stroke="#24150F" stroke-width="1.6" stroke-linecap="round"/>
+            <ellipse cx="39.5" cy="31.4" rx="3" ry="2.6" fill="url(#acFoxIris)"/>
+            <circle cx="40.6" cy="30.4" r="1.1" fill="#fff"/>
+            <path d="M35.8 30.2 C37.4 28.6 41.4 28.6 43.2 30.2" fill="none" stroke="#24150F" stroke-width="1.6" stroke-linecap="round"/>
+          </g>
+          <path d="M29.9 34.6 C30 33.6 34 33.6 34.1 34.6 C34.1 35.6 32.9 36.6 32 36.6 C31.1 36.6 29.9 35.6 29.9 34.6 Z" fill="#2E1C18"/>
+          <ellipse cx="31.3" cy="34.4" rx="0.75" ry="0.42" fill="#fff" opacity="0.75"/>
+        </g>
+      </g>
+      <g class="fox-curl-paw">
+        <ellipse cx="35" cy="55.4" rx="3.4" ry="2.1" fill="#8B5E4C"/>
+        <path d="M34 54.6 L34 55.8 M36 54.6 L36 55.8" stroke="#B98A74" stroke-width="0.45" stroke-linecap="round"/>
+      </g>
+      <g class="fox-curl-tail">
+        <path d="M56.4 53.4 C57.2 60.4 48.6 63.6 34 63.4 C22 63.2 13 62.2 10.4 58.8 C12.6 56.2 17 55.4 23 55.8 C33 56.5 46 56.2 52.2 50.8 Z" fill="url(#acFoxTail)"/>
+        <path d="M23 60.6 C32 61.6 43 61 50 57.6" fill="none" stroke="#FFC79C" stroke-width="0.6" stroke-linecap="round" opacity="0.7"/>
+        <g class="fox-curl-tip">
+          <path d="M18.6 55.6 C14.6 54.4 10.6 54.4 9.4 56.6 C8.5 58.4 9.8 60.4 12.6 61.2 C13.8 58.8 15.8 56.6 18.6 55.6 Z" fill="url(#acFoxCream)"/>
+          <path d="M11.4 57 L10.2 56.6 M12 59 L10.6 59.2" stroke="#FFFFFF" stroke-width="0.5" stroke-linecap="round" opacity="0.8"/>
+        </g>
+      </g>
+    </g>
+    <g class="fox-curl-z" fill="#B794F4" font-family="'Segoe UI', sans-serif" font-weight="700">
+      <text class="z1" x="36" y="41" font-size="6">z</text>
+      <text class="z2" x="41" y="34" font-size="8">z</text>
+    </g>
+  </g>
+  <g class="fox-fly">
+    <g class="fx" transform="scale(1.7)"><g class="fox-fly-in">
+      <path class="w1" d="M0 0 C-3.4 -4.4 -6.4 -2.6 -4.8 0.4 C-6 2.8 -2.6 3.8 0 0.6 Z" fill="#C4B5FD"/>
+      <path class="w2" d="M0 0 C3.4 -4.4 6.4 -2.6 4.8 0.4 C6 2.8 2.6 3.8 0 0.6 Z" fill="#F9A8D4"/>
+      <path d="M0 -1.8 L0 1.8" stroke="#5B4636" stroke-width="0.8" stroke-linecap="round"/>
+    </g></g>
+  </g>
 </svg>`;
 
 const FOX_ACCESSORY = {
@@ -20966,7 +21049,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       mx = e.clientX;
       my = e.clientY;
       if (Date.now() - this._foxLastInput > 2000) onInput();
-      if (raf || !this.foxEl || this._foxAsleep) return;
+      if (raf || !this.foxEl || this._foxAsleep || this._foxScene) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         if (!this.foxEl || !this.foxEl.isConnected) return;
@@ -21954,6 +22037,466 @@ class AcHighlightModal extends Modal {
     el.createDiv({ cls: "ac-hl-count", text: L(`Всего выделенных мыслей: ${this.items.length}`, `Highlights in your vault: ${this.items.length}`) });
   }
 }
+
+// ---------- 5.8.2: the fox curls up and naps next to you, acts out little scenes and says a kind word now and then ----------
+const FOX_LINES = {
+  start: [
+    ["Поехали! Я рядом.", "Let's go! I'm right here."],
+    ["Я посторожу тишину.", "I'll keep things quiet for you."],
+    ["Работаем вместе.", "We're doing this together."],
+  ],
+  half: [
+    ["Половина позади. Ты молодец.", "Halfway there. Nice work."],
+    ["Уже полпути!", "Halfway already!"],
+  ],
+  halfSleep: [
+    ["мм... ты справишься...", "mm... you've got this..."],
+    ["...ещё чуть-чуть... zz", "...just a bit more... zz"],
+  ],
+  done: [
+    ["Готово! Отдохни немного.", "Done! Take a little break."],
+    ["Вот это фокус! Потянемся?", "That was real focus! Stretch with me?"],
+    ["Ура! Заслуженный перерыв.", "Yay! You earned a break."],
+  ],
+  task: [
+    ["Ещё одна готова!", "Another one done!"],
+    ["Так держать.", "Keep it up."],
+    ["Галочка! Обожаю галочки.", "A checkmark! I love those."],
+  ],
+  back: [
+    ["С возвращением!", "Welcome back!"],
+    ["Как хорошо, что ты тут.", "So glad you're here."],
+  ],
+  morning: [["Доброе утро! Начнём потихоньку?", "Good morning! Shall we start slowly?"]],
+  day: [["Привет! Чем займёмся?", "Hi! What are we working on?"]],
+  evening: [["Добрый вечер. Что почитаем?", "Good evening. What shall we read?"]],
+  late: [["Уже поздно. Не засиживайся.", "It's late. Don't stay up too long."]],
+  water: [
+    ["Ты давно работаешь. Попьём воды?", "You've been at it a while. Water break?"],
+    ["Давай разомнём лапки?", "Let's stretch our paws?"],
+  ],
+  pet: [
+    ["Ещё чуть-чуть...", "A little more..."],
+    ["Щекотно!", "That tickles!"],
+    ["Фыр-фыр!", "Fyr-fyr!"],
+  ],
+  random: [
+    ["Мне нравится работать с тобой.", "I like working with you."],
+    ["У тебя хорошо получается.", "You're doing well."],
+    ["Маленькие шаги тоже считаются.", "Small steps count too."],
+    ["Я тут, если что.", "I'm here if you need me."],
+    ["Красиво пишешь.", "You write beautifully."],
+  ],
+};
+
+const _f582Apply = AlchemyFlowPlugin.prototype.foxApply;
+const _f582Play = AlchemyFlowPlugin.prototype.foxPlay;
+const _f582Idle = AlchemyFlowPlugin.prototype.foxIdleBeat;
+const _f582Sleep = AlchemyFlowPlugin.prototype.foxSleep;
+const _f582PetStart = AlchemyFlowPlugin.prototype.foxPetStart;
+const _f582EqUi = AlchemyFlowPlugin.prototype.updateEqualizerPillUI;
+const _f582Start = AlchemyFlowPlugin.prototype.startTimer;
+const _f582Pause = AlchemyFlowPlugin.prototype.pauseTimer;
+const _f582Sprint = AlchemyFlowPlugin.prototype.recordCompletedSprint;
+const _f582Quest = AlchemyFlowPlugin.prototype.recordQuestActivity;
+const _f582TimerDisplay = AlchemyFlowPlugin.prototype.updateTimerDisplay;
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  foxCurled() {
+    return !!(this._foxAsleep || this._foxNap);
+  },
+
+  foxApply(el) {
+    _f582Apply.call(this, el);
+    el.classList.toggle("is-curl", this.foxCurled());
+    el.classList.toggle("is-nap", !!this._foxNap);
+  },
+
+  // She turns around once and settles into a ball
+  foxCurlIn() {
+    const el = this.foxEl;
+    const c = el && el.querySelector(".fox-curl");
+    if (!c || !c.animate) return;
+    c.animate(
+      [
+        { transform: "translateY(-4px) scale(0.86, 1.12)" },
+        { transform: "translateY(0) scale(1.06, 0.94)", offset: 0.55 },
+        { transform: "translateY(0) scale(1, 1)" },
+      ],
+      { duration: 760, easing: "cubic-bezier(.3,1.2,.5,1)" }
+    );
+  },
+
+  foxSleep() {
+    this._foxSleptAt = Date.now();
+    if (this._foxBubble) this._foxBubble.remove();
+    _f582Sleep.call(this);
+    this.foxCurlIn();
+  },
+
+  // A nap next to you while you work with sound on. Typing does not wake her, it only makes an ear twitch.
+  foxNap() {
+    if (this._foxNap || this._foxAsleep) return;
+    this._foxNap = true;
+    this.foxRefresh();
+    this.foxCurlIn();
+  },
+
+  foxWake(silent) {
+    const wasCurl = this.foxCurled();
+    const away = this._foxAsleep && Date.now() - (this._foxSleptAt || Date.now()) > 600000;
+    this._foxAsleep = false;
+    this._foxNap = false;
+    this.foxRefresh();
+    if (!wasCurl || silent) return;
+    this.foxStretch();
+    if (away) setTimeout(() => this.foxSay("back"), 1300);
+  },
+
+  // Stretch after a nap: front down, tail up, then a big yawn
+  foxStretch() {
+    const el = this.foxEl;
+    if (!el || !el.animate) return;
+    const all = el.querySelector(".fox-all");
+    const tail = el.querySelector(".fox-tail");
+    if (all)
+      all.animate(
+        [
+          { transform: "scale(1, 1)" },
+          { transform: "translateY(1px) scale(1.12, 0.84)", offset: 0.35 },
+          { transform: "scale(0.96, 1.06)", offset: 0.7 },
+          { transform: "scale(1, 1)" },
+        ],
+        { duration: 1100, easing: "ease-in-out" }
+      );
+    if (tail) tail.animate([{ rotate: "0deg" }, { rotate: "-18deg", offset: 0.4 }, { rotate: "0deg" }], { duration: 1100, easing: "ease-in-out", composite: "add" });
+    setTimeout(() => _f582Play.call(this, "yawn"), 320);
+  },
+
+  foxPlay(kind) {
+    if (this.foxCurled()) {
+      if (kind === "ears" && Math.random() < 0.35) this.foxNapEar();
+      else if (kind === "hop") {
+        // A finished task makes her smile in her sleep
+        this.foxHappy(1600);
+        this.foxHearts(2);
+      }
+      return;
+    }
+    return _f582Play.call(this, kind);
+  },
+
+  foxNapEar() {
+    const el = this.foxEl;
+    if (!el || !el.animate) return;
+    const ears = el.querySelectorAll(".fox-curl-ear");
+    const ear = ears[Math.random() < 0.5 ? 0 : 1];
+    if (!ear) return;
+    const dir = ear.classList.contains("l") ? -1 : 1;
+    ear.animate([{ rotate: "0deg" }, { rotate: `${16 * dir}deg`, offset: 0.3 }, { rotate: `${-4 * dir}deg`, offset: 0.6 }, { rotate: "0deg" }], { duration: 380, easing: "ease-out" });
+  },
+
+  foxNapPeek() {
+    const el = this.foxEl;
+    if (!el || !el.animate) return;
+    const head = el.querySelector(".fox-curl-headwrap");
+    el.classList.add("is-peek");
+    if (head)
+      head.animate(
+        [{ transform: "translate(0, 0) rotate(0deg)" }, { transform: "translate(0.6px, -1.6px) rotate(6deg)", offset: 0.25 }, { transform: "translate(0.6px, -1.6px) rotate(6deg)", offset: 0.75 }, { transform: "translate(0, 0) rotate(0deg)" }],
+        { duration: 1700, easing: "ease-in-out" }
+      );
+    clearTimeout(this._foxPeekT);
+    this._foxPeekT = setTimeout(() => el.classList.remove("is-peek"), 1500);
+  },
+
+  // Small things a sleeping fox does
+  foxNapBeat() {
+    const el = this.foxEl;
+    if (!el || !el.animate) return;
+    const r = Math.random();
+    if (r < 0.3) this.foxNapEar();
+    else if (r < 0.5) {
+      const tip = el.querySelector(".fox-curl-tip");
+      if (tip) tip.animate([{ rotate: "0deg" }, { rotate: "-16deg", offset: 0.3 }, { rotate: "6deg", offset: 0.65 }, { rotate: "0deg" }], { duration: 900, easing: "ease-in-out" });
+    } else if (r < 0.66) {
+      const b = el.querySelector(".fox-curl-breathe");
+      if (b) b.animate([{ scale: "1 1" }, { scale: "1.025 1.07", offset: 0.45 }, { scale: "1 1" }], { duration: 2000, easing: "ease-in-out", composite: "add" });
+    } else if (r < 0.8 && this._foxNap) this.foxNapPeek();
+    else this.foxHappy(1500);
+  },
+
+  foxIdleBeat() {
+    const el = this.foxEl;
+    if (!el || !el.isConnected || document.hidden || this._foxScene) return;
+    if (this.foxCurled()) return this.foxNapBeat();
+    const now = Date.now();
+    const r = Math.random();
+    if (r < 0.08 && now - (this._foxFlyAt || 0) > 240000) return this.foxButterfly();
+    if (r < 0.19) return this.foxLookAround();
+    if (r < 0.26) return this.foxStretch();
+    if (r < 0.34) return this.foxTailLook();
+    return _f582Idle.call(this);
+  },
+
+  foxEyesTo(el, lx, ly, rx, ry) {
+    const set = (eye, x, y) => eye && eye.querySelectorAll(".fox-pupil-shine, ellipse").forEach((n) => n.setAttribute("transform", `translate(${x} ${y})`));
+    set(el.querySelector(".fox-eye.l"), lx, ly);
+    set(el.querySelector(".fox-eye.r"), rx, ry);
+  },
+
+  foxScene(ms) {
+    this._foxScene = true;
+    clearTimeout(this._foxSceneT);
+    this._foxSceneT = setTimeout(() => {
+      this._foxScene = false;
+      const el = this.foxEl;
+      if (el) this.foxEyesTo(el, 0, 0, 0, 0);
+    }, ms);
+  },
+
+  // Looks left, then right, as if she heard something
+  foxLookAround() {
+    const el = this.foxEl;
+    const head = el && el.querySelector(".fox-head");
+    if (!head || !head.animate) return;
+    this.foxScene(2300);
+    head.animate(
+      [
+        { translate: "0px 0px", rotate: "0deg" },
+        { translate: "-1.6px 0px", rotate: "-4deg", offset: 0.15 },
+        { translate: "-1.6px 0px", rotate: "-4deg", offset: 0.45 },
+        { translate: "1.6px 0px", rotate: "4deg", offset: 0.6 },
+        { translate: "1.6px 0px", rotate: "4deg", offset: 0.85 },
+        { translate: "0px 0px", rotate: "0deg" },
+      ],
+      { duration: 2200, easing: "ease-in-out" }
+    );
+    this.foxEyesTo(el, -1.5, 0, -1.5, 0);
+    setTimeout(() => this.foxEyesTo(el, 1.5, 0, 1.5, 0), 1050);
+    setTimeout(() => _f582Play.call(this, "ears"), 1100);
+  },
+
+  // Notices her own tail and swishes it twice
+  foxTailLook() {
+    const el = this.foxEl;
+    const head = el && el.querySelector(".fox-head");
+    const tail = el && el.querySelector(".fox-tail");
+    if (!head || !tail || !head.animate) return;
+    this.foxScene(1900);
+    this.foxEyesTo(el, 1.5, 1, 1.5, 1);
+    head.animate([{ rotate: "0deg" }, { rotate: "9deg", offset: 0.2 }, { rotate: "9deg", offset: 0.8 }, { rotate: "0deg" }], { duration: 1800, easing: "ease-in-out" });
+    tail.animate([{ rotate: "0deg" }, { rotate: "16deg" }, { rotate: "-6deg" }, { rotate: "16deg" }, { rotate: "0deg" }], { duration: 1300, delay: 300, easing: "ease-in-out", composite: "add" });
+    setTimeout(() => this.foxHappy(700), 1300);
+  },
+
+  // A butterfly lands on her nose, she goes cross-eyed, sneezes, and it flies off
+  foxButterfly() {
+    const el = this.foxEl;
+    const fly = el && el.querySelector(".fox-fly");
+    const head = el && el.querySelector(".fox-head");
+    if (!fly || !fly.animate || !head) return;
+    this._foxFlyAt = Date.now();
+    this.foxScene(6200);
+    el.classList.add("is-fly");
+    const pt = (x, y, o) => ({ transform: `translate(${x}px, ${y}px)`, offset: o });
+    fly.animate([pt(-22, -8, 0), pt(-4, 6, 0.2), pt(8, -4, 0.38), pt(20, 12, 0.55), pt(27, 18, 0.7), pt(31, 24, 0.85), pt(32.2, 30.4, 1)], {
+      duration: 2600,
+      easing: "ease-in-out",
+      fill: "forwards",
+    });
+    setTimeout(() => this.foxEyesTo(el, 1.4, 0.8, -1.4, 0.8), 1700);
+    setTimeout(() => {
+      // Sneeze
+      head.animate([{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-0.8px) scale(1.04)", offset: 0.4 }, { transform: "translateY(1.6px) scale(0.97)", offset: 0.6 }, { transform: "translateY(0) scale(1)" }], { duration: 520, easing: "ease-out" });
+      el.classList.add("is-blink");
+      setTimeout(() => el.classList.remove("is-blink"), 260);
+      fly.animate([pt(32.2, 30.4, 0), pt(26, 18, 0.3), pt(10, 6, 0.6), pt(-8, -6, 0.85), pt(-26, -16, 1)], { duration: 1800, easing: "ease-in", fill: "forwards" });
+      this.foxEyesTo(el, -1.2, -1, -1.2, -1);
+    }, 4000);
+    setTimeout(() => {
+      el.classList.remove("is-fly");
+      fly.getAnimations().forEach((a) => a.cancel());
+      this.foxHappy(1200);
+    }, 6000);
+  },
+
+  foxPetStart() {
+    if (this._foxNap && this.foxEl) {
+      this._foxLastInput = Date.now();
+      clearTimeout(this._foxPetT);
+      this._foxPetT = setTimeout(() => {
+        this.foxNapPeek();
+        this.foxHappy(1800);
+        this.foxHearts(2);
+      }, 600);
+      return;
+    }
+    _f582PetStart.call(this);
+    clearTimeout(this._foxPetSayT);
+    this._foxPetSayT = setTimeout(() => {
+      if (this.foxEl && this.foxEl.classList.contains("is-pet") && Math.random() < 0.35) this.foxSay("pet");
+    }, 1600);
+  },
+
+  // ---------- a kind word in a speech bubble ----------
+  foxSay(key, force) {
+    if (this.settings.foxTalk === false || !this.isFoxMode() || document.hidden) return;
+    const el = this.foxEl;
+    const host = el && el.isConnected && el.parentElement;
+    if (!host) return;
+    const now = Date.now();
+    if (!force && now - (this._foxSaidAt || 0) < 90000) return;
+    const pool = FOX_LINES[key];
+    if (!pool) return;
+    let line = pool[Math.floor(Math.random() * pool.length)];
+    if (pool.length > 1 && line === this._foxLastLine) line = pool[(pool.indexOf(line) + 1) % pool.length];
+    this._foxLastLine = line;
+    this._foxSaidAt = now;
+    const text = (this.settings.uiLanguage || "en") === "ru" ? line[0] : line[1];
+    if (this._foxBubble) this._foxBubble.remove();
+    const b = document.createElement("div");
+    b.className = "ac-fox-say" + (this.foxCurled() ? " is-sleepy" : "");
+    b.textContent = text;
+    host.appendChild(b);
+    this._foxBubble = b;
+    const close = () => {
+      if (!b.isConnected) return;
+      b.classList.add("is-out");
+      setTimeout(() => b.remove(), 300);
+    };
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      close();
+    });
+    setTimeout(close, 3800 + text.length * 45);
+    // Her mouth moves while she talks
+    if (!this.foxCurled()) {
+      let n = 0;
+      const iv = setInterval(() => {
+        if (!el.isConnected || n >= 6) {
+          clearInterval(iv);
+          el.classList.remove("is-yawn");
+          return;
+        }
+        el.classList.toggle("is-yawn");
+        n++;
+      }, 160);
+    }
+  },
+
+  // ---------- wiring into what happens in the plugin ----------
+  updateEqualizerPillUI() {
+    _f582EqUi.call(this);
+    const on = !!(this.desktopAudioNodes || this.ambientNodes);
+    if (on && !this._foxSoundOn) this._foxSoundAt = Date.now();
+    this._foxSoundOn = on;
+    if (!on && this._foxNap) this.foxWake();
+  },
+
+  startTimer(...a) {
+    const r = _f582Start.apply(this, a);
+    if (this.timerState === "work") {
+      this._foxFocusAt = Date.now();
+      if (!this.foxCurled() && Math.random() < 0.5) setTimeout(() => this.foxSay("start"), 500);
+    }
+    return r;
+  },
+
+  pauseTimer(...a) {
+    const r = _f582Pause.apply(this, a);
+    if (this._foxNap) {
+      this._foxNapBlockUntil = Date.now() + 60000;
+      this.foxWake();
+    }
+    return r;
+  },
+
+  async recordCompletedSprint(minutes) {
+    this._foxNapBlockUntil = Date.now() + 120000;
+    if (this.foxCurled()) this.foxWake();
+    const r = await _f582Sprint.call(this, minutes);
+    setTimeout(() => this.foxSay("done", true), 900);
+    return r;
+  },
+
+  recordQuestActivity(kind, amount, key) {
+    const r = _f582Quest.call(this, kind, amount, key);
+    if (kind === "task" && this.foxEl && !this.foxCurled() && Math.random() < 0.4) setTimeout(() => this.foxSay("task"), 700);
+    return r;
+  },
+
+  updateTimerDisplay() {
+    _f582TimerDisplay.call(this);
+    if (!this.foxEl || this.settings.timerMode !== "pomodoro" || this.timerState !== "work") return;
+    const half = ((this.settings.pomodoroMinutes || 25) * 60) / 2;
+    if (this.timerSeconds > half + 2) this._foxHalfSaid = false;
+    else if (this.timerRunning && !this._foxHalfSaid && this.timerSeconds > 60) {
+      this._foxHalfSaid = true;
+      this.foxSay(this.foxCurled() ? "halfSleep" : "half", true);
+    }
+  },
+
+  setupFoxNap() {
+    // Every few seconds: is it a good moment to curl up next to you?
+    const check = () => {
+      if (this._unloaded || !this.foxEl) return;
+      const now = Date.now();
+      const sound = !!(this.desktopAudioNodes || this.ambientNodes);
+      const listening = !!(this._ra && !this._ra.paused);
+      if (!sound || listening) {
+        if (this._foxNap) this.foxWake();
+        return;
+      }
+      if (this.foxCurled() || now < (this._foxNapBlockUntil || 0) || this._foxScene) return;
+      const idle = now - (this._foxLastInput || now);
+      const soundFor = now - (this._foxSoundAt || now);
+      const focusing = this.timerRunning && this.timerState === "work" && now - (this._foxFocusAt || 0) > 45000;
+      if ((focusing && soundFor > 45000) || idle > 150000) this.foxNap();
+    };
+    this.registerInterval(window.setInterval(check, 4000));
+
+    // Once a minute: greetings, a water reminder, and rarely a kind word out of nowhere
+    this._foxActiveMin = 0;
+    const minute = () => {
+      if (this._unloaded || !this.foxEl || document.hidden) return;
+      const now = Date.now();
+      const idle = now - (this._foxLastInput || 0);
+      const h = new Date().getHours();
+      const day = new Date().toDateString();
+      if (idle < 60000 && this.settings.foxGreetDay !== day && !this.foxCurled()) {
+        this.settings.foxGreetDay = day;
+        this.saveSettings();
+        this.foxSay(h >= 5 && h < 12 ? "morning" : h >= 18 && h < 23 ? "evening" : h >= 23 || h < 5 ? "late" : "day", true);
+        return;
+      }
+      this._foxActiveMin = idle < 300000 ? this._foxActiveMin + 1 : 0;
+      if (this._foxActiveMin >= 55 && !this.foxCurled() && now - (this._foxWaterAt || 0) > 3300000) {
+        this._foxWaterAt = now;
+        this._foxActiveMin = 0;
+        this.foxSay("water", true);
+        return;
+      }
+      if ((h >= 23 || h < 4) && idle < 60000 && !this.foxCurled() && this._foxLateDay !== day && now - (this._foxSaidAt || 0) > 600000) {
+        this._foxLateDay = day;
+        this.foxSay("late");
+        return;
+      }
+      if (idle < 60000 && !this.foxCurled() && now - (this._foxSaidAt || 0) > 900000 && Math.random() < 0.12) this.foxSay("random");
+    };
+    this.registerInterval(window.setInterval(minute, 60000));
+    this.addCommand({
+      id: "fox-talk-toggle",
+      name: "Companion: turn the fox's little phrases on or off",
+      callback: async () => {
+        this.settings.foxTalk = this.settings.foxTalk === false;
+        await this.saveSettings();
+        const ru = (this.settings.uiLanguage || "en") === "ru";
+        new Notice(this.settings.foxTalk ? (ru ? "Фразы лисёнка включены" : "Fox phrases on") : ru ? "Фразы лисёнка выключены" : "Fox phrases off");
+      },
+    });
+  },
+});
 
 module.exports = AlchemyFlowPlugin;
 
