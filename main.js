@@ -3159,6 +3159,8 @@ class AlchemyFlowPlugin extends Plugin {
     this.setupV57Features();
     this.setupReadingProgress();
     this.setupLiveEqFx();
+    this.setupFox();
+    this.setupReadAloud();
     this.addCommand({ id: "open-view-panel", name: "Open View panel (text size, style, width, page)", callback: () => this.openViewPanel() });
     this.addRibbonIcon("type", "Alchemy Craft: how notes look", () => this.openViewPanel());
     // A yearly Gumroad membership is re-checked at most once a week, 20 s after start-up.
@@ -7674,6 +7676,7 @@ class AlchemyFlowPlugin extends Plugin {
           <div class="artcraft-note-craft-actions">
             ${stampBadgeHtml}
             <button class="artcraft-craft-mini-btn is-view-btn" data-act="view-panel" title="${isRu ? "Размер, стиль, ширина и бумага заметки" : "Size, style, width and paper of the note"}">${sicraftIcon('palette')}<span>${isRu ? "Вид" : "View"}</span></button>
+            <button class="artcraft-craft-mini-btn is-view-btn" data-act="read-aloud" title="${isRu ? "Слушать заметку с этого места, слова подсвечиваются" : "Listen to the note from here, words are highlighted"}">${(require("obsidian").getIcon("headphones") || {}).outerHTML || ""}<span>${isRu ? "Слушать" : "Listen"}</span></button>
             <button class="artcraft-craft-mini-btn" data-act="bookmark" title="${
               isRu
                 ? "Добавить закладку к текущей строке"
@@ -7817,6 +7820,10 @@ class AlchemyFlowPlugin extends Plugin {
       this.showCornerStampMenu(e, filePath);
     });
 
+    wrap.querySelector('[data-act="read-aloud"]')?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.toggleReadAloud();
+    });
     wrap.querySelector('[data-act="view-panel"]')?.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openViewPanel();
@@ -12315,6 +12322,8 @@ class AlchemyFlowPlugin extends Plugin {
     this.dockEl = dock;
     this.updateDockUI();
     this.initArgonFlaskHydroEngine();
+    this.mountFox();
+    this.tidyDock();
     this.startFamiliarCycle();
     this.updateEqualizerPillUI();
     this.fitDockToWindow();
@@ -19874,7 +19883,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const dayNamesRu = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
     const dayNamesEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const first = new Date(Date.now() - (days - 1) * 86400000);
-    const fmt = (d) => d.toLocaleDateString(isRu ? "ru-RU" : "en-US", { day: "numeric", month: "short" });
+    const fmt = (d) => d.toLocaleDateString(isRu ? "ru-RU" : "en-US", days > 60 ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" });
     const cv = document.createElement("canvas");
     cv.width = 1080;
     cv.height = 1350;
@@ -19890,15 +19899,27 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       words: sum.words,
       focusMin: sum.focus,
       activeDays,
-      hist: hist.map((d) => {
-        const dt = new Date(d.key + "T12:00:00");
-        return { label: (isRu ? dayNamesRu : dayNamesEn)[dt.getDay()], v: d.tasks * 40 + d.words + d.focus * 10 };
-      }),
+      hist:
+        days > 60
+          ? (() => {
+              const months = new Map();
+              hist.forEach((d) => {
+                const k = d.key.slice(0, 7);
+                months.set(k, (months.get(k) || 0) + d.tasks * 40 + d.words + d.focus * 10);
+              });
+              return Array.from(months.entries())
+                .slice(-12)
+                .map(([k, v]) => ({ label: new Date(k + "-15T12:00:00").toLocaleDateString(isRu ? "ru-RU" : "en-US", { month: "short" }).replace(".", ""), v }));
+            })()
+          : hist.map((d) => {
+              const dt = new Date(d.key + "T12:00:00");
+              return { label: (isRu ? dayNamesRu : dayNamesEn)[dt.getDay()], v: d.tasks * 40 + d.words + d.focus * 10 };
+            }),
       badges: badges.map((b) => (isRu ? b.ru : b.en)),
       badgesTotal: QJ_ACHIEVEMENTS.length,
       premium,
       rangeLabel: `${fmt(first)} – ${fmt(new Date())}`,
-      title: days <= 7 ? L("Моя неделя", "My week") : L("Мой месяц", "My month"),
+      title: days <= 7 ? L("Моя неделя", "My week") : days > 60 ? L(`Мой ${new Date().getFullYear()} год`, `My ${new Date().getFullYear()}`) : L("Мой месяц", "My month"),
     });
 
     const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
@@ -19911,7 +19932,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         } catch (e) {}
       }
     }
-    const path = `${folder}/${days <= 7 ? "week" : "month"}-${localDayKey()}.png`;
+    const path = `${folder}/${days <= 7 ? "week" : days > 60 ? "year" : "month"}-${localDayKey()}.png`;
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof obsidian.TFile) await this.app.vault.modifyBinary(existing, buf);
     else await this.app.vault.createBinary(path, buf);
@@ -20193,6 +20214,31 @@ class AcViewModal extends Modal {
         this.render();
       };
     });
+
+    // 6. Companion in the corner
+    const sec6 = el.createDiv({ cls: "acv-section" });
+    sec6.createDiv({ cls: "acv-label", text: L("Компаньон в углу", "Companion in the corner") });
+    const crow = sec6.createDiv({ cls: "acv-page-row" });
+    const cur = s.companion || "fox";
+    [
+      ["fox", "Лисёнок", "Fox"],
+      ["flask", "Колба", "Flask"],
+    ].forEach(([id, ru, en]) => {
+      const b = crow.createEl("button", { cls: "acv-chip" + (cur === id ? " is-on" : ""), text: L(ru, en) });
+      b.onclick = async () => {
+        s.companion = id;
+        await p.saveSettings();
+        p.mountFox();
+        this.render();
+      };
+    });
+    sec6.createDiv({
+      cls: "acv-hint",
+      text: L(
+        "Лисёнок реагирует на музыку, дождь, кафе, фокус, выполненные задачи и засыпает, когда вас нет. Наведите на него, чтобы погладить.",
+        "The fox reacts to music, rain, the cafe, focus and finished tasks, and falls asleep while you are away. Hover to pet her."
+      ),
+    });
   }
 }
 
@@ -20449,8 +20495,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     cv.style.display = "block";
     cv.style.transform = `translate(${Math.round(cx - ox)}px, ${Math.round(cy - oy)}px)`;
 
+    const foxMode = this.isFoxMode();
     const st = this._flaskHydroState;
-    if (st && energy > 0.05) {
+    if (st && energy > 0.05 && !foxMode) {
       st.splashAmp = Math.max(st.splashAmp, bass * 0.8);
       st.hoverHeat = Math.max(st.hoverHeat, mids * 1.1);
       this.wakeFlaskHydroLoop();
@@ -20471,7 +20518,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const isl = this._islandBob || (this._islandBob = { y: 0, v: 0 });
     isl.v += -0.28 * isl.y - 0.18 * isl.v;
     isl.y += isl.v;
-    const iy = oy - 98 + isl.y;
+    const iy = oy - (foxMode ? 122 : 98) + isl.y;
     ctx.globalAlpha = fade;
     ctx.fillStyle = dark ? "rgba(14,16,20,0.92)" : "rgba(22,24,30,0.9)";
     ctx.beginPath();
@@ -20509,7 +20556,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 
     // Drops of elixir rise from the neck, hit the island and splash sideways, then fall and fade.
     const neckX = ox;
-    const neckY = oy - 14;
+    const neckY = foxMode ? oy - 50 : oy - 14;
     let n = live ? Math.floor(mids * 0.9 + highs * 0.6 + Math.random()) : 0;
     while (n-- > 0 && P.length < 70) {
       P.push({
@@ -20522,6 +20569,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         size: 1.2 + Math.random() * 1.1,
         seed: Math.random() * 6.28,
         hit: false,
+        heart: foxMode && Math.random() < 0.3,
       });
     }
     ctx.textAlign = "center";
@@ -20558,6 +20606,14 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       if (p.note) {
         ctx.font = `${Math.round(12 + p.size * 3)}px "Segoe UI Symbol", sans-serif`;
         ctx.fillText(p.note, p.x, p.y);
+      } else if (p.heart) {
+        const z = p.size * 1.25;
+        ctx.fillStyle = `rgba(255,126,166,${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y + z * 0.9);
+        ctx.bezierCurveTo(p.x - z * 1.6, p.y - z * 0.2, p.x - z * 0.7, p.y - z * 1.4, p.x, p.y - z * 0.5);
+        ctx.bezierCurveTo(p.x + z * 0.7, p.y - z * 1.4, p.x + z * 1.6, p.y - z * 0.2, p.x, p.y + z * 0.9);
+        ctx.fill();
       } else {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.6 + p.life * 0.4), 0, Math.PI * 2);
@@ -20580,7 +20636,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       this.splashFlask(0.4 + strength * 0.5);
       const parts = this._auraParts || (this._auraParts = []);
       if (strength > 0.5 && Math.random() < 0.45 && parts.length < 90) {
-        parts.push({ x: 85 + (Math.random() - 0.5) * 4, y: 146, vx: (Math.random() - 0.5) * 0.4, vy: -2.2, life: 1, f: Math.random(), size: Math.random(), seed: Math.random() * 6.28, note: Math.random() < 0.5 ? "♪" : "♫", hit: false });
+        parts.push({ x: 85 + (Math.random() - 0.5) * 4, y: this.isFoxMode() ? 112 : 146, vx: (Math.random() - 0.5) * 0.4, vy: -2.2, life: 1, f: Math.random(), size: Math.random(), seed: Math.random() * 6.28, note: Math.random() < 0.5 ? "♪" : "♫", hit: false });
       }
     }
   },
@@ -20639,6 +20695,798 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.register(() => {
       if (this._auraCanvas) this._auraCanvas.remove();
       this._auraCanvas = null;
+    });
+  },
+});
+
+// =========================================================================
+// 5.8: KITSU, THE FOX COMPANION
+// A soft pastel fox lives where the flask was. She reacts to what happens:
+// music (headphones, head bobs on the beat), soundscapes (umbrella in the rain, a cup in the cafe,
+// a scarf by the fire), focus sprints (round glasses and a book), finished tasks (a hop and hearts),
+// typing (ear twitches), your cursor (her eyes follow it), petting (hover: she blushes),
+// and she falls asleep when you are away. Idle animations stop while she sleeps.
+// =========================================================================
+const FOX_SVG = `
+<svg class="ac-fox" viewBox="0 -10 64 74" aria-hidden="true">
+  <defs>
+    <radialGradient id="acFoxFur" cx="50%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#FFC59A"/>
+      <stop offset="1" stop-color="#F39A63"/>
+    </radialGradient>
+    <linearGradient id="acFoxTail" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#F39A63"/>
+      <stop offset="1" stop-color="#FFB37F"/>
+    </linearGradient>
+  </defs>
+  <g class="fox-all">
+    <g class="fox-tail">
+      <path d="M41 55 C55 56 62 45 58.5 33 C56.5 26.5 49 26 49.5 32.5 C50 38 50 45 41 48 Z" fill="url(#acFoxTail)"/>
+      <path d="M58.5 33 C56.5 26.5 49 26 49.5 32.5 C51.5 31 55 30.8 58.5 33 Z" fill="#FFF6EC"/>
+    </g>
+    <g class="fox-body">
+      <ellipse cx="32" cy="51" rx="13.5" ry="11" fill="url(#acFoxFur)"/>
+      <ellipse cx="32" cy="53" rx="7.8" ry="8" fill="#FFF6EC"/>
+      <g class="fox-book">
+        <path d="M23.5 50 L32 52 L40.5 50 L40.5 57 L32 59 L23.5 57 Z" fill="#FFFFFF" stroke="#C9B7E8" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M32 52 L32 59" stroke="#C9B7E8" stroke-width="0.8"/>
+        <path d="M25.5 52.6 L30 53.6 M25.5 54.6 L30 55.6 M34 53.6 L38.5 52.6 M34 55.6 L38.5 54.6" stroke="#E4D8F5" stroke-width="0.6"/>
+      </g>
+      <g class="fox-cup">
+        <rect x="27" y="49" width="10" height="9" rx="2.4" fill="#FFE1E8" stroke="#F4A9BC" stroke-width="0.8"/>
+        <path d="M37 51.5 C40 51.5 40 56 37 56" fill="none" stroke="#F4A9BC" stroke-width="1.2"/>
+        <path class="fox-steam s1" d="M30 46.5 C29 44.5 31 43.5 30 41.5" fill="none" stroke="#E9D5FF" stroke-width="1" stroke-linecap="round"/>
+        <path class="fox-steam s2" d="M34 46.5 C33 44.5 35 43.5 34 41.5" fill="none" stroke="#E9D5FF" stroke-width="1" stroke-linecap="round"/>
+      </g>
+      <ellipse class="fox-paw" cx="26.5" cy="60.5" rx="3.8" ry="2.6" fill="#FFF6EC"/>
+      <ellipse class="fox-paw" cx="37.5" cy="60.5" rx="3.8" ry="2.6" fill="#FFF6EC"/>
+    </g>
+    <g class="fox-head">
+      <g class="fox-ear l">
+        <path d="M13.5 25 C12.3 17 12.6 9.5 14.4 6.4 C15.2 5.1 16.5 5.2 17.6 6.1 C21.2 9.2 24.8 12.8 27.5 16.5 Z" fill="url(#acFoxFur)"/>
+        <path d="M16.2 20.5 C15.7 15.5 16 11.4 16.8 9.2 C19.2 11.3 21.7 13.8 23.3 16.2 Z" fill="#FFC2D1"/>
+      </g>
+      <g class="fox-ear r">
+        <path d="M50.5 25 C51.7 17 51.4 9.5 49.6 6.4 C48.8 5.1 47.5 5.2 46.4 6.1 C42.8 9.2 39.2 12.8 36.5 16.5 Z" fill="url(#acFoxFur)"/>
+        <path d="M47.8 20.5 C48.3 15.5 48 11.4 47.2 9.2 C44.8 11.3 42.3 13.8 40.7 16.2 Z" fill="#FFC2D1"/>
+      </g>
+      <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/>
+      <path d="M32 26.5 C36 30.5 44 30 50.6 32.4 C48.6 39.4 41.6 44 32 44 C22.4 44 15.4 39.4 13.4 32.4 C20 30 28 30.5 32 26.5 Z" fill="#FFF6EC"/>
+      <path d="M29.5 14 C30.5 17 33.5 17 34.5 14" fill="none" stroke="#E9875A" stroke-width="0.9" stroke-linecap="round" opacity="0.6"/>
+      <ellipse class="fox-blush" cx="18.6" cy="35.6" rx="3.4" ry="1.9" fill="#FF8FAB"/>
+      <ellipse class="fox-blush" cx="45.4" cy="35.6" rx="3.4" ry="1.9" fill="#FF8FAB"/>
+      <g class="fox-eyes">
+        <g class="fox-eye l">
+          <ellipse cx="24.5" cy="30.5" rx="3.4" ry="4" fill="#3B2724"/>
+          <g class="fox-pupil-shine"><circle cx="25.8" cy="28.9" r="1.35" fill="#fff"/><circle cx="23.5" cy="32" r="0.6" fill="#fff"/></g>
+        </g>
+        <g class="fox-eye r">
+          <ellipse cx="39.5" cy="30.5" rx="3.4" ry="4" fill="#3B2724"/>
+          <g class="fox-pupil-shine"><circle cx="40.8" cy="28.9" r="1.35" fill="#fff"/><circle cx="38.5" cy="32" r="0.6" fill="#fff"/></g>
+        </g>
+      </g>
+      <g class="fox-eyes-happy" fill="none" stroke="#3B2724" stroke-width="1.7" stroke-linecap="round">
+        <path d="M21 31.5 C22.4 28.2 26.6 28.2 28 31.5"/>
+        <path d="M36 31.5 C37.4 28.2 41.6 28.2 43 31.5"/>
+      </g>
+      <g class="fox-eyes-sleep" fill="none" stroke="#3B2724" stroke-width="1.5" stroke-linecap="round">
+        <path d="M21.4 30.6 C23 32.6 26 32.6 27.6 30.6"/>
+        <path d="M36.4 30.6 C38 32.6 41 32.6 42.6 30.6"/>
+      </g>
+      <g class="fox-glasses" fill="none" stroke="#B794F4" stroke-width="1.1">
+        <circle cx="24.5" cy="30.5" r="5.4"/>
+        <circle cx="39.5" cy="30.5" r="5.4"/>
+        <path d="M29.9 30 C31 29 33 29 34.1 30"/>
+      </g>
+      <ellipse cx="32" cy="35.4" rx="1.9" ry="1.35" fill="#3B2724"/>
+      <circle cx="31.4" cy="35" r="0.45" fill="#fff" opacity="0.8"/>
+      <path class="fox-mouth" d="M29.4 37.4 C30.4 38.8 31.6 38.8 32 37.4 C32.4 38.8 33.6 38.8 34.6 37.4" fill="none" stroke="#3B2724" stroke-width="0.95" stroke-linecap="round"/>
+      <ellipse class="fox-mouth-open" cx="32" cy="38.6" rx="1.9" ry="1.6" fill="#E26D8A"/>
+      <g class="fox-headphones">
+        <path d="M13.2 29 C12.6 15 51.4 15 50.8 29" fill="none" stroke="#B9A3F5" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="8.6" y="25.5" width="7" height="11" rx="3.2" fill="#D6C8FF" stroke="#A78BFA" stroke-width="0.9"/>
+        <rect x="48.4" y="25.5" width="7" height="11" rx="3.2" fill="#D6C8FF" stroke="#A78BFA" stroke-width="0.9"/>
+        <circle cx="12.1" cy="31" r="1.2" fill="#fff" opacity="0.7"/>
+        <circle cx="51.9" cy="31" r="1.2" fill="#fff" opacity="0.7"/>
+      </g>
+      <g class="fox-umbrella">
+        <path d="M10 2 C10 -10 54 -10 54 2 C50.4 -1 46.8 -1 43 2 C39.4 -1 35.6 -1 32 2 C28.4 -1 24.6 -1 21 2 C17.2 -1 13.6 -1 10 2 Z" fill="#FBB6CE" stroke="#F687B3" stroke-width="0.8"/>
+        <path d="M21 2 C24 -5 28 -7.6 32 -8 M43 2 C40 -5 36 -7.6 32 -8" fill="none" stroke="#F687B3" stroke-width="0.6" opacity="0.7"/>
+        <circle cx="32" cy="-8.6" r="1" fill="#F687B3"/>
+      </g>
+      <g class="fox-leaf">
+        <path d="M32 12.5 C29 9 29.5 5 33.5 3.5 C35.5 7 35 10.5 32 12.5 Z" fill="#9AE6B4" stroke="#68D391" stroke-width="0.6"/>
+        <path d="M32 12.5 C32.6 9.5 33 7 33.5 4.5" fill="none" stroke="#68D391" stroke-width="0.5"/>
+      </g>
+    </g>
+    <g class="fox-scarf">
+      <path d="M19.5 41.5 C25.5 45.5 38.5 45.5 44.5 41.5 L45.4 45.6 C38.4 49.6 25.6 49.6 18.6 45.6 Z" fill="#FCA5A5" stroke="#F87171" stroke-width="0.6"/>
+      <path d="M38 46.5 L41.5 55 L37.2 55.6 L35 47.4 Z" fill="#FCA5A5" stroke="#F87171" stroke-width="0.6"/>
+      <path d="M22 43.6 L24 44.6 M27 44.6 L29 45.2 M33 45.2 L35 44.8 M39 44.4 L41 43.4" stroke="#FFF" stroke-width="0.7" opacity="0.7"/>
+    </g>
+    <g class="fox-zzz" fill="#B794F4" font-family="'Segoe UI', sans-serif" font-weight="700">
+      <text class="z1" x="50" y="10" font-size="7">z</text>
+      <text class="z2" x="55" y="3" font-size="9">z</text>
+    </g>
+  </g>
+</svg>`;
+
+const FOX_ACCESSORY = {
+  rain: "umbrella",
+  rain_roof: "umbrella",
+  cafe: "cup",
+  vinyl_library: "cup",
+  fire: "scarf",
+  nordic_wind: "scarf",
+  night: "scarf",
+  ocean: "leaf",
+  stream: "leaf",
+  train: "leaf",
+};
+
+const _foxOrigBeat = AlchemyFlowPlugin.prototype.onAudioBeat;
+const _foxOrigEqUi = AlchemyFlowPlugin.prototype.updateEqualizerPillUI;
+const _foxOrigQuest = AlchemyFlowPlugin.prototype.recordQuestActivity;
+const _foxOrigStart = AlchemyFlowPlugin.prototype.startTimer;
+const _foxOrigPause = AlchemyFlowPlugin.prototype.pauseTimer;
+const _foxOrigSprint = AlchemyFlowPlugin.prototype.recordCompletedSprint;
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  isFoxMode() {
+    return (this.settings.companion || "fox") === "fox";
+  },
+
+  mountFox() {
+    if (!this.dockEl) return;
+    this.dockEl.classList.toggle("has-fox", this.isFoxMode());
+    // One fox sits where the collapsed flask was, a small one replaces the flask icon in the open dock.
+    const spots = [this.dockEl.querySelector(".artcraft-flask-wrap"), this.dockEl.querySelector(".artcraft-dock-badge-full")];
+    spots.forEach((spot, i) => {
+      if (!spot) return;
+      let host = spot.querySelector(":scope > .ac-fox-host");
+      if (!this.isFoxMode()) {
+        if (host) host.remove();
+        return;
+      }
+      if (!host) {
+        host = document.createElement(i ? "span" : "div");
+        host.className = "ac-fox-host" + (i ? " is-mini" : "");
+        // Every fox needs its own gradient ids, or the second copy would paint with the first one's
+        host.innerHTML = FOX_SVG.replace(/acFox(Fur|Tail)/g, `acFox$1${i}`);
+        spot.insertBefore(host, spot.firstChild);
+        host.addEventListener("mouseenter", () => this.foxPetStart());
+        host.addEventListener("mouseleave", () => this.foxPetEnd());
+      }
+    });
+    this.foxRefresh();
+    this.foxWake(true);
+  },
+
+  setupFox() {
+    this._foxLastInput = Date.now();
+    const onInput = () => {
+      const was = this._foxAsleep;
+      this._foxLastInput = Date.now();
+      if (was) this.foxWake();
+    };
+    this.registerDomEvent(document, "keydown", () => {
+      onInput();
+      const now = Date.now();
+      if (now - (this._foxTypeAt || 0) > 1600) {
+        this._foxTypeAt = now;
+        this.foxPlay("ears");
+      }
+    });
+    this.registerDomEvent(document, "pointerdown", onInput);
+    this.registerDomEvent(document, "wheel", onInput, { passive: true });
+    // Eyes follow the cursor (throttled to the display's frame rate, only while the fox is visible)
+    let raf = 0;
+    let mx = 0;
+    let my = 0;
+    this.registerDomEvent(window, "mousemove", (e) => {
+      mx = e.clientX;
+      my = e.clientY;
+      if (Date.now() - this._foxLastInput > 2000) onInput();
+      if (raf || !this.foxEl || this._foxAsleep) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!this.foxEl || !this.foxEl.isConnected) return;
+        const r = this.foxEl.getBoundingClientRect();
+        if (!r.width) return;
+        const dx = mx - (r.left + r.width / 2);
+        const dy = my - (r.top + r.height * 0.45);
+        const d = Math.hypot(dx, dy) || 1;
+        const k = Math.min(1, d / 260);
+        const ex = ((dx / d) * 1.5 * k).toFixed(2);
+        const ey = ((dy / d) * 1.2 * k).toFixed(2);
+        this.foxEl.querySelectorAll(".fox-pupil-shine, .fox-eye ellipse").forEach((n) => n.setAttribute("transform", `translate(${ex} ${ey})`));
+        const hx = ((dx / d) * 1.2 * k).toFixed(2);
+        const head = this.foxEl.querySelector(".fox-head");
+        if (head) head.style.translate = `${hx}px 0px`;
+      });
+    });
+    // Blink now and then; fall asleep after 3 minutes without input (1 minute late at night).
+    const tick = () => {
+      if (this._unloaded) return;
+      if (this.foxEl && this.foxEl.isConnected && !document.hidden) {
+        const idle = Date.now() - (this._foxLastInput || 0);
+        const h = new Date().getHours();
+        const night = h >= 23 || h < 6;
+        const music = !!(this.desktopAudioNodes || this.ambientNodes);
+        if (!this._foxAsleep && !music && idle > (night ? 60000 : 180000)) this.foxSleep();
+        else if (!this._foxAsleep && Math.random() < 0.55) this.foxPlay("blink");
+      }
+      this._foxTimer = setTimeout(tick, 2600 + Math.random() * 2600);
+    };
+    this._foxTimer = setTimeout(tick, 2000);
+    this.register(() => clearTimeout(this._foxTimer));
+    this.addCommand({
+      id: "toggle-companion",
+      name: "Companion: switch between the fox and the flask",
+      callback: async () => {
+        this.settings.companion = this.isFoxMode() ? "flask" : "fox";
+        await this.saveSettings();
+        this.mountFox();
+      },
+    });
+  },
+
+  // Which accessory and mood fit right now
+  foxRefresh() {
+    if (!this.dockEl) return;
+    this.dockEl.querySelectorAll("svg.ac-fox").forEach((el) => this.foxApply(el));
+  },
+
+  foxApply(el) {
+    const amb = this.ambientNodes ? this.settings.ambientSound : null;
+    const pc = this.desktopAudioNodes && this.desktopAudioNodes.type === "system";
+    let acc = amb ? FOX_ACCESSORY[amb] || "headphones" : pc ? "headphones" : null;
+    const focus = !!this.timerRunning;
+    const listening = !!(this._ra && !this._ra.paused);
+    if (listening && !acc) acc = "headphones";
+    if (focus && !acc) acc = "book";
+    el.dataset.acc = acc || "";
+    el.classList.toggle("is-music", !!(this.desktopAudioNodes || this.ambientNodes) || listening);
+    el.classList.toggle("is-focus", focus);
+    el.classList.toggle("is-sleep", !!this._foxAsleep);
+  },
+
+  foxPlay(kind) {
+    const el = this.foxEl;
+    if (!el || !el.isConnected || !el.animate) return;
+    const head = el.querySelector(".fox-head");
+    const all = el.querySelector(".fox-all");
+    if (kind === "blink") {
+      el.classList.add("is-blink");
+      setTimeout(() => el.classList.remove("is-blink"), 140);
+    } else if (kind === "ears") {
+      el.querySelectorAll(".fox-ear").forEach((ear, i) =>
+        ear.animate([{ rotate: "0deg" }, { rotate: i ? "9deg" : "-9deg" }, { rotate: "0deg" }], { duration: 320, easing: "ease-out" })
+      );
+    } else if (kind === "bob" && head) {
+      head.animate([{ transform: "translateY(0)" }, { transform: "translateY(1.6px) rotate(-2deg)" }, { transform: "translateY(0)" }], { duration: 260, easing: "ease-out" });
+    } else if (kind === "hop" && all) {
+      all.animate(
+        [
+          { transform: "translateY(0) scale(1,1)" },
+          { transform: "translateY(1px) scale(1.06,0.94)", offset: 0.15 },
+          { transform: "translateY(-9px) scale(0.97,1.04)", offset: 0.45 },
+          { transform: "translateY(0) scale(1.05,0.95)", offset: 0.8 },
+          { transform: "translateY(0) scale(1,1)" },
+        ],
+        { duration: 620, easing: "ease-out" }
+      );
+      this.foxHappy(1400);
+      this.foxHearts(3);
+    } else if (kind === "celebrate" && all) {
+      all.animate([{ rotate: "0deg" }, { rotate: "-8deg" }, { rotate: "8deg" }, { rotate: "0deg" }], { duration: 700, easing: "ease-in-out" });
+      this.foxHappy(2200);
+      this.foxHearts(5, true);
+    } else if (kind === "yawn") {
+      el.classList.add("is-yawn");
+      setTimeout(() => el.classList.remove("is-yawn"), 900);
+    }
+  },
+
+  foxHappy(ms) {
+    const el = this.foxEl;
+    if (!el) return;
+    el.classList.add("is-happy");
+    clearTimeout(this._foxHappyT);
+    this._foxHappyT = setTimeout(() => el && el.classList.remove("is-happy"), ms);
+  },
+
+  // Little hearts (or stars) float up from her head
+  foxHearts(n, stars = false) {
+    const host = this.foxEl && this.foxEl.parentElement;
+    if (!host) return;
+    for (let i = 0; i < n; i++) {
+      const h = document.createElement("span");
+      h.className = "ac-fox-heart";
+      h.textContent = stars ? (i % 2 ? "✦" : "★") : i % 3 === 2 ? "♪" : "♥";
+      h.style.left = `${30 + (Math.random() - 0.5) * 60}%`;
+      h.style.animationDelay = `${i * 0.12}s`;
+      h.style.setProperty("--dx", `${(Math.random() - 0.5) * 26}px`);
+      host.appendChild(h);
+      setTimeout(() => h.remove(), 1700 + i * 120);
+    }
+  },
+
+  foxPetStart() {
+    if (!this.foxEl) return;
+    this._foxLastInput = Date.now();
+    if (this._foxAsleep) this.foxWake();
+    this.foxEl.classList.add("is-perk");
+    clearTimeout(this._foxPetT);
+    this._foxPetT = setTimeout(() => {
+      if (!this.foxEl) return;
+      this.foxEl.classList.add("is-pet");
+      this.foxHappy(1800);
+      this.foxHearts(2);
+    }, 900);
+  },
+
+  foxPetEnd() {
+    clearTimeout(this._foxPetT);
+    if (this.foxEl) this.foxEl.classList.remove("is-perk", "is-pet");
+  },
+
+  foxSleep() {
+    this._foxAsleep = true;
+    this.foxRefresh();
+  },
+
+  foxWake(silent) {
+    const was = this._foxAsleep;
+    this._foxAsleep = false;
+    this.foxRefresh();
+    if (was && !silent) this.foxPlay("yawn");
+  },
+
+  // ---- reactions wired into existing events ----
+  onAudioBeat(strength) {
+    _foxOrigBeat.call(this, strength);
+    if (this.foxEl && strength > 0.45) {
+      const now = performance.now();
+      if (now - (this._foxBobAt || 0) > 300) {
+        this._foxBobAt = now;
+        this.foxPlay("bob");
+      }
+    }
+  },
+
+  updateEqualizerPillUI() {
+    _foxOrigEqUi.call(this);
+    if (this.foxEl) {
+      if (this.desktopAudioNodes || this.ambientNodes) this._foxLastInput = Date.now();
+      if (this._foxAsleep && (this.desktopAudioNodes || this.ambientNodes)) this.foxWake();
+      else this.foxRefresh();
+    }
+  },
+
+  recordQuestActivity(kind, amount, key) {
+    const r = _foxOrigQuest.call(this, kind, amount, key);
+    if (this.foxEl) {
+      if (kind === "task") this.foxPlay("hop");
+      else if (kind === "words" && Date.now() - (this._foxWordsAt || 0) > 25000) {
+        this._foxWordsAt = Date.now();
+        this.foxPlay("ears");
+        this.foxHappy(700);
+      }
+    }
+    return r;
+  },
+
+  startTimer(...a) {
+    const r = _foxOrigStart.apply(this, a);
+    this._foxFocus = true;
+    this.foxRefresh();
+    return r;
+  },
+
+  pauseTimer(...a) {
+    const r = _foxOrigPause.apply(this, a);
+    this._foxFocus = false;
+    this.foxRefresh();
+    return r;
+  },
+
+  async recordCompletedSprint(minutes) {
+    const r = await _foxOrigSprint.call(this, minutes);
+    this._foxFocus = false;
+    this.foxRefresh();
+    this.foxPlay("celebrate");
+    return r;
+  },
+});
+// The fox you can see right now: the big one when the dock is collapsed, the small one when it is open.
+// (An accessor, so Object.assign could not carry it.)
+Object.defineProperty(AlchemyFlowPlugin.prototype, "foxEl", {
+  configurable: true,
+  get() {
+    if (!this.dockEl || !this.isFoxMode()) return null;
+    const sel = this.settings.dockCollapsed ? ".artcraft-flask-wrap > .ac-fox-host svg.ac-fox" : ".artcraft-dock-badge-full > .ac-fox-host svg.ac-fox";
+    return this.dockEl.querySelector(sel);
+  },
+  set(v) {},
+});
+
+// =========================================================================
+// 5.8: READ ALOUD WITH WORD HIGHLIGHTING, A TIDY DOCK, YEAR IN REVIEW
+// Read aloud uses the voices built into the system (offline, free). The word being spoken is
+// highlighted with the CSS Custom Highlight API, so the note's DOM is never changed.
+// =========================================================================
+const RA_BLOCKS = "p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th, .callout-title-inner";
+const RA_SPEEDS = [1, 1.2, 1.4, 0.85];
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // ---------- tidy dock: the main controls stay, the rest opens with "⋯" ----------
+  tidyDock() {
+    const dock = this.dockEl;
+    if (!dock) return;
+    const content = dock.querySelector(".artcraft-dock-content");
+    if (!content) return;
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const extras = [this.btnTheme, this.btnLaser, this.btnDraw, this.btnEraser];
+    content.querySelectorAll(":scope > button.artcraft-dock-btn").forEach((b) => {
+      const tip = b.title || "";
+      if (/^Zen|Дзен|Clear all|Очистить|Orientation|Ориентац/i.test(tip)) extras.push(b);
+    });
+    extras.forEach((b) => b && b.classList.add("ac-dock-more"));
+    dock.classList.toggle("is-tidy", this.settings.dockTidy !== false);
+    if (!content.querySelector(".ac-dock-more-btn")) {
+      const more = document.createElement("button");
+      more.className = "artcraft-dock-btn artcraft-dock-icon-btn ac-dock-more-btn";
+      more.title = isRu ? "Ещё: тема, дзен, лазер, рисование, ластик" : "More: theme, zen, laser, draw, eraser";
+      const obsidian = require("obsidian");
+      obsidian.setIcon(more, "more-horizontal");
+      more.addEventListener("click", (e) => {
+        e.stopPropagation();
+        dock.classList.toggle("is-more-open");
+      });
+      const collapse = content.querySelector(".artcraft-dock-collapse-btn");
+      content.insertBefore(more, collapse || null);
+    }
+  },
+
+  // ---------- read aloud ----------
+  async raVoices() {
+    let v = speechSynthesis.getVoices();
+    if (v.length) return v;
+    // Voices load lazily in Electron; a silent utterance wakes the engine.
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    speechSynthesis.speak(u);
+    for (let i = 0; i < 20 && !v.length; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      v = speechSynthesis.getVoices();
+    }
+    return v;
+  },
+
+  raContext() {
+    const leafEl = document.querySelector(".workspace-split.mod-root .workspace-leaf.mod-active");
+    if (!leafEl) return null;
+    const reading = leafEl.querySelector(".markdown-reading-view");
+    if (reading && getComputedStyle(reading).display !== "none") {
+      return { leafEl, mode: "read", root: leafEl.querySelector(".markdown-preview-sizer"), scroller: leafEl.querySelector(".markdown-preview-view") };
+    }
+    return { leafEl, mode: "edit", root: leafEl.querySelector(".cm-content"), scroller: leafEl.querySelector(".cm-scroller") };
+  },
+
+  raBlocks(ctx) {
+    if (!ctx || !ctx.root) return [];
+    if (ctx.mode === "edit")
+      // Properties (YAML), code and table lines are not prose; "---" rules are skipped too
+      return Array.from(ctx.root.querySelectorAll(":scope > .cm-line")).filter(
+        (l) => !/frontmatter|codeblock|HyperMD-table|cm-embed/i.test(l.className) && !l.querySelector(".cm-hmd-frontmatter, .cm-hmd-codeblock") && !/^\s*(---|\*\*\*|___)?\s*$/.test(l.textContent)
+      );
+    return Array.from(ctx.root.querySelectorAll(RA_BLOCKS)).filter((b) => {
+      if (b.closest("pre, .frontmatter, .metadata-container, .artcraft-reading-tool-row, .artcraft-read-progress")) return false;
+      // A list item or quote that wraps paragraphs is read through those paragraphs instead
+      if ((b.tagName === "LI" || b.tagName === "BLOCKQUOTE") && b.querySelector(":scope > p")) return false;
+      return this.raText(b).text.trim().length > 0;
+    });
+  },
+
+  // Text of a block and a map from character index to text node, skipping nested lists and code
+  raText(block) {
+    const nodes = [];
+    let text = "";
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => {
+        const p = n.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        if (p.closest("pre, code, .list-bullet, .collapse-indicator, .cm-formatting, .cm-widgetBuffer, .copy-code-button")) return NodeFilter.FILTER_REJECT;
+        const nested = p.closest("ul, ol, blockquote");
+        if (nested && nested !== block && block.contains(nested) && !nested.contains(block)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      nodes.push({ node: n, start: text.length });
+      text += n.data;
+    }
+    return { text, nodes };
+  },
+
+  raRange(map, from, len) {
+    const find = (idx) => {
+      for (let i = map.nodes.length - 1; i >= 0; i--) {
+        if (map.nodes[i].start <= idx) return { node: map.nodes[i].node, off: Math.min(map.nodes[i].node.data.length, idx - map.nodes[i].start) };
+      }
+      return null;
+    };
+    const a = find(from);
+    const b = find(from + len);
+    if (!a || !b) return null;
+    const r = document.createRange();
+    try {
+      r.setStart(a.node, a.off);
+      r.setEnd(b.node, b.off);
+    } catch (e) {
+      return null;
+    }
+    return r;
+  },
+
+  async toggleReadAloud() {
+    if (this._ra) return this.stopReadAloud();
+    const ctx = this.raContext();
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    if (!ctx || !ctx.root) {
+      new Notice(isRu ? "Откройте заметку, чтобы слушать её." : "Open a note to listen to it.");
+      return;
+    }
+    if (!window.CSS || !CSS.highlights || typeof Highlight !== "function") {
+      new Notice(isRu ? "Подсветка слов недоступна в этой версии Obsidian." : "Word highlighting is not available in this Obsidian version.");
+    }
+    const voices = await this.raVoices();
+    const blocks = this.raBlocks(ctx);
+    if (!blocks.length) return;
+    // Start from the first block on screen, so you can scroll to where you want to listen from
+    const top = ctx.scroller ? ctx.scroller.getBoundingClientRect().top : 0;
+    const first = blocks.find((b) => b.getBoundingClientRect().bottom > top + 40) || blocks[0];
+    this._ra = { ctx, voices, block: first, paused: false, rate: this.settings.readAloudRate || 1, gen: 0 };
+    this.raPlayer();
+    this.raSpeak(first);
+    this.foxRefresh && this.foxRefresh();
+  },
+
+  raPickVoice(text) {
+    const voices = (this._ra && this._ra.voices) || [];
+    const cyr = (text.match(/[а-яё]/gi) || []).length;
+    const lat = (text.match(/[a-z]/gi) || []).length;
+    const want = cyr > lat ? "ru" : "en";
+    const saved = this.settings.readAloudVoice && this.settings.readAloudVoice[want];
+    return voices.find((v) => v.name === saved) || voices.find((v) => v.lang.toLowerCase().startsWith(want)) || null;
+  },
+
+  raSpeak(block) {
+    const ra = this._ra;
+    if (!ra) return;
+    ra.block = block;
+    const gen = ++ra.gen;
+    const map = this.raText(block);
+    const text = map.text.replace(/\s+/g, " ");
+    // Keep character positions identical to the DOM text: collapse whitespace without changing length
+    const spoken = map.text.replace(/\s/g, " ");
+    if (!text.trim()) return this.raNext();
+    const u = new SpeechSynthesisUtterance(spoken);
+    const v = this.raPickVoice(spoken);
+    if (v) {
+      u.voice = v;
+      u.lang = v.lang;
+    }
+    u.rate = ra.rate;
+    const hlOk = window.CSS && CSS.highlights && typeof Highlight === "function";
+    if (hlOk) {
+      const br = document.createRange();
+      br.selectNodeContents(block);
+      CSS.highlights.set("ac-tts-block", new Highlight(br));
+      CSS.highlights.delete("ac-tts-word");
+    }
+    const r = block.getBoundingClientRect();
+    const sr = ra.ctx.scroller && ra.ctx.scroller.getBoundingClientRect();
+    if (sr && (r.top < sr.top + 60 || r.bottom > sr.bottom - 80)) block.scrollIntoView({ block: "center", behavior: "smooth" });
+    u.onboundary = (e) => {
+      if (!this._ra || gen !== ra.gen || e.name !== "word" || !hlOk) return;
+      let len = e.charLength;
+      if (!len) {
+        const m = /^[^\s]+/.exec(spoken.slice(e.charIndex));
+        len = m ? m[0].length : 1;
+      }
+      const wr = this.raRange(map, e.charIndex, len);
+      if (wr) CSS.highlights.set("ac-tts-word", new Highlight(wr));
+      this.raProgress();
+    };
+    u.onend = () => {
+      if (!this._ra || gen !== ra.gen) return;
+      this.raNext();
+    };
+    u.onerror = (e) => {
+      if (!this._ra || gen !== ra.gen || e.error === "interrupted" || e.error === "canceled") return;
+      this.raNext();
+    };
+    speechSynthesis.speak(u);
+  },
+
+  async raNext() {
+    const ra = this._ra;
+    if (!ra) return;
+    const after = (list) => list.find((b) => ra.block.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING && !ra.block.contains(b));
+    let next = after(this.raBlocks(ra.ctx));
+    // The reading view renders only what is near the screen: scroll on to make the next part appear.
+    for (let i = 0; !next && i < 4 && ra.ctx.scroller; i++) {
+      ra.ctx.scroller.scrollTop += ra.ctx.scroller.clientHeight * 0.7;
+      await new Promise((r) => setTimeout(r, 220));
+      if (!this._ra) return;
+      next = after(this.raBlocks(ra.ctx));
+    }
+    if (!next) return this.stopReadAloud(true);
+    this.raSpeak(next);
+  },
+
+  raMove(dir) {
+    const ra = this._ra;
+    if (!ra) return;
+    const list = this.raBlocks(ra.ctx);
+    const i = list.indexOf(ra.block);
+    const target = list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + dir))];
+    speechSynthesis.cancel();
+    ra.paused = false;
+    this.raPlayerState();
+    if (target) this.raSpeak(target);
+  },
+
+  raPauseResume() {
+    const ra = this._ra;
+    if (!ra) return;
+    if (ra.paused) {
+      ra.paused = false;
+      // Resuming in Chromium is unreliable after long pauses; restart the current paragraph instead.
+      speechSynthesis.cancel();
+      this.raSpeak(ra.block);
+    } else {
+      ra.paused = true;
+      speechSynthesis.cancel();
+      ra.gen++;
+    }
+    this.raPlayerState();
+    this.foxRefresh && this.foxRefresh();
+  },
+
+  async raSpeed() {
+    const ra = this._ra;
+    if (!ra) return;
+    const i = RA_SPEEDS.indexOf(ra.rate);
+    ra.rate = RA_SPEEDS[(i + 1) % RA_SPEEDS.length];
+    this.settings.readAloudRate = ra.rate;
+    this.saveSettings();
+    this.raPlayerState();
+    if (!ra.paused) {
+      speechSynthesis.cancel();
+      this.raSpeak(ra.block);
+    }
+  },
+
+  stopReadAloud(finished) {
+    const ra = this._ra;
+    this._ra = null;
+    try {
+      speechSynthesis.cancel();
+    } catch (e) {}
+    if (window.CSS && CSS.highlights) {
+      CSS.highlights.delete("ac-tts-word");
+      CSS.highlights.delete("ac-tts-block");
+    }
+    if (this._raPlayer) this._raPlayer.remove();
+    this._raPlayer = null;
+    this.foxRefresh && this.foxRefresh();
+    if (finished && ra) {
+      const isRu = (this.settings.uiLanguage || "en") === "ru";
+      new Notice(isRu ? "Дочитано до конца ✓" : "Read to the end ✓");
+      this.foxPlay && this.foxPlay("celebrate");
+    }
+  },
+
+  raProgress() {
+    const ra = this._ra;
+    const bar = this._raPlayer && this._raPlayer.querySelector(".ac-ra-progress > span");
+    if (!ra || !bar || !ra.ctx.scroller) return;
+    const sc = ra.ctx.scroller;
+    const max = sc.scrollHeight - sc.clientHeight;
+    bar.style.width = `${max > 0 ? Math.round((sc.scrollTop / max) * 100) : 100}%`;
+  },
+
+  raPlayer() {
+    const obsidian = require("obsidian");
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
+    if (this._raPlayer) this._raPlayer.remove();
+    const host = this._ra.ctx.leafEl.querySelector(".view-content") || document.body;
+    const el = (this._raPlayer = document.createElement("div"));
+    el.className = "ac-ra-player";
+    const btn = (icon, tip, fn, cls = "") => {
+      const b = document.createElement("button");
+      b.className = "ac-ra-btn " + cls;
+      b.title = tip;
+      b.setAttribute("aria-label", tip);
+      obsidian.setIcon(b, icon);
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fn();
+      });
+      el.appendChild(b);
+      return b;
+    };
+    const label = document.createElement("span");
+    label.className = "ac-ra-label";
+    label.textContent = L("Слушаю", "Listening");
+    el.appendChild(label);
+    btn("skip-back", L("Предыдущий абзац", "Previous paragraph"), () => this.raMove(-1));
+    btn("pause", L("Пауза / продолжить (пробел)", "Pause / resume (space)"), () => this.raPauseResume(), "is-main");
+    btn("skip-forward", L("Следующий абзац", "Next paragraph"), () => this.raMove(1));
+    const sp = document.createElement("button");
+    sp.className = "ac-ra-speed";
+    sp.title = L("Скорость", "Speed");
+    sp.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.raSpeed();
+    });
+    el.appendChild(sp);
+    btn("x", L("Остановить (Esc)", "Stop (Esc)"), () => this.stopReadAloud());
+    const prog = document.createElement("div");
+    prog.className = "ac-ra-progress";
+    prog.appendChild(document.createElement("span"));
+    el.appendChild(prog);
+    host.appendChild(el);
+    this.raPlayerState();
+    this.raProgress();
+  },
+
+  raPlayerState() {
+    const ra = this._ra;
+    const el = this._raPlayer;
+    if (!ra || !el) return;
+    const obsidian = require("obsidian");
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const main = el.querySelector(".ac-ra-btn.is-main");
+    if (main) obsidian.setIcon(main, ra.paused ? "play" : "pause");
+    const sp = el.querySelector(".ac-ra-speed");
+    if (sp) sp.textContent = `${ra.rate}×`;
+    const lab = el.querySelector(".ac-ra-label");
+    if (lab) lab.textContent = ra.paused ? (isRu ? "Пауза" : "Paused") : isRu ? "Слушаю" : "Listening";
+    el.classList.toggle("is-paused", ra.paused);
+  },
+
+  setupReadAloud() {
+    this.addCommand({ id: "read-aloud", name: "Read aloud from here (word highlighting)", callback: () => this.toggleReadAloud() });
+    this.addRibbonIcon("headphones", "Alchemy Craft: read aloud", () => this.toggleReadAloud());
+    this.registerDomEvent(document, "keydown", (e) => {
+      if (!this._ra) return;
+      if (e.key === "Escape") {
+        this.stopReadAloud();
+      } else if (e.key === " " && !e.target.closest("input, textarea, [contenteditable='true']")) {
+        e.preventDefault();
+        this.raPauseResume();
+      }
+    }, true);
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", () => {
+        if (this._ra && !this._ra.ctx.leafEl.isConnected) this.stopReadAloud();
+      })
+    );
+    this.register(() => this.stopReadAloud());
+    this.addCommand({ id: "share-year-card", name: "Share card: my year (year in review)", callback: () => this.exportShareCard(365) });
+    this.addCommand({
+      id: "toggle-tidy-dock",
+      name: "Dock: show all buttons / only the main ones",
+      callback: async () => {
+        this.settings.dockTidy = this.settings.dockTidy === false;
+        await this.saveSettings();
+        this.tidyDock();
+      },
     });
   },
 });
