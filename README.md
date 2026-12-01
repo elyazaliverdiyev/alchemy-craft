@@ -2,7 +2,15 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.5.0. MIT License.
+Version 5.8.0. MIT License.
+
+## What's new in 5.8.0
+
+- **Kitsu, the fox companion.** A soft pastel fox sits in the corner instead of the flask. She puts on headphones when music plays and bobs her head on the beat, opens an umbrella in the rain, holds a cup in the cafe, wears a scarf by the fire, puts on round glasses with a book during a focus sprint, hops with hearts when you finish a task, follows your cursor with her eyes, blushes when you hover to pet her and falls asleep when you are away. Switch back to the flask in the View panel.
+- **Read aloud with word highlighting.** The "Listen" button (or the headphones ribbon icon) reads the note from where you are, with the system's offline voices. The spoken word is highlighted, the page follows along. Space pauses, Esc stops, speed 0.85× to 1.4×.
+- **A tidy dock.** Timer, Focus, Lamp and the equalizer stay; theme, zen, laser, draw, eraser and the rest open with "⋯".
+- **Year in review card.** Command "Share card: my year".
+- **Equalizer island over the collapsed companion**, four new effects (Aurora, Neon mirror, Ember fountain, Spectrogram).
 
 ## What's new in 5.7.0
 
