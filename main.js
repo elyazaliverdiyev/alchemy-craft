@@ -3163,6 +3163,7 @@ class AlchemyFlowPlugin extends Plugin {
     this.setupReadAloud();
     this.setupFoxLife();
     this.setupFoxNap();
+    this.setupGhostTour();
     this.setupDailyHighlight();
     this.addCommand({ id: "open-view-panel", name: "Open View panel (text size, style, width, page)", callback: () => this.openViewPanel() });
     this.addRibbonIcon("type", "Alchemy Craft: how notes look", () => this.openViewPanel());
@@ -20247,6 +20248,30 @@ class AcViewModal extends Modal {
         this.render();
       };
     });
+    const mrow = sec6.createDiv({ cls: "acv-page-row" });
+    const mcur = s.miniPlayer === "off" ? "off" : s.miniStyle === "theme" ? "theme" : "dark";
+    [
+      ["dark", "Плеер: тёмный", "Player: dark"],
+      ["theme", "Плеер: как тема", "Player: theme"],
+      ["off", "Плеер: скрыт", "Player: hidden"],
+    ].forEach(([id, ru, en]) => {
+      const b = mrow.createEl("button", { cls: "acv-chip" + (mcur === id ? " is-on" : ""), text: L(ru, en) });
+      b.onclick = async () => {
+        if (id === "off") s.miniPlayer = "off";
+        else {
+          s.miniPlayer = "on";
+          s.miniStyle = id;
+        }
+        await p.saveSettings();
+        if (p.miniSync) p.miniSync(false);
+        this.render();
+      };
+    });
+    const tourBtn = sec6.createDiv({ cls: "acv-page-row" }).createEl("button", { cls: "acv-chip", text: L("Показать, что умеет плагин", "Show me around") });
+    tourBtn.onclick = () => {
+      this.close();
+      setTimeout(() => p.showGhostTour(), 300);
+    };
     sec6.createDiv({
       cls: "acv-hint",
       text: L(
@@ -20726,18 +20751,18 @@ const FOX_SVG = `
 <svg class="ac-fox" viewBox="0 -10 64 74" aria-hidden="true">
   <defs>
     <radialGradient id="acFoxFur" cx="38%" cy="28%" r="78%">
-      <stop offset="0" stop-color="#FFD3AC"/>
-      <stop offset="0.55" stop-color="#F7A76C"/>
-      <stop offset="1" stop-color="#E2814A"/>
+      <stop offset="0" stop-color="#FFCB96"/>
+      <stop offset="0.5" stop-color="#F6964F"/>
+      <stop offset="1" stop-color="#D86A2E"/>
     </radialGradient>
     <linearGradient id="acFoxBodyFur" x1="0" y1="0" x2="0.25" y2="1">
-      <stop offset="0" stop-color="#F9B27C"/>
-      <stop offset="1" stop-color="#E5844C"/>
+      <stop offset="0" stop-color="#F8A462"/>
+      <stop offset="1" stop-color="#D66C30"/>
     </linearGradient>
     <linearGradient id="acFoxTail" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#E07E46"/>
-      <stop offset="0.6" stop-color="#F6A56B"/>
-      <stop offset="1" stop-color="#FFC08E"/>
+      <stop offset="0" stop-color="#CF6229"/>
+      <stop offset="0.6" stop-color="#F49752"/>
+      <stop offset="1" stop-color="#FFBC85"/>
     </linearGradient>
     <linearGradient id="acFoxCream" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#FFFCF7"/>
@@ -20770,11 +20795,23 @@ const FOX_SVG = `
       <stop offset="0" stop-color="#7A4128" stop-opacity="0.3"/>
       <stop offset="1" stop-color="#7A4128" stop-opacity="0"/>
     </radialGradient>
+    <radialGradient id="acFoxShade" cx="40%" cy="32%" r="72%">
+      <stop offset="0.48" stop-color="#8E3F15" stop-opacity="0"/>
+      <stop offset="1" stop-color="#8E3F15" stop-opacity="0.45"/>
+    </radialGradient>
+    <radialGradient id="acFoxShine" cx="36%" cy="22%" r="40%">
+      <stop offset="0" stop-color="#FFF4E6" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFF4E6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="acFoxTex" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)">
+      <path d="M0.4 2.8 Q1 1.4 1.9 0.8" fill="none" stroke="#A4491A" stroke-width="0.32" stroke-linecap="round" opacity="0.5"/>
+      <path d="M2 3.1 Q2.5 2.2 3 1.9" fill="none" stroke="#FFE4C8" stroke-width="0.3" stroke-linecap="round" opacity="0.6"/>
+    </pattern>
   </defs>
   <ellipse class="fox-ground" cx="33" cy="62.6" rx="17" ry="2.8" fill="url(#acFoxGround)"/>
   <g class="fox-all">
     <g class="fox-tail">
-      <path d="M40 56.5 C47.5 58.6 54.6 55.4 56.9 47.2 C57.9 43.6 57.8 40.2 56.9 37 L50.4 38.6 C51 43.2 49.2 48.2 41 49.4 Z" fill="url(#acFoxTail)"/>
+      <path d="M40 56.5 C47.5 58.6 54.6 55.4 56.9 47.2 C57.9 43.6 57.8 40.2 56.9 37 L50.4 38.6 C51 43.2 49.2 48.2 41 49.4 Z" fill="url(#acFoxTail)"/><path d="M40 56.5 C47.5 58.6 54.6 55.4 56.9 47.2 C57.9 43.6 57.8 40.2 56.9 37 L50.4 38.6 C51 43.2 49.2 48.2 41 49.4 Z" fill="url(#acFoxTex)" opacity="0.5"/><path d="M40 56.5 C47.5 58.6 54.6 55.4 56.9 47.2 C57.9 43.6 57.8 40.2 56.9 37 L50.4 38.6 C51 43.2 49.2 48.2 41 49.4 Z" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.5"/>
       <path d="M44 55.6 C49 55.8 53 53 54.6 48.4 M46.4 51.6 C49.6 50.6 51.6 48.4 52.6 45.4" fill="none" stroke="#FFC79C" stroke-width="0.6" stroke-linecap="round" opacity="0.7"/>
       <g class="fox-tail-tip">
         <path d="M56.9 37 C56.2 31.4 53.2 27.4 49.9 27.9 C47.5 28.3 47.6 32.6 50.4 38.6 Z" fill="url(#acFoxTail)"/>
@@ -20784,8 +20821,9 @@ const FOX_SVG = `
     </g>
     <g class="fox-body">
       <ellipse cx="32" cy="51.2" rx="13.6" ry="11" fill="url(#acFoxBodyFur)"/>
-      <ellipse cx="21.6" cy="55.6" rx="4.6" ry="5.4" fill="#EE9159"/>
-      <ellipse cx="42.4" cy="55.6" rx="4.6" ry="5.4" fill="#EE9159"/>
+      <ellipse cx="32" cy="51.2" rx="13.6" ry="11" fill="url(#acFoxTex)" opacity="0.5"/><ellipse cx="32" cy="51.2" rx="13.6" ry="11" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.5"/>
+      <ellipse cx="21.6" cy="55.6" rx="4.6" ry="5.4" fill="#EA8848"/><ellipse cx="21.6" cy="55.6" rx="4.6" ry="5.4" fill="url(#acFoxShade)"/>
+      <ellipse cx="42.4" cy="55.6" rx="4.6" ry="5.4" fill="#EA8848"/><ellipse cx="42.4" cy="55.6" rx="4.6" ry="5.4" fill="url(#acFoxShade)"/>
       <path d="M21.6 52 C20 54 20.2 57.6 22 59.6" fill="none" stroke="#D67542" stroke-width="0.6" opacity="0.6"/>
       <path d="M42.4 52 C44 54 43.8 57.6 42 59.6" fill="none" stroke="#D67542" stroke-width="0.6" opacity="0.6"/>
       <path class="fox-chest" d="M24.2 44 C25.4 46.8 24.6 49 26.4 51.2 C26.8 53.6 25.8 56.2 27.8 58.8 L36.2 58.8 C38.2 56.2 37.2 53.6 37.6 51.2 C39.4 49 38.6 46.8 39.8 44 Z" fill="url(#acFoxCream)"/>
@@ -20823,8 +20861,9 @@ const FOX_SVG = `
       </g>
       <path d="M13.6 30.6 L9.4 33.2 L12.9 34.1 L10.2 37.2 L14.4 36.8 L13.6 39.4 L17.6 37.6 Z" fill="#F2A068"/>
       <path d="M50.4 30.6 L54.6 33.2 L51.1 34.1 L53.8 37.2 L49.6 36.8 L50.4 39.4 L46.4 37.6 Z" fill="#F2A068"/>
-      <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/>
+      <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxTex)" opacity="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShine)"/>
       <ellipse cx="27" cy="19.6" rx="7.4" ry="3.1" fill="#FFFFFF" opacity="0.2" transform="rotate(-12 27 19.6)"/>
+      <path d="M15.4 23.6 C18.4 17 24.6 13.8 32 13.6" fill="none" stroke="#FFF0DE" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
       <path d="M32 26.5 C36 30.5 44 30 50.6 32.4 C48.6 39.4 41.6 44 32 44 C22.4 44 15.4 39.4 13.4 32.4 C20 30 28 30.5 32 26.5 Z" fill="url(#acFoxCream)"/>
       <path d="M29.5 14 C30.5 17 33.5 17 34.5 14" fill="none" stroke="#E0804C" stroke-width="0.9" stroke-linecap="round" opacity="0.55"/>
       <path class="fox-brow l" d="M21.4 23.4 C22.9 22.4 25 22.3 26.6 23" fill="none" stroke="#C2683C" stroke-width="0.95" stroke-linecap="round" opacity="0.75"/>
@@ -20903,7 +20942,7 @@ const FOX_SVG = `
   </g>
   <g class="fox-curl">
     <g class="fox-curl-breathe">
-      <path d="M10 60.5 C8.2 48.6 16.6 39.4 30.5 38.6 C45 37.8 55.4 43.6 57 52 C58 57.4 55.6 61 51.8 61.8 L14 62 C11.9 62 10.4 61.5 10 60.5 Z" fill="url(#acFoxBodyFur)"/>
+      <path d="M10 60.5 C8.2 48.6 16.6 39.4 30.5 38.6 C45 37.8 55.4 43.6 57 52 C58 57.4 55.6 61 51.8 61.8 L14 62 C11.9 62 10.4 61.5 10 60.5 Z" fill="url(#acFoxBodyFur)"/><path d="M10 60.5 C8.2 48.6 16.6 39.4 30.5 38.6 C45 37.8 55.4 43.6 57 52 C58 57.4 55.6 61 51.8 61.8 L14 62 C11.9 62 10.4 61.5 10 60.5 Z" fill="url(#acFoxTex)" opacity="0.5"/><path d="M10 60.5 C8.2 48.6 16.6 39.4 30.5 38.6 C45 37.8 55.4 43.6 57 52 C58 57.4 55.6 61 51.8 61.8 L14 62 C11.9 62 10.4 61.5 10 60.5 Z" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.5"/>
       <path d="M19 44 C25.5 40.4 37 39.8 46 43" fill="none" stroke="#FFD9B8" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
       <path d="M44.5 45.5 C50.5 47 53.6 51.4 53.2 56.4" fill="none" stroke="#D67542" stroke-width="0.7" stroke-linecap="round" opacity="0.5"/>
       <ellipse cx="27" cy="56.5" rx="13" ry="3.6" fill="url(#acFoxAO)"/>
@@ -20921,7 +20960,7 @@ const FOX_SVG = `
           </g></g>
           <path d="M13.6 30.6 L9.4 33.2 L12.9 34.1 L10.2 37.2 L14.4 36.8 L13.6 39.4 L17.6 37.6 Z" fill="#F2A068"/>
           <path d="M50.4 30.6 L54.6 33.2 L51.1 34.1 L53.8 37.2 L49.6 36.8 L50.4 39.4 L46.4 37.6 Z" fill="#F2A068"/>
-          <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/>
+          <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxTex)" opacity="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShine)"/>
           <ellipse cx="27" cy="19.6" rx="7.4" ry="3.1" fill="#FFFFFF" opacity="0.22" transform="rotate(-12 27 19.6)"/>
           <path d="M32 26.5 C36 30.5 44 30 50.6 32.4 C48.6 39.4 41.6 44 32 44 C22.4 44 15.4 39.4 13.4 32.4 C20 30 28 30.5 32 26.5 Z" fill="url(#acFoxCream)"/>
           <ellipse cx="18.4" cy="35.8" rx="4.4" ry="2.6" fill="url(#acFoxBlush)" opacity="0.75"/>
@@ -20951,7 +20990,7 @@ const FOX_SVG = `
         <path d="M34 54.6 L34 55.8 M36 54.6 L36 55.8" stroke="#B98A74" stroke-width="0.45" stroke-linecap="round"/>
       </g>
       <g class="fox-curl-tail">
-        <path d="M56.4 53.4 C57.2 60.4 48.6 63.6 34 63.4 C22 63.2 13 62.2 10.4 58.8 C12.6 56.2 17 55.4 23 55.8 C33 56.5 46 56.2 52.2 50.8 Z" fill="url(#acFoxTail)"/>
+        <path d="M56.4 53.4 C57.2 60.4 48.6 63.6 34 63.4 C22 63.2 13 62.2 10.4 58.8 C12.6 56.2 17 55.4 23 55.8 C33 56.5 46 56.2 52.2 50.8 Z" fill="url(#acFoxTail)"/><path d="M56.4 53.4 C57.2 60.4 48.6 63.6 34 63.4 C22 63.2 13 62.2 10.4 58.8 C12.6 56.2 17 55.4 23 55.8 C33 56.5 46 56.2 52.2 50.8 Z" fill="url(#acFoxTex)" opacity="0.5"/><path d="M56.4 53.4 C57.2 60.4 48.6 63.6 34 63.4 C22 63.2 13 62.2 10.4 58.8 C12.6 56.2 17 55.4 23 55.8 C33 56.5 46 56.2 52.2 50.8 Z" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.5"/>
         <path d="M23 60.6 C32 61.6 43 61 50 57.6" fill="none" stroke="#FFC79C" stroke-width="0.6" stroke-linecap="round" opacity="0.7"/>
         <g class="fox-curl-tip">
           <path d="M18.6 55.6 C14.6 54.4 10.6 54.4 9.4 56.6 C8.5 58.4 9.8 60.4 12.6 61.2 C13.8 58.8 15.8 56.6 18.6 55.6 Z" fill="url(#acFoxCream)"/>
@@ -21771,8 +21810,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const isl = collapsed ? this.miniIsland() : this.dockEl && this.dockEl.querySelector(":scope > .ac-mini");
     if (!isl) return;
     const live = !!(this.desktopAudioNodes || this.ambientNodes);
-    const show = collapsed && this.settings.flaskAura !== false && (live || this.timerRunning || this._miniHover);
+    const show = collapsed && this.settings.flaskAura !== false && this.settings.miniPlayer !== "off" && (live || this.timerRunning || this._miniHover);
     isl.classList.toggle("is-shown", show);
+    isl.classList.toggle("is-dark", (this.settings.miniStyle || "dark") === "dark");
     if (!show) return;
     isl.classList.toggle("is-live", live);
     if (drawEq !== false && this.eqCanvas) {
@@ -22493,6 +22533,191 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         await this.saveSettings();
         const ru = (this.settings.uiLanguage || "en") === "ru";
         new Notice(this.settings.foxTalk ? (ru ? "Фразы лисёнка включены" : "Fox phrases on") : ru ? "Фразы лисёнка выключены" : "Fox phrases off");
+      },
+    });
+  },
+});
+
+// ---------- 5.8.3: live cursors show what the plugin can do; mini player options ----------
+FOX_LINES.tour = [["Вот и всё! Хорошей работы.", "That's the tour! Have a good session."]];
+
+const GHOST_ARROW = `<svg viewBox="0 0 22 24" width="22" height="24" aria-hidden="true"><path d="M2.5 2.2 L19.4 11.6 L11.6 13.2 L7.6 20.6 Z" fill="currentColor" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // Each guide has a name, a colour and a short script. They move at the same time, each to its own part of the screen.
+  ghostScripts() {
+    const ru = (this.settings.uiLanguage || "en") === "ru";
+    const L = (r, e) => (ru ? r : e);
+    const dock = (sel) => () => this.dockEl && this.dockEl.querySelector(sel);
+    const ribbon = (label) => () => Array.from(document.querySelectorAll(".side-dock-ribbon-action")).find((r) => (r.getAttribute("aria-label") || "") === label);
+    const focusBtn = () => this.dockEl && Array.from(this.dockEl.querySelectorAll(".artcraft-dock-btn")).find((b) => /^Focus menu|^Меню фокуса/.test(b.getAttribute("aria-label") || b.title || ""));
+    const line = () => {
+      const leaf = document.querySelector(".workspace-leaf.mod-active");
+      if (!leaf) return null;
+      const all = Array.from(leaf.querySelectorAll(".markdown-preview-sizer p, .cm-content .cm-line"));
+      return all.find((n) => {
+        const r = n.getBoundingClientRect();
+        return r.width > 160 && r.top > 120 && r.bottom < window.innerHeight - 160 && (n.textContent || "").trim().length > 30;
+      });
+    };
+    return [
+      {
+        name: L("Лиса", "Fox"),
+        color: "#F08A4B",
+        from: [-40, window.innerHeight * 0.3],
+        steps: [
+          { el: dock(".artcraft-timer-pill"), say: L("Таймер фокуса. Клик: старт, правый клик: пресеты и звук", "Focus timer. Click to start, right-click for presets and sound") },
+          { el: dock(".artcraft-dock-eq-pill"), say: L("Эквалайзер слушает звук ПК или атмосферы. Колесо мыши: громкость", "The equalizer follows PC audio or a soundscape. Scroll for volume") },
+          { el: ribbon("Alchemy Craft: read aloud"), say: L("Читаю заметку вслух и подсвечиваю каждое слово", "Reads the note aloud and highlights every word") },
+        ],
+      },
+      {
+        name: L("Сова", "Owl"),
+        color: "#8B7CF6",
+        from: [window.innerWidth * 0.5, -40],
+        steps: [
+          { el: dock(".artcraft-dock-btn.is-full-row"), say: L("Лампа: мягкий свет на строку, которую читаете", "Lamp: soft light on the line you are reading") },
+          { el: focusBtn, say: L("Фокус: предложение, абзац или книжная страница", "Focus: a sentence, a paragraph or a book page") },
+          { el: ribbon("Alchemy Craft: how notes look"), say: L("Вид заметок: шрифт, ширина, фон и компаньон", "How notes look: font, width, page and companion") },
+        ],
+      },
+      {
+        name: L("Ёжик", "Hedgehog"),
+        color: "#22B8A6",
+        from: [-40, window.innerHeight * 0.85],
+        steps: [
+          { el: line, select: true, say: L("Выделяйте ==вот так==, и лисёнок вернёт мысль в «Мысли дня»", "Highlight ==like this== and the fox brings it back as a thought of the day") },
+          { el: dock(".ac-dock-more-btn"), say: L("Ещё: тема, дзен, лазер и рисование", "More: theme, zen, laser and drawing") },
+          { el: dock("[class*='artcraft-dock-colla']"), say: L("Свернуть всё в уголок к лисёнку", "Tuck everything into the corner with the fox") },
+        ],
+      },
+    ];
+  },
+
+  async showGhostTour() {
+    if (this._ghostTour) return;
+    const ru = (this.settings.uiLanguage || "en") === "ru";
+    const wasCollapsed = !!this.settings.dockCollapsed;
+    if (wasCollapsed && this.toggleDockCollapse) {
+      this.toggleDockCollapse();
+      await new Promise((r) => setTimeout(r, 450));
+    }
+    const layer = document.body.createDiv({ cls: "ac-ghosts" });
+    const skip = layer.createEl("button", { cls: "ac-ghost-skip", text: ru ? "Пропустить (Esc)" : "Skip (Esc)" });
+    const tour = (this._ghostTour = { stop: false, layer });
+    const end = () => {
+      if (tour.done) return;
+      tour.done = true;
+      tour.stop = true;
+      layer.addClass("is-out");
+      setTimeout(() => layer.remove(), 400);
+      document.removeEventListener("keydown", onKey, true);
+      this._ghostTour = null;
+      if (wasCollapsed && !this.settings.dockCollapsed && this.toggleDockCollapse) this.toggleDockCollapse();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        end();
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    skip.addEventListener("click", end);
+    this.register(end);
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const runGuide = async (g, delay) => {
+      await wait(delay);
+      const cur = layer.createDiv({ cls: "ac-ghost" });
+      cur.style.color = g.color;
+      cur.innerHTML = GHOST_ARROW;
+      const tag = cur.createDiv({ cls: "ac-ghost-tag", text: g.name });
+      tag.style.background = g.color;
+      const say = cur.createDiv({ cls: "ac-ghost-say" });
+      let [x, y] = g.from;
+      cur.style.transform = `translate(${x}px, ${y}px)`;
+      const moveTo = async (nx, ny, ms) => {
+        // A gentle arc instead of a straight line, like a hand moving a mouse
+        const mx = (x + nx) / 2 + (ny - y) * 0.12;
+        const my = (y + ny) / 2 - (nx - x) * 0.12;
+        const a = cur.animate(
+          [{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${mx}px, ${my}px)`, offset: 0.5 }, { transform: `translate(${nx}px, ${ny}px)` }],
+          { duration: ms, easing: "cubic-bezier(.45,.05,.25,1)", fill: "forwards" }
+        );
+        x = nx;
+        y = ny;
+        await a.finished.catch(() => {});
+        cur.style.transform = `translate(${x}px, ${y}px)`;
+        a.cancel();
+      };
+      for (const step of g.steps) {
+        if (tour.stop) break;
+        const el = step.el && step.el();
+        if (!el || !el.isConnected) continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const tx = step.select ? r.left + 4 : r.left + r.width * 0.55;
+        const ty = step.select ? r.top + Math.min(r.height, 22) * 0.6 : r.top + r.height * 0.55;
+        await moveTo(tx, ty, 900 + Math.random() * 400);
+        cur.toggleClass("is-up", ty > window.innerHeight - 110);
+        // They all move at once, but only one talks at a time so every caption can be read
+        while (tour.talking && !tour.stop) await wait(120);
+        if (tour.stop) break;
+        tour.talking = true;
+        // Click
+        cur.addClass("is-click");
+        const ripple = layer.createDiv({ cls: "ac-ghost-ripple" });
+        ripple.style.left = `${tx}px`;
+        ripple.style.top = `${ty}px`;
+        ripple.style.borderColor = g.color;
+        setTimeout(() => ripple.remove(), 700);
+        setTimeout(() => cur.removeClass("is-click"), 180);
+        let mark;
+        if (step.select) {
+          mark = layer.createDiv({ cls: "ac-ghost-sel" });
+          const h = Math.min(r.height, 24);
+          Object.assign(mark.style, { left: `${r.left}px`, top: `${r.top}px`, height: `${h}px`, width: "0px", background: g.color + "40" });
+          const w = Math.min(r.width, 320);
+          mark.animate([{ width: "0px" }, { width: `${w}px` }], { duration: 700, easing: "ease-out", fill: "forwards" });
+          moveTo(r.left + w, ty, 700);
+        } else {
+          mark = layer.createDiv({ cls: "ac-ghost-ring" });
+          Object.assign(mark.style, { left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px`, borderColor: g.color });
+        }
+        say.textContent = step.say;
+        say.toggleClass("is-left", tx > window.innerWidth - 300);
+        say.toggleClass("is-up", ty > window.innerHeight - 110);
+        say.addClass("is-on");
+        await wait(2500);
+        say.removeClass("is-on");
+        tour.talking = false;
+        mark.addClass("is-out");
+        setTimeout(() => mark.remove(), 300);
+        await wait(250);
+      }
+      // Leave the screen
+      if (!tour.stop) await moveTo(x + (x > window.innerWidth / 2 ? 260 : -260), y - 120, 800);
+      cur.remove();
+    };
+    await Promise.all(this.ghostScripts().map((g, i) => runGuide(g, i * 450)));
+    const finished = !tour.stop;
+    end();
+    if (finished) {
+      this.foxHappy && this.foxHappy(1600);
+      setTimeout(() => this.foxSay && this.foxSay("tour", true), 700);
+    }
+  },
+
+  setupGhostTour() {
+    this.addCommand({ id: "show-me-around", name: "Show me around (live cursors)", callback: () => this.showGhostTour() });
+    this.addCommand({
+      id: "toggle-mini-player",
+      name: "Mini player over the collapsed dock: show or hide",
+      callback: async () => {
+        this.settings.miniPlayer = this.settings.miniPlayer === "off" ? "on" : "off";
+        await this.saveSettings();
+        this.miniSync && this.miniSync(false);
       },
     });
   },
