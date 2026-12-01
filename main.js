@@ -3161,6 +3161,8 @@ class AlchemyFlowPlugin extends Plugin {
     this.setupLiveEqFx();
     this.setupFox();
     this.setupReadAloud();
+    this.setupFoxLife();
+    this.setupDailyHighlight();
     this.addCommand({ id: "open-view-panel", name: "Open View panel (text size, style, width, page)", callback: () => this.openViewPanel() });
     this.addRibbonIcon("type", "Alchemy Craft: how notes look", () => this.openViewPanel());
     // A yearly Gumroad membership is re-checked at most once a week, 20 s after start-up.
@@ -20630,7 +20632,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         this._eqParts.push({ x: 31 + (Math.random() - 0.5) * 6, y: 19, vx: (Math.random() - 0.5) * 1.3, vy: -(0.9 + Math.random() * 0.9) * strength - 0.4, life: 1, f: Math.random() });
       }
     }
-    if (this.settings.dockCollapsed) {
+    if (this.settings.dockCollapsed && !this.isFoxMode()) {
       (this._auraRings || (this._auraRings = [])).push({ r: 0, a: 0.5 + strength * 0.5, s: strength });
       if (this._auraRings.length > 4) this._auraRings.shift();
       this.splashFlask(0.4 + strength * 0.5);
@@ -20710,23 +20712,77 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 const FOX_SVG = `
 <svg class="ac-fox" viewBox="0 -10 64 74" aria-hidden="true">
   <defs>
-    <radialGradient id="acFoxFur" cx="50%" cy="35%" r="70%">
-      <stop offset="0" stop-color="#FFC59A"/>
-      <stop offset="1" stop-color="#F39A63"/>
+    <radialGradient id="acFoxFur" cx="38%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#FFD3AC"/>
+      <stop offset="0.55" stop-color="#F7A76C"/>
+      <stop offset="1" stop-color="#E2814A"/>
     </radialGradient>
-    <linearGradient id="acFoxTail" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#F39A63"/>
-      <stop offset="1" stop-color="#FFB37F"/>
+    <linearGradient id="acFoxBodyFur" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#F9B27C"/>
+      <stop offset="1" stop-color="#E5844C"/>
     </linearGradient>
+    <linearGradient id="acFoxTail" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#E07E46"/>
+      <stop offset="0.6" stop-color="#F6A56B"/>
+      <stop offset="1" stop-color="#FFC08E"/>
+    </linearGradient>
+    <linearGradient id="acFoxCream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFCF7"/>
+      <stop offset="1" stop-color="#F8E6D2"/>
+    </linearGradient>
+    <linearGradient id="acFoxSock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EE9259"/>
+      <stop offset="0.55" stop-color="#E08C5C"/>
+      <stop offset="0.78" stop-color="#A9715A"/>
+      <stop offset="1" stop-color="#8B5E4C"/>
+    </linearGradient>
+    <linearGradient id="acFoxEar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB8CB"/>
+      <stop offset="1" stop-color="#FFD9E2"/>
+    </linearGradient>
+    <radialGradient id="acFoxIris" cx="50%" cy="62%" r="62%">
+      <stop offset="0" stop-color="#9A6440"/>
+      <stop offset="0.55" stop-color="#5A3626"/>
+      <stop offset="1" stop-color="#2A1915"/>
+    </radialGradient>
+    <radialGradient id="acFoxBlush" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FF8FAB" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FF8FAB" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="acFoxGround" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6B3F27" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#6B3F27" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="acFoxAO" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7A4128" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#7A4128" stop-opacity="0"/>
+    </radialGradient>
   </defs>
+  <ellipse class="fox-ground" cx="33" cy="62.6" rx="17" ry="2.8" fill="url(#acFoxGround)"/>
   <g class="fox-all">
     <g class="fox-tail">
-      <path d="M41 55 C55 56 62 45 58.5 33 C56.5 26.5 49 26 49.5 32.5 C50 38 50 45 41 48 Z" fill="url(#acFoxTail)"/>
-      <path d="M58.5 33 C56.5 26.5 49 26 49.5 32.5 C51.5 31 55 30.8 58.5 33 Z" fill="#FFF6EC"/>
+      <path d="M40 56.5 C47.5 58.6 54.6 55.4 56.9 47.2 C57.9 43.6 57.8 40.2 56.9 37 L50.4 38.6 C51 43.2 49.2 48.2 41 49.4 Z" fill="url(#acFoxTail)"/>
+      <path d="M44 55.6 C49 55.8 53 53 54.6 48.4 M46.4 51.6 C49.6 50.6 51.6 48.4 52.6 45.4" fill="none" stroke="#FFC79C" stroke-width="0.6" stroke-linecap="round" opacity="0.7"/>
+      <g class="fox-tail-tip">
+        <path d="M56.9 37 C56.2 31.4 53.2 27.4 49.9 27.9 C47.5 28.3 47.6 32.6 50.4 38.6 Z" fill="url(#acFoxTail)"/>
+        <path d="M55 31.6 C53.7 28.8 51.6 27.5 49.9 27.9 C47.6 28.3 47.6 31.3 48.8 34.3 C50.8 32.6 52.9 31.8 55 31.6 Z" fill="url(#acFoxCream)"/>
+        <path d="M50 30.4 L49 28.6 M51.8 30 L51.3 28.2 M53.4 30.6 L53.6 29" stroke="#FFFFFF" stroke-width="0.5" stroke-linecap="round" opacity="0.8"/>
+      </g>
     </g>
     <g class="fox-body">
-      <ellipse cx="32" cy="51" rx="13.5" ry="11" fill="url(#acFoxFur)"/>
-      <ellipse cx="32" cy="53" rx="7.8" ry="8" fill="#FFF6EC"/>
+      <ellipse cx="32" cy="51.2" rx="13.6" ry="11" fill="url(#acFoxBodyFur)"/>
+      <ellipse cx="21.6" cy="55.6" rx="4.6" ry="5.4" fill="#EE9159"/>
+      <ellipse cx="42.4" cy="55.6" rx="4.6" ry="5.4" fill="#EE9159"/>
+      <path d="M21.6 52 C20 54 20.2 57.6 22 59.6" fill="none" stroke="#D67542" stroke-width="0.6" opacity="0.6"/>
+      <path d="M42.4 52 C44 54 43.8 57.6 42 59.6" fill="none" stroke="#D67542" stroke-width="0.6" opacity="0.6"/>
+      <path class="fox-chest" d="M24.2 44 C25.4 46.8 24.6 49 26.4 51.2 C26.8 53.6 25.8 56.2 27.8 58.8 L36.2 58.8 C38.2 56.2 37.2 53.6 37.6 51.2 C39.4 49 38.6 46.8 39.8 44 Z" fill="url(#acFoxCream)"/>
+      <path d="M28.2 49.6 L29.4 51.2 L30.4 49.8 M33.6 49.8 L34.6 51.2 L35.8 49.6 M30.8 54 L32 55.6 L33.2 54" fill="none" stroke="#F1D7BF" stroke-width="0.55" stroke-linecap="round"/>
+      <ellipse cx="32" cy="45.2" rx="12.5" ry="3.2" fill="url(#acFoxAO)"/>
+      <rect class="fox-leg l" x="25" y="52.4" width="5" height="9.2" rx="2.4" fill="url(#acFoxSock)"/>
+      <rect class="fox-leg r" x="34" y="52.4" width="5" height="9.2" rx="2.4" fill="url(#acFoxSock)"/>
+      <ellipse cx="27.5" cy="61.2" rx="3.4" ry="1.9" fill="#8B5E4C"/>
+      <ellipse cx="36.5" cy="61.2" rx="3.4" ry="1.9" fill="#8B5E4C"/>
+      <path d="M26.4 60.6 L26.4 61.8 M28.4 60.6 L28.4 61.8 M35.6 60.6 L35.6 61.8 M37.6 60.6 L37.6 61.8" stroke="#B98A74" stroke-width="0.45" stroke-linecap="round"/>
       <g class="fox-book">
         <path d="M23.5 50 L32 52 L40.5 50 L40.5 57 L32 59 L23.5 57 Z" fill="#FFFFFF" stroke="#C9B7E8" stroke-width="0.8" stroke-linejoin="round"/>
         <path d="M32 52 L32 59" stroke="#C9B7E8" stroke-width="0.8"/>
@@ -20738,31 +20794,50 @@ const FOX_SVG = `
         <path class="fox-steam s1" d="M30 46.5 C29 44.5 31 43.5 30 41.5" fill="none" stroke="#E9D5FF" stroke-width="1" stroke-linecap="round"/>
         <path class="fox-steam s2" d="M34 46.5 C33 44.5 35 43.5 34 41.5" fill="none" stroke="#E9D5FF" stroke-width="1" stroke-linecap="round"/>
       </g>
-      <ellipse class="fox-paw" cx="26.5" cy="60.5" rx="3.8" ry="2.6" fill="#FFF6EC"/>
-      <ellipse class="fox-paw" cx="37.5" cy="60.5" rx="3.8" ry="2.6" fill="#FFF6EC"/>
     </g>
     <g class="fox-head">
       <g class="fox-ear l">
         <path d="M13.5 25 C12.3 17 12.6 9.5 14.4 6.4 C15.2 5.1 16.5 5.2 17.6 6.1 C21.2 9.2 24.8 12.8 27.5 16.5 Z" fill="url(#acFoxFur)"/>
-        <path d="M16.2 20.5 C15.7 15.5 16 11.4 16.8 9.2 C19.2 11.3 21.7 13.8 23.3 16.2 Z" fill="#FFC2D1"/>
+        <path d="M14.4 6.4 C15.2 5.1 16.5 5.2 17.6 6.1 C18.8 7.1 20 8.2 21 9.3 C18.5 9.7 16 10.8 14 12.4 C13.9 10 14 7.9 14.4 6.4 Z" fill="#6E4636"/>
+        <path d="M16.2 20.5 C15.7 15.5 16 11.4 16.8 9.2 C19.2 11.3 21.7 13.8 23.3 16.2 Z" fill="url(#acFoxEar)"/>
+        <path d="M17.6 19.6 C18 16.8 18.6 14.6 19.5 13.2 M19.8 19 C20.4 17.2 21.2 16 22 15.2" fill="none" stroke="#FFF6EC" stroke-width="0.75" stroke-linecap="round"/>
       </g>
       <g class="fox-ear r">
         <path d="M50.5 25 C51.7 17 51.4 9.5 49.6 6.4 C48.8 5.1 47.5 5.2 46.4 6.1 C42.8 9.2 39.2 12.8 36.5 16.5 Z" fill="url(#acFoxFur)"/>
-        <path d="M47.8 20.5 C48.3 15.5 48 11.4 47.2 9.2 C44.8 11.3 42.3 13.8 40.7 16.2 Z" fill="#FFC2D1"/>
+        <path d="M49.6 6.4 C48.8 5.1 47.5 5.2 46.4 6.1 C45.2 7.1 44 8.2 43 9.3 C45.5 9.7 48 10.8 50 12.4 C50.1 10 50 7.9 49.6 6.4 Z" fill="#6E4636"/>
+        <path d="M47.8 20.5 C48.3 15.5 48 11.4 47.2 9.2 C44.8 11.3 42.3 13.8 40.7 16.2 Z" fill="url(#acFoxEar)"/>
+        <path d="M46.4 19.6 C46 16.8 45.4 14.6 44.5 13.2 M44.2 19 C43.6 17.2 42.8 16 42 15.2" fill="none" stroke="#FFF6EC" stroke-width="0.75" stroke-linecap="round"/>
       </g>
+      <path d="M13.6 30.6 L9.4 33.2 L12.9 34.1 L10.2 37.2 L14.4 36.8 L13.6 39.4 L17.6 37.6 Z" fill="#F2A068"/>
+      <path d="M50.4 30.6 L54.6 33.2 L51.1 34.1 L53.8 37.2 L49.6 36.8 L50.4 39.4 L46.4 37.6 Z" fill="#F2A068"/>
       <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/>
-      <path d="M32 26.5 C36 30.5 44 30 50.6 32.4 C48.6 39.4 41.6 44 32 44 C22.4 44 15.4 39.4 13.4 32.4 C20 30 28 30.5 32 26.5 Z" fill="#FFF6EC"/>
-      <path d="M29.5 14 C30.5 17 33.5 17 34.5 14" fill="none" stroke="#E9875A" stroke-width="0.9" stroke-linecap="round" opacity="0.6"/>
-      <ellipse class="fox-blush" cx="18.6" cy="35.6" rx="3.4" ry="1.9" fill="#FF8FAB"/>
-      <ellipse class="fox-blush" cx="45.4" cy="35.6" rx="3.4" ry="1.9" fill="#FF8FAB"/>
+      <ellipse cx="27" cy="19.6" rx="7.4" ry="3.1" fill="#FFFFFF" opacity="0.2" transform="rotate(-12 27 19.6)"/>
+      <path d="M32 26.5 C36 30.5 44 30 50.6 32.4 C48.6 39.4 41.6 44 32 44 C22.4 44 15.4 39.4 13.4 32.4 C20 30 28 30.5 32 26.5 Z" fill="url(#acFoxCream)"/>
+      <path d="M29.5 14 C30.5 17 33.5 17 34.5 14" fill="none" stroke="#E0804C" stroke-width="0.9" stroke-linecap="round" opacity="0.55"/>
+      <path class="fox-brow l" d="M21.4 23.4 C22.9 22.4 25 22.3 26.6 23" fill="none" stroke="#C2683C" stroke-width="0.95" stroke-linecap="round" opacity="0.75"/>
+      <path class="fox-brow r" d="M42.6 23.4 C41.1 22.4 39 22.3 37.4 23" fill="none" stroke="#C2683C" stroke-width="0.95" stroke-linecap="round" opacity="0.75"/>
+      <ellipse class="fox-blush" cx="18.4" cy="35.8" rx="4.2" ry="2.4" fill="url(#acFoxBlush)"/>
+      <ellipse class="fox-blush" cx="45.6" cy="35.8" rx="4.2" ry="2.4" fill="url(#acFoxBlush)"/>
       <g class="fox-eyes">
         <g class="fox-eye l">
-          <ellipse cx="24.5" cy="30.5" rx="3.4" ry="4" fill="#3B2724"/>
-          <g class="fox-pupil-shine"><circle cx="25.8" cy="28.9" r="1.35" fill="#fff"/><circle cx="23.5" cy="32" r="0.6" fill="#fff"/></g>
+          <ellipse cx="24.5" cy="30.5" rx="3.6" ry="4.2" fill="url(#acFoxIris)"/>
+          <ellipse cx="24.7" cy="31" rx="2" ry="2.5" fill="#1C110F"/>
+          <g class="fox-pupil-shine">
+            <circle cx="25.9" cy="28.8" r="1.45" fill="#fff"/>
+            <circle cx="23.3" cy="32.2" r="0.65" fill="#fff"/>
+            <path d="M22.2 32.9 C23.4 34.4 25.6 34.4 26.8 32.9" fill="none" stroke="#E8B48C" stroke-width="0.55" stroke-linecap="round" opacity="0.8"/>
+          </g>
+          <path d="M20.6 28.6 C22.2 25.6 26.8 25.5 28.5 28.5 L29.4 27.7" fill="none" stroke="#24150F" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/>
         </g>
         <g class="fox-eye r">
-          <ellipse cx="39.5" cy="30.5" rx="3.4" ry="4" fill="#3B2724"/>
-          <g class="fox-pupil-shine"><circle cx="40.8" cy="28.9" r="1.35" fill="#fff"/><circle cx="38.5" cy="32" r="0.6" fill="#fff"/></g>
+          <ellipse cx="39.5" cy="30.5" rx="3.6" ry="4.2" fill="url(#acFoxIris)"/>
+          <ellipse cx="39.7" cy="31" rx="2" ry="2.5" fill="#1C110F"/>
+          <g class="fox-pupil-shine">
+            <circle cx="40.9" cy="28.8" r="1.45" fill="#fff"/>
+            <circle cx="38.3" cy="32.2" r="0.65" fill="#fff"/>
+            <path d="M37.2 32.9 C38.4 34.4 40.6 34.4 41.8 32.9" fill="none" stroke="#E8B48C" stroke-width="0.55" stroke-linecap="round" opacity="0.8"/>
+          </g>
+          <path d="M43.4 28.6 C41.8 25.6 37.2 25.5 35.5 28.5 L34.6 27.7" fill="none" stroke="#24150F" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/>
         </g>
       </g>
       <g class="fox-eyes-happy" fill="none" stroke="#3B2724" stroke-width="1.7" stroke-linecap="round">
@@ -20778,10 +20853,14 @@ const FOX_SVG = `
         <circle cx="39.5" cy="30.5" r="5.4"/>
         <path d="M29.9 30 C31 29 33 29 34.1 30"/>
       </g>
-      <ellipse cx="32" cy="35.4" rx="1.9" ry="1.35" fill="#3B2724"/>
-      <circle cx="31.4" cy="35" r="0.45" fill="#fff" opacity="0.8"/>
-      <path class="fox-mouth" d="M29.4 37.4 C30.4 38.8 31.6 38.8 32 37.4 C32.4 38.8 33.6 38.8 34.6 37.4" fill="none" stroke="#3B2724" stroke-width="0.95" stroke-linecap="round"/>
-      <ellipse class="fox-mouth-open" cx="32" cy="38.6" rx="1.9" ry="1.6" fill="#E26D8A"/>
+      <g class="fox-nose">
+        <path d="M29.9 34.6 C30 33.6 34 33.6 34.1 34.6 C34.1 35.6 32.9 36.6 32 36.6 C31.1 36.6 29.9 35.6 29.9 34.6 Z" fill="#2E1C18"/>
+        <ellipse cx="31.3" cy="34.4" rx="0.75" ry="0.42" fill="#fff" opacity="0.75"/>
+      </g>
+      <circle cx="27" cy="37.6" r="0.42" fill="#D09271"/><circle cx="25.8" cy="36.4" r="0.42" fill="#D09271"/><circle cx="27.6" cy="36.2" r="0.42" fill="#D09271"/>
+      <circle cx="37" cy="37.6" r="0.42" fill="#D09271"/><circle cx="38.2" cy="36.4" r="0.42" fill="#D09271"/><circle cx="36.4" cy="36.2" r="0.42" fill="#D09271"/>
+      <path class="fox-mouth" d="M29.4 37.6 C30.4 39 31.6 39 32 37.6 C32.4 39 33.6 39 34.6 37.6" fill="none" stroke="#3B2724" stroke-width="0.95" stroke-linecap="round"/>
+      <ellipse class="fox-mouth-open" cx="32" cy="38.8" rx="1.9" ry="1.6" fill="#E26D8A"/>
       <g class="fox-headphones">
         <path d="M13.2 29 C12.6 15 51.4 15 50.8 29" fill="none" stroke="#B9A3F5" stroke-width="2.6" stroke-linecap="round"/>
         <rect x="8.6" y="25.5" width="7" height="11" rx="3.2" fill="#D6C8FF" stroke="#A78BFA" stroke-width="0.9"/>
@@ -20852,7 +20931,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         host = document.createElement(i ? "span" : "div");
         host.className = "ac-fox-host" + (i ? " is-mini" : "");
         // Every fox needs its own gradient ids, or the second copy would paint with the first one's
-        host.innerHTML = FOX_SVG.replace(/acFox(Fur|Tail)/g, `acFox$1${i}`);
+        host.innerHTML = FOX_SVG.replace(/acFox([A-Z][A-Za-z]*)/g, `acFox$1${i}`);
         spot.insertBefore(host, spot.firstChild);
         host.addEventListener("mouseenter", () => this.foxPetStart());
         host.addEventListener("mouseleave", () => this.foxPetEnd());
@@ -21490,6 +21569,391 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
   },
 });
+
+// =========================================================================
+// 5.8.1: A MINI PLAYER OVER THE COLLAPSED COMPANION, A LIVELIER FOX, DAILY HIGHLIGHT
+// The collapsed dock gets a small, steady control island: the equalizer, play/pause, next effect,
+// the focus timer and "open the dock". It shows while sound or a timer runs, or when you hover
+// the companion. The fox gets small acting beats between moments: she tilts her head, flicks an
+// ear, sniffs, swishes her tail and shifts her weight.
+// =========================================================================
+const _miniOrigTimerDisplay = AlchemyFlowPlugin.prototype.updateTimerDisplay;
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // Replaces the canvas aura: nothing flies out of the companion any more.
+  renderFlaskAura() {
+    if (this._auraCanvas) {
+      this._auraCanvas.remove();
+      this._auraCanvas = null;
+    }
+    this._auraParts = [];
+    this._auraRings = [];
+    const live = !!(this.desktopAudioNodes || this.ambientNodes);
+    // The flask still splashes with the bass when it is the companion
+    if (!this.isFoxMode() && this.settings.dockCollapsed && live) {
+      const lv = this.eqLevels();
+      const bass = (lv[0] + lv[1] + lv[2] + lv[3]) / 4;
+      const st = this._flaskHydroState;
+      if (st && bass > 0.05) {
+        st.splashAmp = Math.max(st.splashAmp, bass * 0.8);
+        this.wakeFlaskHydroLoop();
+      }
+    }
+    this.miniSync(true);
+  },
+
+  miniIsland() {
+    if (!this.dockEl) return null;
+    let isl = this.dockEl.querySelector(":scope > .ac-mini");
+    if (isl) return isl;
+    const obsidian = require("obsidian");
+    const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
+    isl = document.createElement("div");
+    isl.className = "ac-mini";
+    const eq = document.createElement("canvas");
+    eq.className = "ac-mini-eq";
+    eq.width = 124;
+    eq.height = 40;
+    eq.title = L("Эквалайзер. Клик: следующий эффект", "Equalizer. Click: next effect");
+    eq.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.cycleEqualizerMode();
+      this.miniSync();
+    });
+    isl.appendChild(eq);
+    const mk = (act, icon, tip) => {
+      const b = document.createElement("button");
+      b.className = "ac-mini-btn";
+      b.dataset.act = act;
+      b.title = tip;
+      b.setAttribute("aria-label", tip);
+      obsidian.setIcon(b, icon);
+      isl.appendChild(b);
+      return b;
+    };
+    mk("play", "play", L("Звук: включить / пауза", "Sound: play / pause"));
+    const timer = mk("timer", "timer", L("Таймер фокуса: старт / пауза", "Focus timer: start / pause"));
+    const tt = document.createElement("span");
+    tt.className = "ac-mini-time";
+    timer.appendChild(tt);
+    mk("open", "maximize-2", L("Открыть панель", "Open the dock"));
+    isl.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const b = e.target.closest(".ac-mini-btn");
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === "play") await this.miniPlayPause();
+      else if (act === "timer") this.toggleTimer();
+      else if (act === "open") this.toggleDockCollapse();
+      this.miniSync();
+    });
+    isl.addEventListener("mouseenter", () => {
+      this._miniHover = true;
+      clearTimeout(this._miniHideT);
+    });
+    isl.addEventListener("mouseleave", () => this.miniHoverEnd());
+    this.dockEl.appendChild(isl);
+    const host = this.dockEl.querySelector(".artcraft-flask-wrap");
+    if (host && !host._miniWired) {
+      host._miniWired = true;
+      host.addEventListener("mouseenter", () => {
+        this._miniHover = true;
+        clearTimeout(this._miniHideT);
+        this.miniSync();
+      });
+      host.addEventListener("mouseleave", () => this.miniHoverEnd());
+    }
+    return isl;
+  },
+
+  miniHoverEnd() {
+    clearTimeout(this._miniHideT);
+    this._miniHideT = setTimeout(() => {
+      this._miniHover = false;
+      this.miniSync();
+    }, 1400);
+  },
+
+  async miniPlayPause() {
+    if (this.ambientNodes) return this.toggleAudioPlayStop();
+    if (this.desktopAudioNodes) return this.stopAudioCapture();
+    if (this._lastAmbientSound) return this.toggleAudioPlayStop();
+    return this.startSystemAudioCapture();
+  },
+
+  // drawEq: copy the dock's equalizer (called every frame while sound plays; cheap, 124x40 pixels)
+  miniSync(drawEq) {
+    const collapsed = !!this.settings.dockCollapsed;
+    const isl = collapsed ? this.miniIsland() : this.dockEl && this.dockEl.querySelector(":scope > .ac-mini");
+    if (!isl) return;
+    const live = !!(this.desktopAudioNodes || this.ambientNodes);
+    const show = collapsed && this.settings.flaskAura !== false && (live || this.timerRunning || this._miniHover);
+    isl.classList.toggle("is-shown", show);
+    if (!show) return;
+    isl.classList.toggle("is-live", live);
+    if (drawEq !== false && this.eqCanvas) {
+      const c = isl.querySelector(".ac-mini-eq");
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.drawImage(this.eqCanvas, 0, 0, c.width, c.height);
+    }
+    const obsidian = require("obsidian");
+    const play = isl.querySelector('[data-act="play"]');
+    const playing = live;
+    if (play && play._state !== playing) {
+      play._state = playing;
+      obsidian.setIcon(play, playing ? "pause" : "play");
+    }
+    const tb = isl.querySelector('[data-act="timer"]');
+    if (tb) {
+      tb.classList.toggle("is-running", !!this.timerRunning);
+      const tt = tb.querySelector(".ac-mini-time");
+      if (tt) tt.textContent = this.timerRunning || this.timerSeconds ? this.formatTime(this.timerSeconds || 0) : "";
+      if (tt && !tb.contains(tt)) tb.appendChild(tt);
+    }
+  },
+
+  updateTimerDisplay() {
+    _miniOrigTimerDisplay.call(this);
+    if (this.settings && this.settings.dockCollapsed) this.miniSync(false);
+  },
+
+  // ---------- small acting beats between events ----------
+  foxIdleBeat() {
+    const el = this.foxEl;
+    if (!el || !el.isConnected || !el.animate || this._foxAsleep || document.hidden) return;
+    const head = el.querySelector(".fox-head");
+    const all = el.querySelector(".fox-all");
+    const tail = el.querySelector(".fox-tail");
+    const nose = el.querySelector(".fox-nose");
+    const brows = el.querySelectorAll(".fox-brow");
+    const music = el.classList.contains("is-music");
+    const pick = Math.random();
+    if (pick < 0.26 && head) {
+      // Curious head tilt, brows lift
+      const side = Math.random() < 0.5 ? -1 : 1;
+      head.animate(
+        [{ rotate: "0deg" }, { rotate: `${7 * side}deg`, offset: 0.25 }, { rotate: `${7 * side}deg`, offset: 0.75 }, { rotate: "0deg" }],
+        { duration: 1900, easing: "cubic-bezier(.34,1.3,.5,1)" }
+      );
+      brows.forEach((b) => b.animate([{ translate: "0 0" }, { translate: "0 -0.8px", offset: 0.25 }, { translate: "0 -0.8px", offset: 0.75 }, { translate: "0 0" }], { duration: 1900 }));
+    } else if (pick < 0.48) {
+      // One ear flicks, the other follows a beat later
+      const ears = Array.from(el.querySelectorAll(".fox-ear"));
+      const first = Math.random() < 0.5 ? 0 : 1;
+      [ears[first], ears[1 - first]].forEach((ear, i) => {
+        if (!ear) return;
+        const dir = ear.classList.contains("l") ? -1 : 1;
+        ear.animate([{ rotate: "0deg" }, { rotate: `${12 * dir}deg`, offset: 0.3 }, { rotate: `${-3 * dir}deg`, offset: 0.65 }, { rotate: "0deg" }], {
+          duration: 420,
+          delay: i * 160,
+          easing: "ease-out",
+        });
+      });
+    } else if (pick < 0.64 && nose) {
+      // Sniff sniff
+      nose.animate(
+        [{ scale: "1" }, { scale: "1.12 0.9" }, { scale: "1" }, { scale: "1.12 0.9" }, { scale: "1" }],
+        { duration: 520, easing: "ease-in-out" }
+      );
+    } else if (pick < 0.82 && tail && !music) {
+      // A big, lazy tail swish with follow-through in the tip
+      tail.animate([{ rotate: "0deg" }, { rotate: "14deg", offset: 0.35 }, { rotate: "-6deg", offset: 0.7 }, { rotate: "0deg" }], { duration: 1300, easing: "ease-in-out", composite: "add" });
+    } else if (all) {
+      // Shift weight from one side to the other, a little squash at the end
+      all.animate(
+        [
+          { transform: "rotate(0deg) scale(1,1)" },
+          { transform: "rotate(-2.5deg) scale(1,1)", offset: 0.35 },
+          { transform: "rotate(1.5deg) scale(1.02,0.98)", offset: 0.75 },
+          { transform: "rotate(0deg) scale(1,1)" },
+        ],
+        { duration: 1500, easing: "ease-in-out" }
+      );
+    }
+  },
+
+  setupFoxLife() {
+    const beat = () => {
+      if (this._unloaded) return;
+      const idle = Date.now() - (this._foxLastInput || 0);
+      // More acting while you are around, quieter when you are reading for a long time
+      if (idle < 120000) this.foxIdleBeat();
+      this._foxLifeT = setTimeout(beat, 5500 + Math.random() * 7000);
+    };
+    this._foxLifeT = setTimeout(beat, 4000);
+    this.register(() => clearTimeout(this._foxLifeT));
+  },
+});
+
+// ---------- Thought of the day: the fox brings back a line you highlighted ==like this== ----------
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // Highlights are kept in an index next to the plugin (path -> modified time + lines). Only notes changed
+  // since the last look are read again, so after the first build this takes a moment even on a big vault.
+  async collectHighlights() {
+    if (this._hlCache && Date.now() - this._hlCache.at < 600000) return this._hlCache.items;
+    if (this._hlBusy) return this._hlBusy;
+    this._hlBusy = (async () => {
+      const adapter = this.app.vault.adapter;
+      const idxPath = `${this.manifest.dir}/highlights-index.json`;
+      let idx = {};
+      try {
+        if (await adapter.exists(idxPath)) idx = JSON.parse(await adapter.read(idxPath)) || {};
+      } catch (e) {
+        idx = {};
+      }
+      const files = this.app.vault.getMarkdownFiles().filter((f) => !f.path.startsWith("Alchemy Craft/") && f.stat.size < 400000);
+      const live = new Set(files.map((f) => f.path));
+      let changed = false;
+      Object.keys(idx).forEach((k) => {
+        if (!live.has(k)) {
+          delete idx[k];
+          changed = true;
+        }
+      });
+      const stale = files.filter((f) => !idx[f.path] || idx[f.path].m !== f.stat.mtime);
+      const re = /==([^=\n]{12,320}?)==/g;
+      for (let i = 0; i < stale.length; i += 32) {
+        const batch = stale.slice(i, i + 32);
+        const texts = await Promise.all(batch.map((f) => this.app.vault.cachedRead(f).catch(() => "")));
+        texts.forEach((txt, k) => {
+          const h = [];
+          if (txt && txt.indexOf("==") >= 0) {
+            re.lastIndex = 0;
+            let m;
+            while ((m = re.exec(txt))) h.push(m[1].trim());
+          }
+          idx[batch[k].path] = h.length ? { m: batch[k].stat.mtime, h } : { m: batch[k].stat.mtime };
+          changed = true;
+        });
+        if (this._unloaded) break;
+      }
+      if (changed) {
+        try {
+          await adapter.write(idxPath, JSON.stringify(idx));
+        } catch (e) {}
+      }
+      // Drawings and lines that repeat across many notes are templates or plugin notices, not your thoughts
+      const seen = new Map();
+      Object.values(idx).forEach((rec) => rec.h && new Set(rec.h).forEach((t) => seen.set(t, (seen.get(t) || 0) + 1)));
+      const items = [];
+      Object.entries(idx).forEach(([path, rec]) => {
+        if (!rec.h || /excalidraw/i.test(path)) return;
+        const name = path.split("/").pop().replace(/\.md$/, "");
+        rec.h.forEach((text) => {
+          if (seen.get(text) > 2 || !/[\p{L}]{3}/u.test(text)) return;
+          items.push({ text, path, name });
+        });
+      });
+      this._hlCache = { at: Date.now(), items };
+      return items;
+    })();
+    try {
+      return await this._hlBusy;
+    } finally {
+      this._hlBusy = null;
+    }
+  },
+
+  async openHighlightReview() {
+    const modal = new AcHighlightModal(this.app, this, null);
+    modal.open();
+    modal.items = await this.collectHighlights();
+    if (modal.contentEl.isConnected) modal.show();
+  },
+
+  setupDailyHighlight() {
+    this.addCommand({ id: "thought-of-the-day", name: "Thought of the day from my highlights", callback: () => this.openHighlightReview() });
+    const today = () => new Date().toISOString().slice(0, 10);
+    const offer = async () => {
+      if (this._unloaded || this.settings.dailyHighlight === false || this.settings.lastHighlightDay === today()) return;
+      const items = await this.collectHighlights();
+      if (!items.length) return;
+      this.settings.lastHighlightDay = today();
+      await this.saveSettings();
+      const isRu = (this.settings.uiLanguage || "en") === "ru";
+      const pickd = items[Math.floor(Math.random() * items.length)];
+      const frag = document.createDocumentFragment();
+      const t = frag.appendChild(document.createElement("div"));
+      t.style.fontWeight = "600";
+      t.textContent = isRu ? "🦊 Мысль дня из ваших заметок" : "🦊 Thought of the day from your notes";
+      const q = frag.appendChild(document.createElement("div"));
+      q.style.marginTop = "4px";
+      q.textContent = `«${pickd.text.length > 140 ? pickd.text.slice(0, 140) + "…" : pickd.text}»`;
+      const h = frag.appendChild(document.createElement("div"));
+      h.style.cssText = "margin-top:4px;opacity:.7;font-size:.9em";
+      h.textContent = isRu ? "Нажмите, чтобы открыть" : "Click to open";
+      const n = new Notice(frag, 15000);
+      const nel = n.noticeEl || n.containerEl;
+      if (nel) nel.addEventListener("click", () => new AcHighlightModal(this.app, this, items, pickd).open());
+      this.foxHappy && this.foxHappy(1600);
+    };
+    this._hlOfferT = setTimeout(offer, 90000);
+    this.register(() => clearTimeout(this._hlOfferT));
+  },
+});
+
+class AcHighlightModal extends Modal {
+  constructor(app, plugin, items, first) {
+    super(app);
+    this.plugin = plugin;
+    this.items = items;
+    this.cur = first || null;
+  }
+  onOpen() {
+    this.modalEl.addClass("ac-hl-modal");
+    this.show();
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+  show() {
+    const isRu = (this.plugin.settings.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
+    const el = this.contentEl;
+    el.empty();
+    const head = el.createDiv({ cls: "ac-hl-head" });
+    const fox = head.createDiv({ cls: "ac-hl-fox" });
+    fox.innerHTML = FOX_SVG.replace(/acFox([A-Z][A-Za-z]*)/g, "acFox$1Hl");
+    const svg = fox.querySelector("svg");
+    if (svg) svg.classList.add("is-happy");
+    const ht = head.createDiv();
+    ht.createDiv({ cls: "ac-hl-title", text: L("Мысль дня", "Thought of the day") });
+    ht.createDiv({ cls: "ac-hl-sub", text: L("Строка, которую вы когда-то выделили", "A line you once highlighted") });
+    if (!this.items) {
+      el.createDiv({ cls: "ac-hl-empty", text: L("Лисёнок ищет ваши выделенные мысли…", "The fox is looking through your highlights…") });
+      return;
+    }
+    if (!this.items.length) {
+      el.createDiv({
+        cls: "ac-hl-empty",
+        text: L(
+          "Пока нечего вспомнить. Выделяйте важные мысли в заметках ==вот так==, и лисёнок будет приносить их вам.",
+          "Nothing to bring back yet. Highlight key thoughts in your notes ==like this== and the fox will bring them back."
+        ),
+      });
+      return;
+    }
+    if (!this.cur) this.cur = this.items[Math.floor(Math.random() * this.items.length)];
+    el.createDiv({ cls: "ac-hl-quote", text: this.cur.text });
+    el.createDiv({ cls: "ac-hl-src", text: "— " + this.cur.name });
+    const row = el.createDiv({ cls: "ac-hl-row" });
+    const open = row.createEl("button", { cls: "mod-cta", text: L("Открыть заметку", "Open the note") });
+    open.onclick = () => {
+      this.app.workspace.openLinkText(this.cur.path, "", false);
+      this.close();
+    };
+    const next = row.createEl("button", { text: L("Ещё одну", "Another one") });
+    next.onclick = () => {
+      let n = this.cur;
+      for (let i = 0; i < 6 && n === this.cur && this.items.length > 1; i++) n = this.items[Math.floor(Math.random() * this.items.length)];
+      this.cur = n;
+      this.show();
+    };
+    el.createDiv({ cls: "ac-hl-count", text: L(`Всего выделенных мыслей: ${this.items.length}`, `Highlights in your vault: ${this.items.length}`) });
+  }
+}
 
 module.exports = AlchemyFlowPlugin;
 
