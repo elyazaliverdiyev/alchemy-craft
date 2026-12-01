@@ -17028,3 +17028,147 @@ body.ac-el.ac-el.ac-el.ac-el.ac-el .markdown-rendered .math-block { overflow-x: 
 .acv-el-demo blockquote { margin: 8px 0; }
 .acv-el-demo p { margin: 6px 0 0; }
 body.ac-el.ac-el.ac-el.ac-el.ac-el .acv-el-demo.markdown-rendered p { padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* =========================================================================
+   5.9.1: READING RHYTHM. Headings step down clearly, sections get air, and the bold label at the
+   start of a line ("Who:", "Format:") takes the accent colour, so the eye always has a place to land.
+   ========================================================================= */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el {
+  --ace-ink: color-mix(in srgb, var(--ace-a) 78%, var(--text-normal));
+  --h1-size: 1.95em;
+  --h2-size: 1.5em;
+  --h3-size: 1.2em;
+  --h4-size: 0.92em;
+  --h1-weight: 800;
+  --h2-weight: 750;
+  --h3-weight: 700;
+  --h4-weight: 700;
+}
+
+/* body text breathes a little more */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered :is(p, li) { line-height: 1.72; }
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered > div > p, body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered .markdown-preview-section > div > p { margin-block: 0 0.95em; }
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered li { margin-block: 0.32em; }
+
+/* H1 */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered h1 {
+  font-size: 1.95em;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin: 0.4em 0 0.7em;
+}
+
+/* H2: a real section start with a line under it and a short accent stroke */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered h2 {
+  position: relative;
+  font-size: 1.5em;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  color: var(--text-normal);
+  margin: 2.3em 0 0.85em;
+  padding-bottom: 0.42em;
+  border-bottom: 1px solid var(--ace-line);
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 44px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--ace-a);
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered .markdown-preview-section > div:first-child h2,
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered .mod-header + div h2 { margin-top: 0.8em; }
+
+/* H3: a sub point with a short accent bar on the left */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered h3 {
+  position: relative;
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-normal);
+  margin: 1.75em 0 0.55em;
+  padding-left: 0.75em;
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered h3::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  bottom: 0.18em;
+  width: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ace-a) 55%, transparent);
+}
+
+/* H4 to H6: small caps style labels */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered h4 {
+  font-size: 0.92em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ace-ink);
+  margin: 1.5em 0 0.45em;
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered :is(h5, h6) { font-size: 0.9em; font-weight: 650; color: var(--text-muted); margin: 1.3em 0 0.4em; }
+
+/* section numbers ("1.", "3.5.") become small chips; without this layer they read as plain "1. " */
+.ace-hnum::after { content: ". "; }
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .ace-hnum::after { content: none; }
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .ace-hnum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.7em;
+  height: 1.55em;
+  margin-right: 0.45em;
+  padding: 0 0.42em;
+  border-radius: 0.5em;
+  background: var(--ace-tint2);
+  color: var(--ace-a);
+  font-size: 0.72em;
+  font-weight: 800;
+  letter-spacing: 0;
+  vertical-align: 0.14em;
+  font-variant-numeric: tabular-nums;
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered h3 .ace-hnum { font-size: 0.78em; }
+
+/* labels: the bold word that opens a list item or a paragraph */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered :is(strong.ace-label, li > strong:first-child, li > p > strong:first-child, p > strong:first-child) {
+  color: var(--ace-ink);
+  font-weight: 700;
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-rendered strong { font-weight: 700; }
+
+/* ---------- Live Preview ---------- */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 .cm-line.HyperMD-header-1 { font-size: 1.95em; font-weight: 800; letter-spacing: -0.02em; }
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 .cm-line.HyperMD-header-2 {
+  font-size: 1.5em;
+  font-weight: 750;
+  letter-spacing: -0.012em;
+  padding-top: 1.1em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--ace-line);
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 .cm-line.HyperMD-header-3 {
+  font-size: 1.2em;
+  font-weight: 700;
+  padding-top: 0.8em;
+  padding-left: 0.7em;
+  border: 0;
+  box-shadow: none;
+  background: linear-gradient(color-mix(in srgb, var(--ace-a) 55%, transparent), color-mix(in srgb, var(--ace-a) 55%, transparent)) no-repeat 0 calc(100% - 0.2em) / 3px 1.2em;
+}
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 .cm-line.HyperMD-header-4 { font-size: 0.92em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ace-ink); }
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 :is(.cm-header-1, .cm-header-2, .cm-header-3) { color: var(--text-normal); }
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 .cm-line { line-height: 1.72; }
+/* labels are marked by a small editor extension (main.js), since the editor puts hidden widgets between spans */
+body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 .ace-label, body.ac-el.ac-rhythm.ac-el.ac-el.ac-el .markdown-source-view.mod-cm6 .ace-label .cm-strong {
+  color: var(--ace-ink);
+  font-weight: 700;
+}
