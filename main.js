@@ -3164,6 +3164,7 @@ class AlchemyFlowPlugin extends Plugin {
     this.setupFoxLife();
     this.setupFoxNap();
     this.setupGhostTour();
+    this.setupElements();
     this.setupDailyHighlight();
     this.addCommand({ id: "open-view-panel", name: "Open View panel (text size, style, width, page)", callback: () => this.openViewPanel() });
     this.addRibbonIcon("type", "Alchemy Craft: how notes look", () => this.openViewPanel());
@@ -9563,7 +9564,8 @@ class AlchemyFlowPlugin extends Plugin {
     let rafPending = false;
     const styleLivePreviewNodes = () => {
       rafPending = false;
-      if (!this.settings.artcraftTheme || !this.settings.colorizeNumbers) return;
+      // 5.9: with note elements on, numbers use the soft chip from styles.css instead of solid colours
+      if (!this.settings.artcraftTheme || !this.settings.colorizeNumbers || document.body.classList.contains("ac-el")) return;
       const colors = ["#2563EB", "#F59E0B", "#10B981", "#8B5CF6"];
       const listSpans = document.querySelectorAll(".HyperMD-list-line .cm-formatting-list-ol");
       for (let i = 0; i < listSpans.length; i++) {
@@ -22719,6 +22721,370 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         await this.saveSettings();
         this.miniSync && this.miniSync(false);
       },
+    });
+  },
+});
+
+
+// =========================================================================
+// 5.9.0: NOTE ELEMENTS
+// Checkboxes, lists, quotes, callouts, highlights, code, tables, links, tags, footnotes and more get one
+// calm, readable look in any theme. Right click a checkbox (or run the command) to pick one of 24 states.
+// =========================================================================
+const AC_TASK_STATES = [["x","Готово","Done"],["/","В процессе","In progress"],["-","Отменено","Cancelled"],[">","Перенесено","Forwarded"],["<","Запланировано","Scheduled"],["?","Вопрос","Question"],["!","Важно","Important"],["*","Звезда","Star"],["\"","Цитата","Quote"],["l","Место","Location"],["b","Закладка","Bookmark"],["i","Инфо","Info"],["S","Деньги","Savings"],["I","Идея","Idea"],["p","За","Pro"],["c","Против","Con"],["f","Огонь","Fire"],["k","Ключевое","Key"],["w","Победа","Win"],["u","Рост","Up"],["d","Спад","Down"],["h","Любимое","Heart"],["r","Читаю","Reading"],["t","Ждёт","Waiting"]];
+const AC_EL_STYLES = ["warm", "calm", "theme", "off"];
+const AC_TASK_RE = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)(.)(\])/;
+
+{
+  const proto = AlchemyFlowPlugin.prototype;
+  const _applyBody = proto.applyBodyClasses;
+  proto.applyBodyClasses = function () {
+    _applyBody.apply(this, arguments);
+    this.applyElementsClasses();
+  };
+
+  const _render = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    _render.apply(this, arguments);
+    try {
+      this.plugin.renderElementsSection(this);
+    } catch (e) {
+      console.error("Alchemy Craft: elements section", e);
+    }
+  };
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  elementsStyle() {
+    const s = this.settings.elementsStyle;
+    return AC_EL_STYLES.includes(s) ? s : "warm";
+  },
+
+  applyElementsClasses() {
+    const st = this.elementsStyle();
+    const b = document.body;
+    b.classList.toggle("ac-el", st !== "off");
+    ["warm", "calm", "theme"].forEach((id) => b.classList.toggle("ac-el-" + id, st === id));
+    if (st !== "off") {
+      // drop the solid colours the older Live Preview colouring wrote inline
+      document.querySelectorAll(".HyperMD-list-line .cm-formatting-list-ol[data-artcraft-mod]").forEach((el) => {
+        el.removeAttribute("data-artcraft-mod");
+        el.style.removeProperty("background-color");
+      });
+    }
+  },
+
+  setupElements() {
+    this.applyElementsClasses();
+    this.register(() => {
+      document.body.classList.remove("ac-el", "ac-el-warm", "ac-el-calm", "ac-el-theme");
+      this.closeTaskPicker();
+    });
+
+    // Reading view: remember the real file line of each checkbox, so the picker can edit it later.
+    this.registerMarkdownPostProcessor((el, ctx) => {
+      // stamps go on the <li>: other post processors may rebuild the checkbox itself
+      const items = el.querySelectorAll("li.task-list-item");
+      if (!items.length) return;
+      const info = ctx.getSectionInfo(el);
+      items.forEach((li) => {
+        li.dataset.acSrc = ctx.sourcePath || "";
+        const attr = li.getAttribute("data-line");
+        const rel = attr === null ? NaN : Number(attr);
+        if (info && Number.isFinite(rel)) li.dataset.acLine = String(info.lineStart + rel);
+      });
+    });
+
+    this.registerDomEvent(
+      document,
+      "contextmenu",
+      (ev) => {
+        const t = ev.target;
+        if (!(t instanceof HTMLInputElement) || !t.classList.contains("task-list-item-checkbox")) return;
+        if (this.settings.taskPicker === false || t.closest(".ac-tp, .acv-el-demo")) return;
+        const where = this.locateTask(t);
+        if (!where) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const r = t.getBoundingClientRect();
+        this.openTaskPicker(where, r.left, r.bottom + 6);
+      },
+      { capture: true }
+    );
+
+    this.addCommand({
+      id: "task-state-picker",
+      name: "Change task state",
+      editorCallback: (editor, view) => {
+        const line = editor.getCursor().line;
+        if (!AC_TASK_RE.test(editor.getLine(line))) {
+          new (require("obsidian").Notice)(this.isRuUi() ? "Курсор не на задаче" : "The cursor is not on a task");
+          return;
+        }
+        let x = window.innerWidth / 2 - 130;
+        let y = window.innerHeight / 3;
+        try {
+          const cm = editor.cm;
+          const c = cm.coordsAtPos(cm.state.doc.line(line + 1).from);
+          if (c) {
+            x = c.left;
+            y = c.bottom + 6;
+          }
+        } catch (e) {}
+        this.openTaskPicker({ kind: "editor", editor, file: view.file, line }, x, y);
+      },
+    });
+    this.addCommand({
+      id: "task-state-cycle",
+      name: "Cycle task state: todo, in progress, done",
+      editorCallback: (editor) => {
+        const line = editor.getCursor().line;
+        const m = editor.getLine(line).match(AC_TASK_RE);
+        if (!m) return;
+        const next = { " ": "/", "/": "x", x: " ", X: " " }[m[2]] || " ";
+        editor.replaceRange(next, { line, ch: m[1].length }, { line, ch: m[1].length + 1 });
+      },
+    });
+    this.addCommand({
+      id: "note-elements-style",
+      name: "Note elements: next look (warm, calm, theme, off)",
+      callback: async () => {
+        const i = AC_EL_STYLES.indexOf(this.elementsStyle());
+        this.settings.elementsStyle = AC_EL_STYLES[(i + 1) % AC_EL_STYLES.length];
+        await this.saveSettings();
+        this.applyElementsClasses();
+        const names = { warm: ["тёплые", "warm"], calm: ["спокойные", "calm"], theme: ["в цвет темы", "theme colour"], off: ["выключены", "off"] }[this.settings.elementsStyle];
+        new (require("obsidian").Notice)(this.isRuUi() ? "Элементы заметок: " + names[0] : "Note elements: " + names[1]);
+      },
+    });
+  },
+
+  isRuUi() {
+    return (this.settings.uiLanguage || "en") === "ru";
+  },
+
+  // Finds the file and line behind a checkbox, in Live Preview or in Reading view.
+  locateTask(input) {
+    const obsidian = require("obsidian");
+    let view = null;
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (!view && leaf.view instanceof obsidian.MarkdownView && leaf.view.containerEl.contains(input)) view = leaf.view;
+    });
+    // Live Preview: ask CodeMirror where the box sits, unless it lives inside an embedded note
+    if (view && view.getMode() === "source" && !input.closest(".markdown-embed, .markdown-rendered")) {
+      try {
+        const cm = view.editor.cm;
+        const pos = cm.posAtDOM(input);
+        const line = cm.state.doc.lineAt(pos).number - 1;
+        if (AC_TASK_RE.test(view.editor.getLine(line))) return { kind: "editor", editor: view.editor, file: view.file, line };
+      } catch (e) {}
+    }
+    const li = input.closest("li");
+    const stamp = li ? li.dataset : {};
+    const src = stamp.acSrc;
+    const file = src ? this.app.vault.getAbstractFileByPath(src) : view && view.file;
+    if (!(file instanceof obsidian.TFile)) return null;
+    // the task's own text, without nested sub-lists
+    const text = li
+      ? Array.from(li.childNodes)
+          .filter((n) => !(n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName)))
+          .map((n) => n.textContent)
+          .join("")
+      : "";
+    const ch = li && li.getAttribute("data-task");
+    return { kind: "file", file, line: stamp.acLine !== undefined ? Number(stamp.acLine) : -1, text: text.trim(), ch: ch === null ? (input.checked ? "x" : " ") : ch };
+  },
+
+  async setTaskState(where, ch) {
+    if (where.kind === "editor") {
+      const m = where.editor.getLine(where.line).match(AC_TASK_RE);
+      if (!m) return false;
+      where.editor.replaceRange(ch, { line: where.line, ch: m[1].length }, { line: where.line, ch: m[1].length + 1 });
+      return true;
+    }
+    let ok = false;
+    await this.app.vault.process(where.file, (data) => {
+      const lines = data.split("\n");
+      let i = where.line;
+      if (!(i >= 0 && i < lines.length && AC_TASK_RE.test(lines[i]))) {
+        // fall back to the task text when the line number is unknown or stale
+        const want = (where.text || "").replace(/\s+/g, " ");
+        const hits = [];
+        lines.forEach((l, k) => {
+          const m = l.match(AC_TASK_RE);
+          if (m && want && l.slice(m[0].length).replace(/\s+/g, " ").trim().startsWith(want.slice(0, 60))) hits.push(k);
+        });
+        i = hits.length === 1 ? hits[0] : -1;
+      }
+      if (i < 0) return data;
+      const m = lines[i].match(AC_TASK_RE);
+      lines[i] = m[1] + ch + m[3] + lines[i].slice(m[0].length);
+      ok = true;
+      return lines.join("\n");
+    });
+    if (!ok) new (require("obsidian").Notice)(this.isRuUi() ? "Не нашёл эту задачу в файле" : "Could not find this task in the file");
+    return ok;
+  },
+
+  currentTaskChar(where) {
+    try {
+      if (where.kind === "editor") return (where.editor.getLine(where.line).match(AC_TASK_RE) || [])[2] || " ";
+    } catch (e) {}
+    return where.ch !== undefined ? where.ch : null;
+  },
+
+  openTaskPicker(where, x, y) {
+    this.closeTaskPicker();
+    const ru = this.isRuUi();
+    const cur = this.currentTaskChar(where);
+    const pop = document.body.createDiv({ cls: "ac-tp" });
+    const head = pop.createDiv({ cls: "ac-tp-head" });
+    head.createDiv({ cls: "ac-tp-title", text: ru ? "Состояние задачи" : "Task state" });
+    const name = head.createDiv({ cls: "ac-tp-name" });
+    const grid = pop.createDiv({ cls: "ac-tp-grid" });
+    const all = [[" ", "Не начато", "To do"], ...AC_TASK_STATES];
+    const btns = [];
+    const label = (st) => `${ru ? st[1] : st[2]}  [${st[0]}]`;
+    all.forEach((st, i) => {
+      const b = grid.createEl("button", { cls: "ac-tp-btn" + (cur === st[0] ? " is-on" : "") });
+      b.setAttr("aria-label", ru ? st[1] : st[2]);
+      const li = b.createEl("li", { cls: "task-list-item", attr: { "data-task": st[0] } });
+      li.style.listStyle = "none";
+      const box = li.createEl("input", { cls: "task-list-item-checkbox", type: "checkbox", attr: { "data-task": st[0], tabindex: "-1" } });
+      box.checked = st[0] !== " ";
+      b.onmouseenter = () => (name.textContent = label(st));
+      b.onfocus = () => (name.textContent = label(st));
+      b.onclick = async () => {
+        this.closeTaskPicker();
+        await this.setTaskState(where, st[0]);
+      };
+      btns.push(b);
+      if (cur === st[0] || (cur === null && i === 0)) name.textContent = label(st);
+    });
+    pop.createDiv({ cls: "ac-tp-foot", text: ru ? "Стрелки и Enter тоже работают. Esc закрывает." : "Arrow keys and Enter work too. Esc closes." });
+
+    const w = 236;
+    const h = pop.offsetHeight || 230;
+    pop.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + "px";
+    pop.style.top = (y + h > window.innerHeight - 8 ? Math.max(8, y - h - 34) : y) + "px";
+
+    let focus = Math.max(0, all.findIndex((st) => st[0] === cur));
+    const setFocus = (i) => {
+      focus = (i + btns.length) % btns.length;
+      btns.forEach((b, k) => b.toggleClass("is-focus", k === focus));
+      btns[focus].focus({ preventScroll: true });
+    };
+    setFocus(focus);
+    const onKey = (ev) => {
+      if (ev.key === "Escape") this.closeTaskPicker();
+      else if (ev.key === "ArrowRight") setFocus(focus + 1);
+      else if (ev.key === "ArrowLeft") setFocus(focus - 1);
+      else if (ev.key === "ArrowDown") setFocus(focus + 5);
+      else if (ev.key === "ArrowUp") setFocus(focus - 5);
+      else if (ev.key === "Enter" || ev.key === " ") btns[focus].click();
+      else return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    const onDown = (ev) => {
+      if (!pop.contains(ev.target)) this.closeTaskPicker();
+    };
+    const onScroll = (ev) => {
+      if (!pop.contains(ev.target)) this.closeTaskPicker();
+    };
+    document.addEventListener("keydown", onKey, true);
+    setTimeout(() => {
+      document.addEventListener("mousedown", onDown, true);
+      document.addEventListener("scroll", onScroll, true);
+    }, 0);
+    this._taskPicker = {
+      el: pop,
+      off: () => {
+        document.removeEventListener("keydown", onKey, true);
+        document.removeEventListener("mousedown", onDown, true);
+        document.removeEventListener("scroll", onScroll, true);
+      },
+    };
+  },
+
+  closeTaskPicker() {
+    const tp = this._taskPicker;
+    if (!tp) return;
+    this._taskPicker = null;
+    tp.off();
+    tp.el.remove();
+  },
+
+  renderElementsSection(modal) {
+    const s = this.settings;
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const el = modal.contentEl;
+    const sec = el.createDiv({ cls: "acv-section" });
+    sec.createDiv({ cls: "acv-label", text: L("Элементы заметок", "Note elements") });
+    const row = sec.createDiv({ cls: "acv-page-row" });
+    const cur = this.elementsStyle();
+    [
+      ["warm", "Тёплые", "Warm"],
+      ["calm", "Спокойные", "Calm"],
+      ["theme", "В цвет темы", "Theme colour"],
+      ["off", "Выкл", "Off"],
+    ].forEach(([id, a, b]) => {
+      const btn = row.createEl("button", { cls: "acv-chip" + (cur === id ? " is-on" : ""), text: L(a, b) });
+      btn.onclick = async () => {
+        s.elementsStyle = id;
+        await this.saveSettings();
+        this.applyElementsClasses();
+        modal.render();
+      };
+    });
+    const prow = sec.createDiv({ cls: "acv-page-row" });
+    [
+      [true, "Правый клик по галочке: выбор состояния", "Right click a checkbox: pick a state"],
+      [false, "Без выбора", "No picker"],
+    ].forEach(([on, a, b]) => {
+      const btn = prow.createEl("button", { cls: "acv-chip" + ((s.taskPicker !== false) === on ? " is-on" : ""), text: L(a, b) });
+      btn.onclick = async () => {
+        s.taskPicker = on;
+        await this.saveSettings();
+        modal.render();
+      };
+    });
+
+    if (cur !== "off") {
+      const demo = sec.createDiv({ cls: "acv-el-demo markdown-rendered" });
+      const ul = demo.createEl("ul", { cls: "contains-task-list" });
+      [
+        ["x", "Прочитать главу", "Read the chapter"],
+        ["/", "Конспект", "Notes in progress"],
+        ["!", "Сдать до пятницы", "Due Friday"],
+        ["?", "Спросить автора", "Ask the author"],
+        ["*", "Лучшая мысль", "Best idea"],
+        [">", "Перенести на завтра", "Move to tomorrow"],
+      ].forEach(([c, a, b]) => {
+        const li = ul.createEl("li", { cls: "task-list-item" + (c !== " " ? " is-checked" : ""), attr: { "data-task": c } });
+        const box = li.createEl("input", { cls: "task-list-item-checkbox", type: "checkbox", attr: { tabindex: "-1" } });
+        box.checked = true;
+        li.appendText(L(a, b));
+      });
+      demo.createEl("blockquote").createEl("p", { text: L("Цитата выглядит как закладка на полях.", "A quote reads like a note in the margin.") });
+      const p = demo.createEl("p");
+      p.appendText(L("Текст с ", "Text with a "));
+      p.createEl("mark", { text: L("выделением", "highlight") });
+      p.appendText(", ");
+      p.createEl("code", { text: "code" });
+      p.appendText(", ");
+      p.createEl("a", { cls: "tag", text: "#idea", href: "#" });
+      p.appendText(L(" и клавишей ", " and a key "));
+      p.createEl("kbd", { text: "Ctrl" });
+      p.appendText(".");
+    }
+    sec.createDiv({
+      cls: "acv-hint",
+      text: L(
+        "Галочки, списки, цитаты, callout, выделение, код, таблицы, ссылки, теги и сноски в одном спокойном стиле. Правый клик по галочке открывает 24 состояния: в процессе, важно, вопрос, звезда, идея и другие. Новые callout: idea, goal, book, event, key, heart, step, fox.",
+        "Checkboxes, lists, quotes, callouts, highlights, code, tables, links, tags and footnotes in one calm style. Right click a checkbox for 24 states: in progress, important, question, star, idea and more. New callouts: idea, goal, book, event, key, heart, step, fox."
+      ),
     });
   },
 });
