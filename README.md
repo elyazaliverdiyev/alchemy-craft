@@ -2,7 +2,13 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.18.0. MIT License.
+Version 5.19.0. MIT License.
+
+## What's new in 5.19.0
+
+- **Many boards.** Switch boards at the top of the board. A board is any note with tasks, or a note with `board: true` ("+ Board" makes one, for example "December"), or a **folder**: every note in it becomes a card and the lane is its `status` property. A books board is a folder of book notes: title, author, a coloured cover band; dragging a book to Done writes `status: done`.
+- **A card opens into a slip.** Click a card: edit the text, set a due date (stored as `📅 2026-12-05`, the Tasks plugin format), tick and add sub-tasks, delete it, jump to it in the note. Due dates show on the cards: amber when close, red when late.
+- **The Sieve 🧺.** Empty your head: one line, one thought. Then every thought comes alone, big, with a few questions: is this my wish or someone else's expectation, will I want it in a year, what happens if I don't do it. Your answers sort it into four stacks: yours to do, later, other people's voices, let go. Keys 1/2/3 answer. Everything is written into the note under "Sieve · date".
 
 ## What's new in 5.18.0
 

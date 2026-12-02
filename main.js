@@ -25043,7 +25043,7 @@ const ACR_LANES = [
   { id: "done", ch: "x", ru: "Готово", en: "Done", pin: "#17A08A" },
 ];
 const ACR_TASK_RE = /^(\s*)([-*+]\s+\[)(.)(\]\s+)(.*)$/;
-const acrKey = (t) => t.replace(/[#^][\p{L}\p{N}_/-]+/gu, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 120);
+const acrKey = (t) => t.replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/g, "").replace(/[#^][\p{L}\p{N}_/-]+/gu, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 120);
 const acrPlain = (t) =>
   t
     .replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, "$2")
@@ -25074,10 +25074,12 @@ class AcrRope {
 }
 
 class AcrBoardModal extends Modal {
-  constructor(app, plugin, file) {
+  constructor(app, plugin, file, spec) {
     super(app);
     this.plugin = plugin;
     this.file = file;
+    this.homeFile = file;
+    this.spec = spec || { kind: "note", path: file.path, name: file.basename };
     this.ropes = new Map();
     this.grab = null;
   }
@@ -25086,7 +25088,8 @@ class AcrBoardModal extends Modal {
   }
   links() {
     const all = this.plugin.settings.ropeLinks || (this.plugin.settings.ropeLinks = {});
-    return all[this.file.path] || (all[this.file.path] = []);
+    const k = this.spec.kind === "folder" ? "folder:" + this.spec.path : this.spec.path;
+    return all[k] || (all[k] = []);
   }
   async readNote() {
     const v = this.app.workspace.getLeavesOfType("markdown").map((l) => l.view).find((v) => v.file === this.file && v.editor);
@@ -25094,6 +25097,7 @@ class AcrBoardModal extends Modal {
     return (v ? v.editor.getValue() : await this.app.vault.read(this.file)).replace(/\r\n/g, "\n");
   }
   async parse() {
+    if (this.isFolder()) return this.parseFolder();
     const text = await this.readNote();
     this.lines = text.split("\n");
     const tasks = [];
@@ -25114,7 +25118,7 @@ class AcrBoardModal extends Modal {
       while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
       const parent = stack.length ? stack[stack.length - 1].t : null;
       const raw = m[5];
-      const t = { line: i, lane, raw, text: acrPlain(raw.replace(/#[\p{L}\p{N}_/-]+/gu, "")), tags: raw.match(/#[\p{L}\p{N}_/-]+/gu) || [], key: acrKey(raw), parent, kids: 0 };
+      const t = { line: i, lane, raw, text: acrPlain(raw.replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/g, "").replace(/#[\p{L}\p{N}_/-]+/gu, "")), tags: raw.match(/#[\p{L}\p{N}_/-]+/gu) || [], key: acrKey(raw), parent, kids: 0 };
       if (parent) parent.kids++;
       tasks.push(t);
       stack.push({ indent, t });
@@ -25122,6 +25126,7 @@ class AcrBoardModal extends Modal {
     this.tasks = tasks;
   }
   async setLane(t, laneId) {
+    if (this.isFolder()) return this.setLaneFolder(t, laneId);
     const lane = ACR_LANES.find((l) => l.id === laneId);
     if (!lane || t.lane === laneId) return false;
     const cur = (await this.readNote()).split("\n");
@@ -25156,29 +25161,30 @@ class AcrBoardModal extends Modal {
     c.empty();
     c.addClass("acr-root");
     const head = c.createDiv({ cls: "acr-head" });
+    this.headEl = head;
     const ttl = head.createDiv({ cls: "acr-title" });
-    ttl.createSpan({ cls: "acr-kicker", text: this.L("Доска задач", "Task board") });
-    ttl.createSpan({ cls: "acr-note", text: this.file.basename });
+    this.kickerEl = ttl.createSpan({ cls: "acr-kicker" });
+    this.nameEl = ttl.createSpan({ cls: "acr-note" });
     this.progEl = head.createDiv({ cls: "acr-prog" });
+    this.sieveBtn = head.createEl("button", { cls: "acr-sieve-btn", text: "🧺 " + this.L("Сито", "Sieve") });
+    this.sieveBtn.title = this.L("Выгрузить мысли и отделить своё от чужого", "Dump your thoughts and tell yours from other people's");
+    this.sieveBtn.onclick = () => this.openSieve();
     const add = head.createDiv({ cls: "acr-add" });
-    const inp = add.createEl("input", { type: "text", placeholder: this.L("Новая задача… Enter", "New task… Enter") });
+    const inp = (this.addInput = add.createEl("input", { type: "text" }));
     inp.addEventListener("keydown", async (e) => {
       if (e.key !== "Enter" || !inp.value.trim()) return;
-      const cur = await this.readNote();
-      const addTxt = (cur.length === 0 || cur.endsWith("\n") ? "" : "\n") + "- [ ] " + inp.value.trim() + "\n";
-      if (this.editorView) {
-        const ed = this.editorView.editor;
-        const last = ed.lastLine();
-        ed.replaceRange(addTxt, { line: last, ch: ed.getLine(last).length });
-      } else await this.app.vault.modify(this.file, cur + addTxt);
+      const v = inp.value.trim();
       inp.value = "";
+      await this.quickAdd(v);
       await this.refresh();
     });
+    this.boardsEl = c.createDiv({ cls: "acr-boards" });
+    this.buildBoardHead();
     c.createDiv({
       cls: "acr-hint",
       text: this.L(
-        "Тяните карточку в другую колонку. Узелок ◉ на карточке тянется к другой карточке и завязывает красную нить. Нить можно потянуть мышкой, двойной клик режет.",
-        "Drag a card to another lane. Pull the knot ◉ to another card to tie a red thread. Pull any string with the mouse, double-click cuts a thread."
+        "Клик по карточке открывает её. Тяните карточку в другую колонку. Узелок ◉ тянется к другой карточке и завязывает красную нить; нить можно потянуть мышкой, двойной клик режет.",
+        "Click a card to open it. Drag it to another lane. Pull the knot ◉ to another card to tie a red thread; pull any string with the mouse, double-click cuts a thread."
       ),
     });
     this.stage = c.createDiv({ cls: "acr-stage" });
@@ -25249,7 +25255,9 @@ class AcrBoardModal extends Modal {
     if (!this.tasks.length) {
       b.createDiv({
         cls: "acr-none",
-        text: this.L("В заметке пока нет задач. Напишите первую сверху, она появится здесь.", "No tasks in this note yet. Type the first one above."),
+        text: this.isFolder()
+          ? this.L("В папке пока нет заметок. Добавьте первую сверху.", "No notes in this folder yet. Add the first one above.")
+          : this.L("В заметке пока нет задач. Напишите первую сверху или откройте 🧺 Сито.", "No tasks in this note yet. Type the first one above or open the 🧺 Sieve."),
       });
     }
     this.fitCanvas();
@@ -25263,6 +25271,7 @@ class AcrBoardModal extends Modal {
     const tx = el.createDiv({ cls: "acr-card-text", text: t.text || t.raw });
     const meta = el.createDiv({ cls: "acr-card-meta" });
     t.tags.slice(0, 3).forEach((g) => meta.createSpan({ cls: "acr-tag", text: g }));
+    this.decorateCard(el, meta, t);
     if (t.kids) meta.createSpan({ cls: "acr-kids", text: "⑂ " + t.kids });
     const jump = meta.createSpan({ cls: "acr-line", text: "↗" });
     jump.setAttr("aria-label", this.L("Открыть в заметке", "Show in the note"));
@@ -25283,6 +25292,11 @@ class AcrBoardModal extends Modal {
   }
 
   jumpTo(t) {
+    if (t.file) {
+      this.close();
+      this.app.workspace.getLeaf(false).openFile(t.file);
+      return;
+    }
     const leaf = this.app.workspace.getLeavesOfType("markdown").find((l) => l.view.file === this.file);
     this.close();
     if (!leaf) return;
@@ -25340,6 +25354,7 @@ class AcrBoardModal extends Modal {
       if (!st.moved) {
         ghost.remove();
         el.removeClass("is-lifted");
+        this.openCard(t);
         return;
       }
       const target = lane ? lane.dataset.lane : t.lane;
@@ -25667,6 +25682,536 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     new AcrBoardModal(this.app, this, f).open();
   },
 });
+
+// =========================================================================
+// 5.19.0: BOARDS AND THE SIEVE
+// Several boards: any note (tasks become cards) and any folder (notes become cards, the lane is the
+// note's "status" property), so a books board is a folder of book notes. A card opens into a detail
+// slip: text, due date, sub-tasks, delete. The Sieve takes a brain dump and runs every thought
+// through a few questions, so other people's expectations are told apart from your own wishes.
+// =========================================================================
+const ACR_DUE_RE = /\s*📅\s*(\d{4}-\d{2}-\d{2})/;
+const ACR_STATUS = {
+  todo: "todo", "to do": "todo", want: "todo", wishlist: "todo", хочу: "todo", сделать: "todo", backlog: "todo", "": "todo",
+  doing: "doing", reading: "doing", progress: "doing", "in progress": "doing", читаю: "doing", "в работе": "doing", active: "doing",
+  later: "later", paused: "later", waiting: "later", отложено: "later", пауза: "later", someday: "later",
+  done: "done", read: "done", finished: "done", прочитано: "done", готово: "done", complete: "done", completed: "done",
+};
+const ACR_SIEVE_DEFAULT = [
+  { q: { ru: "Это моё желание или чьё-то ожидание?", en: "Is this my wish or someone else's expectation?" }, a: [["mine", "Моё", "Mine"], ["others", "Чужое", "Someone else's"]] },
+  { q: { ru: "Захочу ли я этого через год?", en: "Will I still want this in a year?" }, a: [["next", "Да", "Yes"], ["release", "Нет", "No"]] },
+  { q: { ru: "Что будет, если не сделаю?", en: "What happens if I don't do it?" }, a: [["todo", "Станет хуже", "It gets worse"], ["later", "Можно позже", "It can wait"], ["release", "Ничего", "Nothing"]] },
+];
+
+class AcrNameModal extends Modal {
+  constructor(app, title, placeholder, done) {
+    super(app);
+    this.t = title;
+    this.ph = placeholder;
+    this.done = done;
+  }
+  onOpen() {
+    this.titleEl.setText(this.t);
+    const inp = this.contentEl.createEl("input", { type: "text", cls: "acr-name-input", placeholder: this.ph });
+    inp.style.width = "100%";
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && inp.value.trim()) {
+        this.close();
+        this.done(inp.value.trim());
+      }
+    });
+    setTimeout(() => inp.focus(), 30);
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class AcrFolderModal extends require("obsidian").FuzzySuggestModal {
+  constructor(app, done) {
+    super(app);
+    this.done = done;
+  }
+  getItems() {
+    return this.app.vault.getAllLoadedFiles().filter((f) => f.children && f.path !== "/" && !f.path.startsWith("."));
+  }
+  getItemText(f) {
+    return f.path;
+  }
+  onChooseItem(f) {
+    this.done(f);
+  }
+}
+
+Object.assign(AcrBoardModal.prototype, {
+  isFolder() {
+    return this.spec && this.spec.kind === "folder";
+  },
+
+  // ---------- folder boards: notes are cards, the "status" property is the lane ----------
+  async parseFolder() {
+    const pre = this.spec.path.replace(/\/$/, "") + "/";
+    const files = this.app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(pre));
+    files.sort((a, b) => a.basename.localeCompare(b.basename));
+    this.lines = [];
+    this.tasks = files.map((f, i) => {
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+      const st = String(fm.status || fm.Status || "").trim().toLowerCase();
+      const lane = ACR_STATUS[st] || "todo";
+      const tags = [].concat(fm.tags || []).map((x) => "#" + String(x).replace(/^#/, "")).slice(0, 3);
+      return { line: i, lane, raw: f.basename, text: f.basename.replace(/^[\p{Extended_Pictographic}️‍\s]+/u, ""), tags, key: f.path, parent: null, kids: 0, file: f, author: fm.author || fm.Author || "", due: fm.due || "" };
+    });
+  },
+  async setLaneFolder(t, laneId) {
+    if (t.lane === laneId) return false;
+    await this.app.fileManager.processFrontMatter(t.file, (fm) => {
+      fm.status = laneId;
+    });
+    // the metadata cache needs a moment before it sees the new property
+    await new Promise((r) => setTimeout(r, 160));
+    if (laneId === "done") {
+      try {
+        await this.plugin.mineQuestBlock(t.text.slice(0, 110), 30, true);
+      } catch (_) {}
+    }
+    return true;
+  },
+
+  // ---------- the boards you have ----------
+  boardList() {
+    const out = [];
+    const seen = new Set();
+    const push = (b) => {
+      if (seen.has(b.kind + b.path)) return;
+      seen.add(b.kind + b.path);
+      out.push(b);
+    };
+    if (this.homeFile) push({ kind: "note", path: this.homeFile.path, name: this.homeFile.basename });
+    this.app.vault.getMarkdownFiles().forEach((f) => {
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+      if (fm && (fm.board === true || fm.board === "true")) push({ kind: "note", path: f.path, name: f.basename });
+    });
+    (this.plugin.settings.boards || []).forEach((b) => push(b));
+    return out;
+  },
+  async switchBoard(spec) {
+    if (spec.kind === "note") {
+      const f = this.app.vault.getAbstractFileByPath(spec.path);
+      if (!f) return;
+      this.file = f;
+    }
+    this.spec = spec;
+    this.ropes.clear();
+    this.plugin.settings.lastBoard = spec;
+    await this.plugin.saveSettings();
+    this.buildBoardHead();
+    await this.refresh();
+  },
+  newBoardMenu(evt) {
+    const { Menu } = require("obsidian");
+    const m = new Menu();
+    m.addItem((i) =>
+      i
+        .setTitle(this.L("Новая доска-заметка", "New board note"))
+        .setIcon("sticky-note")
+        .onClick(() =>
+          new AcrNameModal(this.app, this.L("Название доски", "Board name"), this.L("Например: Декабрь", "For example: December"), async (name) => {
+            const dir = "Boards";
+            if (!this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir);
+            let path = dir + "/" + name.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + ".md";
+            for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.md$/, " " + k + ".md");
+            const f = await this.app.vault.create(path, "---\nboard: true\n---\n# " + name + "\n\n");
+            await new Promise((r) => setTimeout(r, 200));
+            await this.switchBoard({ kind: "note", path: f.path, name: f.basename });
+          }).open()
+        )
+    );
+    m.addItem((i) =>
+      i
+        .setTitle(this.L("Доска из папки (каждая заметка — карточка)", "Board from a folder (each note is a card)"))
+        .setIcon("folder-kanban")
+        .onClick(() =>
+          new AcrFolderModal(this.app, async (folder) => {
+            const list = this.plugin.settings.boards || (this.plugin.settings.boards = []);
+            const spec = { kind: "folder", path: folder.path, name: folder.name };
+            if (!list.some((b) => b.kind === "folder" && b.path === folder.path)) list.push(spec);
+            await this.switchBoard(spec);
+          }).open()
+        )
+    );
+    m.showAtMouseEvent(evt);
+  },
+  buildBoardHead() {
+    const head = this.headEl;
+    if (!head) return;
+    const name = this.isFolder() ? this.spec.name || this.spec.path : this.file.basename;
+    this.kickerEl.setText(this.isFolder() ? this.L("Доска папки", "Folder board") : this.L("Доска задач", "Task board"));
+    this.nameEl.setText(name);
+    const bar = this.boardsEl;
+    bar.empty();
+    this.boardList().forEach((b) => {
+      const on = b.kind === this.spec.kind && b.path === this.spec.path;
+      const chip = bar.createEl("button", { cls: "acr-board-chip" + (on ? " is-on" : ""), text: (b.kind === "folder" ? "🗂 " : "📌 ") + b.name });
+      chip.onclick = () => !on && this.switchBoard(b);
+      if (b.kind === "folder") {
+        chip.oncontextmenu = async (e) => {
+          e.preventDefault();
+          this.plugin.settings.boards = (this.plugin.settings.boards || []).filter((x) => !(x.kind === "folder" && x.path === b.path));
+          await this.plugin.saveSettings();
+          this.buildBoardHead();
+        };
+        chip.title = this.L("Правый клик — убрать доску из списка", "Right-click removes the board from the list");
+      }
+    });
+    const plus = bar.createEl("button", { cls: "acr-board-chip is-plus", text: "+ " + this.L("Доска", "Board") });
+    plus.onclick = (e) => this.newBoardMenu(e);
+    this.sieveBtn.toggle(!this.isFolder());
+    this.addInput.placeholder = this.isFolder() ? this.L("Новая заметка в папке… Enter", "New note in the folder… Enter") : this.L("Новая задача… Enter", "New task… Enter");
+  },
+  async quickAdd(value) {
+    if (this.isFolder()) {
+      const dir = this.spec.path;
+      let path = dir + "/" + value.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + ".md";
+      for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.md$/, " " + k + ".md");
+      await this.app.vault.create(path, "---\nstatus: todo\n---\n");
+      await new Promise((r) => setTimeout(r, 200));
+      return;
+    }
+    await this.editLines((lines) => {
+      while (lines.length && lines[lines.length - 1] === "") lines.pop();
+      lines.push("- [ ] " + value, "");
+    });
+  },
+
+  // change the note's lines in one go; with the note open in an editor only the changed block is replaced
+  async editLines(fn) {
+    const cur = (await this.readNote()).split("\n");
+    const next = cur.slice();
+    fn(next);
+    if (this.editorView) {
+      const ed = this.editorView.editor;
+      let a = 0;
+      while (a < cur.length && a < next.length && cur[a] === next[a]) a++;
+      if (a === cur.length) {
+        // only lines added at the very end
+        if (next.length === cur.length) return;
+        const last = cur.length - 1;
+        const NL = String.fromCharCode(10);
+        ed.replaceRange(NL + next.slice(a).join(NL), { line: last, ch: cur[last].length });
+        return;
+      }
+      let b1 = cur.length - 1;
+      let b2 = next.length - 1;
+      while (b1 >= a && b2 >= a && cur[b1] === next[b2]) {
+        b1--;
+        b2--;
+      }
+      if (a > b1 && a > b2) return;
+      const from = { line: a, ch: 0 };
+      const to = b1 >= a ? { line: b1, ch: cur[b1].length } : { line: a, ch: 0 };
+      let text = next.slice(a, b2 + 1).join("\n");
+      if (b1 < a) text += "\n";
+      if (b2 < a && b1 >= a) {
+        // lines removed: take the line break with them
+        if (b1 + 1 < cur.length) ed.replaceRange("", from, { line: b1 + 1, ch: 0 });
+        else ed.replaceRange("", a > 0 ? { line: a - 1, ch: cur[a - 1].length } : from, to);
+        return;
+      }
+      ed.replaceRange(text, from, to);
+    } else await this.app.vault.modify(this.file, next.join("\n"));
+  },
+
+  // ---------- a card: due date chip, a book's author ----------
+  decorateCard(el, meta, t) {
+    const due = t.due || (t.raw.match(ACR_DUE_RE) || [])[1];
+    if (due) {
+      const d = window.moment(due, "YYYY-MM-DD");
+      const days = d.startOf("day").diff(window.moment().startOf("day"), "days");
+      const chip = meta.createSpan({ cls: "acr-due" + (t.lane !== "done" && days < 0 ? " is-late" : t.lane !== "done" && days <= 2 ? " is-soon" : ""), text: "📅 " + d.format("D MMM") });
+      meta.prepend(chip);
+    }
+    if (t.author) el.querySelector(".acr-card-text").createDiv({ cls: "acr-author", text: t.author });
+    if (this.isFolder()) {
+      el.addClass("is-note");
+      let h = 0;
+      for (const ch of t.text) h = (h * 31 + ch.charCodeAt(0)) % 360;
+      el.style.setProperty("--acr-cover", `hsl(${h} 55% 55%)`);
+    }
+  },
+
+  // ---------- the detail slip ----------
+  openCard(t) {
+    if (this.isFolder()) {
+      this.close();
+      this.app.workspace.getLeaf(false).openFile(t.file);
+      return;
+    }
+    this.closeDetail();
+    const d = (this.detailEl = this.contentEl.createDiv({ cls: "acr-detail" }));
+    d.style.setProperty("--acr-pin", (ACR_LANES.find((l) => l.id === t.lane) || ACR_LANES[0]).pin);
+    d.createSpan({ cls: "acr-card-pin" });
+    const close = d.createEl("button", { cls: "acr-detail-x", text: "×" });
+    close.onclick = () => this.closeDetail();
+    d.createDiv({ cls: "acr-detail-kicker", text: this.L("Карточка", "Card") + " · " + this.L((ACR_LANES.find((l) => l.id === t.lane) || {}).ru || "", (ACR_LANES.find((l) => l.id === t.lane) || {}).en || "") });
+    const due0 = (t.raw.match(ACR_DUE_RE) || [])[1] || "";
+    const ta = d.createEl("textarea", { cls: "acr-detail-text" });
+    ta.value = t.raw.replace(ACR_DUE_RE, "").trim();
+    const row = d.createDiv({ cls: "acr-detail-row" });
+    row.createSpan({ text: this.L("Срок", "Due") });
+    const date = row.createEl("input", { type: "date" });
+    date.value = due0;
+    const clr = row.createEl("button", { cls: "acr-detail-mini", text: this.L("без срока", "no date") });
+    clr.onclick = () => (date.value = "");
+    // sub-tasks
+    const kids = this.tasks.filter((x) => x.parent === t);
+    d.createDiv({ cls: "acr-detail-sub", text: this.L("Подзадачи", "Sub-tasks") + (kids.length ? " · " + kids.filter((k) => k.lane === "done").length + "/" + kids.length : "") });
+    const list = d.createDiv({ cls: "acr-detail-kids" });
+    kids.forEach((k) => {
+      const r = list.createEl("label", { cls: "acr-detail-kid" + (k.lane === "done" ? " is-done" : "") });
+      const cb = r.createEl("input", { type: "checkbox" });
+      cb.checked = k.lane === "done";
+      r.createSpan({ text: k.text });
+      cb.onchange = async () => {
+        await this.setLane(k, cb.checked ? "done" : "todo");
+        await this.refresh();
+        this.openCard(this.tasks.find((x) => x.key === t.key) || t);
+      };
+    });
+    const addKid = d.createEl("input", { type: "text", cls: "acr-detail-add", placeholder: "+ " + this.L("подзадача, Enter", "sub-task, Enter") });
+    addKid.addEventListener("keydown", async (e) => {
+      if (e.key !== "Enter" || !addKid.value.trim()) return;
+      const v = addKid.value.trim();
+      await this.editLines((lines) => {
+        const m = lines[t.line].match(ACR_TASK_RE);
+        const ind = m ? m[1] : "";
+        let at = t.line + 1;
+        const base = ind.replace(/\t/g, "    ").length;
+        while (at < lines.length && lines[at].trim() && (lines[at].match(/^\s*/)[0].replace(/\t/g, "    ").length > base)) at++;
+        lines.splice(at, 0, ind + "    - [ ] " + v);
+      });
+      // what was typed in the slip but not saved yet stays
+      const draft = [ta.value, date.value];
+      await this.refresh();
+      this.openCard(this.tasks.find((x) => x.key === t.key) || t);
+      if (this.detailEl) {
+        this.detailEl.querySelector("textarea").value = draft[0];
+        this.detailEl.querySelector('input[type="date"]').value = draft[1];
+        setTimeout(() => this.detailEl && this.detailEl.querySelector(".acr-detail-add").focus(), 60);
+      }
+    });
+    const acts = d.createDiv({ cls: "acr-detail-acts" });
+    const del = acts.createEl("button", { cls: "acr-detail-del", text: this.L("Удалить", "Delete") });
+    del.onclick = async () => {
+      if (!del.hasClass("is-sure")) {
+        del.addClass("is-sure");
+        del.setText(this.L("Точно удалить?", "Really delete?"));
+        return;
+      }
+      await this.editLines((lines) => {
+        const base = (lines[t.line].match(/^\s*/)[0] || "").replace(/\t/g, "    ").length;
+        let end = t.line + 1;
+        while (end < lines.length && lines[end].trim() && lines[end].match(/^\s*/)[0].replace(/\t/g, "    ").length > base) end++;
+        lines.splice(t.line, end - t.line);
+      });
+      this.closeDetail();
+      await this.refresh();
+    };
+    const open = acts.createEl("button", { text: this.L("В заметке ↗", "In the note ↗") });
+    open.onclick = () => this.jumpTo(t);
+    const save = acts.createEl("button", { cls: "mod-cta", text: this.L("Сохранить", "Save") });
+    save.onclick = async () => {
+      const txt = ta.value.replace(/\s*\n\s*/g, " ").trim();
+      if (!txt) return;
+      await this.editLines((lines) => {
+        const m = lines[t.line] && lines[t.line].match(ACR_TASK_RE);
+        if (!m) return;
+        lines[t.line] = m[1] + m[2] + m[3] + m[4] + txt + (date.value ? " 📅 " + date.value : "");
+      });
+      // a renamed card keeps its red threads
+      const nk = acrKey(txt);
+      if (nk !== t.key) {
+        this.links().forEach((pair) => pair.forEach((k, i) => k === t.key && (pair[i] = nk)));
+        await this.plugin.saveSettings();
+      }
+      this.closeDetail();
+      await this.refresh();
+    };
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save.click();
+    });
+    setTimeout(() => ta.focus(), 40);
+  },
+  closeDetail() {
+    if (this.detailEl) this.detailEl.remove();
+    this.detailEl = null;
+  },
+
+  // ---------- the Sieve ----------
+  openSieve() {
+    this.closeDetail();
+    const ov = (this.sieveEl = this.contentEl.createDiv({ cls: "acr-sieve" }));
+    const box = ov.createDiv({ cls: "acr-sieve-paper" });
+    const x = ov.createEl("button", { cls: "acr-detail-x", text: "×" });
+    x.onclick = () => ov.remove();
+    box.createDiv({ cls: "acr-sieve-kicker", text: this.L("Сито", "The Sieve") });
+    box.createDiv({ cls: "acr-sieve-title", text: this.L("Выгрузи всё из головы", "Empty your head") });
+    box.createDiv({ cls: "acr-sieve-lead", text: this.L("Одна строка — одна мысль. Дела, желания, «надо», «должен», страхи. Потом пропустим каждую через несколько вопросов и отделим твоё от чужого.", "One line, one thought: tasks, wishes, shoulds, fears. Then each one goes through a few questions, and yours are told apart from other people's.") });
+    const ta = box.createEl("textarea", { cls: "acr-sieve-dump" });
+    ta.placeholder = this.L("Позвонить маме\nДоделать лендинг\nНадо выглядеть успешным\n…", "Call mum\nFinish the landing page\nI should look successful\n…");
+    const go = box.createEl("button", { cls: "mod-cta acr-sieve-go", text: this.L("Просеять", "Sift") });
+    go.onclick = () => {
+      const items = ta.value.split("\n").map((s) => s.replace(/^\s*[-*+]\s*(\[.\]\s*)?/, "").trim()).filter(Boolean);
+      if (!items.length) return;
+      this.sieveRun(ov, items);
+    };
+    setTimeout(() => ta.focus(), 40);
+  },
+  sieveRun(ov, items) {
+    const ru = this.plugin.isRuUi();
+    const Q = this.plugin.settings.sieveQuestions || ACR_SIEVE_DEFAULT;
+    const res = { todo: [], later: [], others: [], release: [] };
+    let i = 0;
+    let qi = 0;
+    ov.empty();
+    const x = ov.createEl("button", { cls: "acr-detail-x", text: "×" });
+    x.onclick = () => ov.remove();
+    const top = ov.createDiv({ cls: "acr-sieve-top" });
+    const stage = ov.createDiv({ cls: "acr-sieve-stage" });
+    const piles = ov.createDiv({ cls: "acr-sieve-piles" });
+    const pile = (id, ru1, en1) => {
+      const p = piles.createDiv({ cls: "acr-pile is-" + id });
+      p.createSpan({ cls: "acr-pile-name", text: ru ? ru1 : en1 });
+      p.createSpan({ cls: "acr-pile-n", text: "0" });
+      return p;
+    };
+    const P = { others: pile("others", "Чужие голоса", "Other voices"), release: pile("release", "Отпущено", "Let go"), later: pile("later", "Позже", "Later"), todo: pile("todo", "Моё · сделать", "Mine · do") };
+    let card = null;
+    const show = () => {
+      top.setText((ru ? "Мысль " : "Thought ") + (i + 1) + " / " + items.length);
+      card = stage.createDiv({ cls: "acr-sieve-card" });
+      card.createDiv({ cls: "acr-sieve-thought", text: items[i] });
+      const q = Q[qi];
+      card.createDiv({ cls: "acr-sieve-q", text: ru ? q.q.ru : q.q.en });
+      const btns = card.createDiv({ cls: "acr-sieve-btns" });
+      q.a.forEach(([id, r1, e1], k) => {
+        const b = btns.createEl("button", { cls: "acr-sieve-a is-" + id, text: ru ? r1 : e1 });
+        b.createSpan({ cls: "acr-kbd", text: String(k + 1) });
+        b.onclick = () => answer(id);
+      });
+    };
+    const fly = (dest) => {
+      const target = P[dest];
+      const cr = card.getBoundingClientRect();
+      const tr = target.getBoundingClientRect();
+      const dx = tr.left + tr.width / 2 - (cr.left + cr.width / 2);
+      const dy = tr.top + tr.height / 2 - (cr.top + cr.height / 2);
+      const old = card;
+      old.style.setProperty("--dx", dx + "px");
+      old.style.setProperty("--dy", dy + "px");
+      old.style.setProperty("--rot", (dx > 0 ? 18 : -18) + "deg");
+      old.addClass("is-flying");
+      setTimeout(() => {
+        old.remove();
+        target.addClass("is-bump");
+        setTimeout(() => target.removeClass("is-bump"), 400);
+      }, 520);
+    };
+    const answer = (id) => {
+      if (!card || card.hasClass("is-flying")) return;
+      if (id === "mine" || id === "next") {
+        qi++;
+        // same thought, next question: the card wobbles and asks again
+        card.addClass("is-next");
+        const q = Q[qi];
+        setTimeout(() => {
+          card.querySelector(".acr-sieve-q").setText(ru ? q.q.ru : q.q.en);
+          const btns = card.querySelector(".acr-sieve-btns");
+          btns.empty();
+          q.a.forEach(([aid, r1, e1], k) => {
+            const b = btns.createEl("button", { cls: "acr-sieve-a is-" + aid, text: ru ? r1 : e1 });
+            b.createSpan({ cls: "acr-kbd", text: String(k + 1) });
+            b.onclick = () => answer(aid);
+          });
+          card.removeClass("is-next");
+        }, 180);
+        return;
+      }
+      const dest = id === "todo" ? "todo" : id === "later" ? "later" : id === "others" ? "others" : "release";
+      res[dest].push(items[i]);
+      P[dest].querySelector(".acr-pile-n").setText(String(res[dest].length));
+      fly(dest);
+      i++;
+      qi = 0;
+      if (i < items.length) setTimeout(show, 260);
+      else setTimeout(finish, 600);
+    };
+    const keys = (e) => {
+      if (!card || !ov.isConnected) return document.removeEventListener("keydown", keys, true);
+      const n = parseInt(e.key, 10);
+      const q = Q[qi];
+      if (n >= 1 && n <= q.a.length) {
+        e.preventDefault();
+        answer(q.a[n - 1][0]);
+      } else if (e.key === "ArrowLeft") answer(q.a[q.a.length - 1][0]);
+      else if (e.key === "ArrowRight") answer(q.a[0][0]);
+    };
+    document.addEventListener("keydown", keys, true);
+    const finish = async () => {
+      document.removeEventListener("keydown", keys, true);
+      card = null;
+      stage.empty();
+      top.setText("");
+      const sum = stage.createDiv({ cls: "acr-sieve-card is-sum" });
+      sum.createDiv({ cls: "acr-sieve-thought", text: ru ? "Просеяно" : "Sifted" });
+      const line = (n, r1, e1) => n && sum.createDiv({ cls: "acr-sieve-line", text: n + " · " + (ru ? r1 : e1) });
+      line(res.todo.length, "твоих дел — на доску", "of yours to do, on the board");
+      line(res.later.length, "твоих — на потом", "of yours for later");
+      line(res.others.length, "чужих ожиданий — отделены", "other people's expectations, set apart");
+      line(res.release.length, "отпущено", "let go");
+      const date = window.moment().format("YYYY-MM-DD");
+      await this.editLines((lines) => {
+        while (lines.length && lines[lines.length - 1] === "") lines.pop();
+        const add = ["", "## " + (ru ? "Сито" : "Sieve") + " · " + date];
+        res.todo.forEach((s) => add.push("- [ ] " + s));
+        res.later.forEach((s) => add.push("- [>] " + s));
+        if (res.others.length) {
+          add.push("", "### " + (ru ? "Чужие голоса" : "Other voices"));
+          res.others.forEach((s) => add.push("- " + s));
+        }
+        if (res.release.length) {
+          add.push("", "### " + (ru ? "Отпущено" : "Let go"));
+          res.release.forEach((s) => add.push("- ~~" + s + "~~"));
+        }
+        add.push("");
+        lines.push(...add);
+      });
+      const b = sum.createEl("button", { cls: "mod-cta", text: ru ? "К доске" : "To the board" });
+      b.onclick = async () => {
+        ov.remove();
+        await this.refresh();
+      };
+      sum.createDiv({ cls: "acr-sieve-note", text: ru ? "Всё записано в заметку под заголовком «Сито · " + date + "»." : "Everything is written into the note under “Sieve · " + date + "”." });
+    };
+    show();
+  },
+});
+
+// boards remember where you were
+{
+  const _open = AlchemyFlowPlugin.prototype.openRopeBoard;
+  AlchemyFlowPlugin.prototype.openRopeBoard = function () {
+    const obsidian = require("obsidian");
+    const v = this.app.workspace.getActiveViewOfType(obsidian.MarkdownView);
+    const f = (v && v.file) || this.app.workspace.getActiveFile();
+    const last = this.settings.lastBoard;
+    if ((!f || f.extension !== "md") && last && last.kind === "folder") {
+      const m = new AcrBoardModal(this.app, this, null, last);
+      m.open();
+      return;
+    }
+    return _open.apply(this, arguments);
+  };
+}
 
 // =========================================================================
 // 5.18.0: FOX PHYSICS. Grab the fox, swing her, throw her: she flies, bounces off the window edges,
