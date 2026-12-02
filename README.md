@@ -4,6 +4,16 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.21.0
+
+- **Your own lists.** A board note's `## ` headings are its lists, the same format as the Kanban plugin, so its boards open as they are. Add a list, rename it with a double-click, change its pin colour with a click, drag it to a new place, delete it (its cards go to the archive). Notes with `board: true` or `kanban-plugin` open with lists; the "By status / Lists" switch works for any note.
+- **Cards keep their order.** While a card is dragged, a slot opens where it will land. Sub-cards travel with their parent. "+ Add a card" at the bottom of every list; in a list named Done a card is ticked, and a round tick appears on every card on hover.
+- **Labels.** Tags become coloured labels on the card. In the card slip, labels are switched on and off, new ones added, and a click on the small square gives a label another colour. A click on any label folds all labels into thin bars.
+- **Description.** A card has a description, kept as indented lines under the task.
+- **Search and filters.** Find a card by text, filter by labels, overdue or due soon, hide done cards.
+- **A menu on right-click.** Move to a list, set the due date to today, tomorrow or a week from now, archive, delete. "Archive done cards" in a list's ⋯ menu. The archive is a `## Archive` section of the note.
+- **More physics.** Cards hang on their pins and sway when the cursor brushes past. A landing card nudges its neighbours. A dragged list swings like a pendulum from your hand. An archived card comes off its pin and drops off the board. A ticked card gets a stamp.
+
 ## What's new in 5.20.0
 
 - **A bookshelf.** Your books stand on wooden shelves as spines: colour, a big vertical title, the author at the foot. Hover lifts a book, a click pulls it out. Any note with an `author` property stands here (your reading list); books you made carry a ✦.

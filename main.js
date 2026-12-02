@@ -26214,6 +26214,1259 @@ Object.assign(AcrBoardModal.prototype, {
 }
 
 // =========================================================================
+// 5.21.0: LISTS, LABELS, FILTERS. The board grows into a full board: your own lists (the "## " headings
+// of a board note, the same format the Kanban plugin uses), labels from tags, search and filters, cards
+// that keep their order, a description, a context menu and an archive. And more physics: cards hang
+// on their pins and sway when the cursor brushes past, a landing card nudges its neighbours, a dragged
+// list swings like a pendulum, an archived card drops off the board.
+// =========================================================================
+const ACR_LABEL_COLORS = ["#4BCE97", "#F5CD47", "#FEA362", "#F87168", "#9F8FEF", "#579DFF", "#6CC3E0", "#94C748", "#E774BB", "#8590A2"];
+const ACR_LIST_PINS = ["#E8603C", "#E39B1F", "#3B7DD8", "#17A08A", "#8A5CD0", "#C9262C", "#2F9E5B", "#D9488B"];
+const ACR_ARCHIVE_RE = /^(архив|archive|archived)$/i;
+const ACR_H2_RE = /^##\s+(.+?)\s*$/;
+const ACR_TAG_RE = /#[\p{L}\p{N}_/-]+/gu;
+const acrInd = (s) => (String(s).match(/^\s*/)[0] || "").replace(/\t/g, "    ").length;
+const acrBare = (n) => String(n).replace(/[\p{Extended_Pictographic}️‍]/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+Object.assign(AcrBoardModal.prototype, {
+  listMode() {
+    if (this.isFolder() || !this.file) return false;
+    const m = (this.plugin.settings.boardModes || {})[this.file.path];
+    if (m) return m === "lists";
+    const fm = (this.app.metadataCache.getFileCache(this.file) || {}).frontmatter || {};
+    return fm.board === true || fm.board === "true" || fm["kanban-plugin"] != null;
+  },
+  laneName(l) {
+    return l.name || this.L(l.ru, l.en);
+  },
+  laneOf(t) {
+    return this.listMode() ? t.list : t.lane;
+  },
+  labelColor(tag) {
+    const k = String(tag).toLowerCase();
+    const map = this.plugin.settings.boardLabels || {};
+    if (map[k] != null) return ACR_LABEL_COLORS[map[k] % ACR_LABEL_COLORS.length];
+    return ACR_LABEL_COLORS[acbHash(k) % ACR_LABEL_COLORS.length];
+  },
+  dueDays(t) {
+    const due = t.due || (t.raw.match(ACR_DUE_RE) || [])[1];
+    if (!due) return null;
+    return window.moment(due, "YYYY-MM-DD").startOf("day").diff(window.moment().startOf("day"), "days");
+  },
+
+  // ---------- sections of the note: lists, the archive, descriptions ----------
+  annotate() {
+    const lines = this.lines;
+    const secs = [];
+    let fence = false;
+    let fm = lines[0] === "---";
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (fm) {
+        if (i > 0 && /^(---|\.\.\.)\s*$/.test(ln)) fm = false;
+        continue;
+      }
+      if (/^\s*(```|~~~)/.test(ln)) {
+        fence = !fence;
+        continue;
+      }
+      if (fence) continue;
+      const m = ln.match(ACR_H2_RE);
+      if (m) secs.push({ line: i, name: m[1].replace(/\s+#+$/, "").trim() });
+    }
+    secs.forEach((s) => (s.archive = ACR_ARCHIVE_RE.test(acrBare(s.name))));
+    this.secs = secs;
+    const secOf = (line) => {
+      let s = -1;
+      for (let k = 0; k < secs.length && secs[k].line < line; k++) s = k;
+      return s;
+    };
+    this.archivedCount = 0;
+    this.tasks = this.tasks.filter((t) => {
+      t.sec = secOf(t.line);
+      if (t.sec >= 0 && secs[t.sec].archive) {
+        this.archivedCount++;
+        return false;
+      }
+      return true;
+    });
+    this.tasks.forEach((t) => (t.kidsDone = 0));
+    this.tasks.forEach((t) => {
+      if (t.parent && t.lane === "done") t.parent.kidsDone++;
+      const base = acrInd(lines[t.line]);
+      const d = [];
+      let j = t.line + 1;
+      while (j < lines.length && /^\s+\S/.test(lines[j]) && acrInd(lines[j]) > base && !/^\s*([-*+]|\d+[.)])\s/.test(lines[j])) d.push(lines[j++].trim());
+      t.desc = d.join("\n");
+      t.descN = d.length;
+    });
+    if (!this.listMode()) {
+      this.lanes = ACR_LANES.map((l) => Object.assign({}, l, { name: this.L(l.ru, l.en) }));
+      return;
+    }
+    const colors = (this.plugin.settings.boardLaneColors || {})[this.file.path] || {};
+    const lanes = [];
+    if (this.tasks.some((t) => t.sec < 0)) lanes.push({ id: "h-", name: this.L("Без списка", "No list"), line: -1, virtual: true, pin: "#8A6A44" });
+    secs.forEach((s, k) => {
+      if (s.archive) return;
+      const st = ACR_STATUS[acrBare(s.name)];
+      const std = st && ACR_LANES.find((l) => l.id === st);
+      lanes.push({ id: "h" + k, name: s.name, line: s.line, done: st === "done", pin: colors[s.name] || (std ? std.pin : ACR_LIST_PINS[lanes.length % ACR_LIST_PINS.length]) });
+    });
+    this.tasks.forEach((t) => (t.list = t.sec < 0 ? "h-" : "h" + t.sec));
+    this.lanes = lanes;
+  },
+
+  // ---------- line helpers ----------
+  blockEnd(lines, i) {
+    const base = acrInd(lines[i]);
+    let j = i + 1;
+    while (j < lines.length && lines[j].trim() && acrInd(lines[j]) > base) j++;
+    return j;
+  },
+  sectionEnd(lines, h) {
+    let j = h + 1;
+    let fence = false;
+    while (j < lines.length) {
+      if (/^\s*(```|~~~)/.test(lines[j])) fence = !fence;
+      if (!fence && /^#{1,2}\s/.test(lines[j])) break;
+      j++;
+    }
+    return j;
+  },
+  archiveLine(lines) {
+    let fence = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*(```|~~~)/.test(lines[i])) fence = !fence;
+      if (fence) continue;
+      const m = lines[i].match(ACR_H2_RE);
+      if (m && ACR_ARCHIVE_RE.test(acrBare(m[1]))) return i;
+    }
+    return -1;
+  },
+  reblock(block, indent, ch) {
+    const ind0 = acrInd(block[0]);
+    const out = block.map((l) => {
+      const own = l.match(/^\s*/)[0];
+      const keep = Math.max(0, acrInd(l) - ind0);
+      return indent + " ".repeat(keep) + l.slice(own.length);
+    });
+    if (ch != null) out[0] = out[0].replace(ACR_TASK_RE, (_, a, b, c, d, e) => a + b + ch + d + e);
+    return out;
+  },
+  pushArchive(lines, block) {
+    let a = this.archiveLine(lines);
+    if (a < 0) {
+      while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+      lines.push("", "## " + this.L("Архив", "Archive"), "");
+      a = lines.length - 2;
+    }
+    let k = this.sectionEnd(lines, a);
+    while (k > a + 1 && !lines[k - 1].trim()) k--;
+    lines.splice(k, 0, ...(k === a + 1 ? [""].concat(block) : block));
+  },
+  async stale() {
+    const cur = (await this.readNote()).split("\n");
+    if (cur.join("\n") === this.lines.join("\n")) return false;
+    new Notice(this.L("Заметка изменилась, доска обновлена. Повторите.", "The note changed, the board was refreshed. Try again."));
+    await this.refresh();
+    return true;
+  },
+  async reward(t) {
+    const rk = (this.file ? this.file.path : "") + "::" + t.raw;
+    if (!this.plugin.rewardedBoardTasks) this.plugin.rewardedBoardTasks = new Set();
+    if (this.plugin.rewardedBoardTasks.has(rk)) return;
+    this.plugin.rewardedBoardTasks.add(rk);
+    try {
+      await this.plugin.mineQuestBlock(t.text.slice(0, 110), 30, true);
+    } catch (_) {}
+  },
+
+  // ---------- moving a card: to a lane, before another card ----------
+  async moveCard(t, laneId, before) {
+    if (this.isFolder()) return laneId !== t.lane ? this.setLaneFolder(t, laneId) : false;
+    const lists = this.listMode();
+    const lane = this.lanes.find((l) => l.id === laneId);
+    if (!lane) return false;
+    if (await this.stale()) return false;
+    const cur = this.lines;
+    const from = this.lanes.find((l) => l.id === this.laneOf(t));
+    let ch = null;
+    if (lists) {
+      if (lane.done && t.lane !== "done") ch = "x";
+      else if (!lane.done && t.lane === "done" && from && from.done) ch = " ";
+    } else if (lane.id !== t.lane) ch = lane.ch;
+    let at = null;
+    let indent = "";
+    let pad = false;
+    if (!lists && (t.parent || !before)) {
+      // by status: the card keeps its place in the note, only the box changes
+    } else if (before && before !== t) {
+      at = before.line;
+      indent = cur[before.line].match(/^\s*/)[0];
+    } else {
+      const mates = this.tasks.filter((x) => !x.parent && x !== t && this.laneOf(x) === laneId);
+      if (mates.length) {
+        const last = mates[mates.length - 1];
+        at = this.blockEnd(cur, last.line);
+        indent = cur[last.line].match(/^\s*/)[0];
+      } else if (lists && !lane.virtual) {
+        const e = this.sectionEnd(cur, lane.line);
+        at = e;
+        while (at > lane.line + 1 && !cur[at - 1].trim()) at--;
+        pad = at === lane.line + 1;
+      }
+    }
+    const end = this.blockEnd(cur, t.line);
+    if (at == null || (at >= t.line && at <= end && !(t.parent && at === end))) {
+      // it stays where it is; only the box may change
+      if (ch == null) return false;
+      await this.editLines((lines) => {
+        lines[t.line] = lines[t.line].replace(ACR_TASK_RE, (_, a, b, c, d, e) => a + b + ch + d + e);
+      });
+    } else {
+      await this.editLines((lines) => {
+        const block = this.reblock(lines.splice(t.line, end - t.line), indent, ch);
+        const idx = at > t.line ? at - (end - t.line) : at;
+        lines.splice(idx, 0, ...(pad ? [""].concat(block) : block));
+      });
+    }
+    if (ch === "x" || (!lists && lane.id === "done")) await this.reward(t);
+    return true;
+  },
+  async setDone(t, done) {
+    await this.editLines((lines) => {
+      lines[t.line] = lines[t.line].replace(ACR_TASK_RE, (_, a, b, c, d, e) => a + b + (done ? "x" : " ") + d + e);
+    });
+    if (done) await this.reward(t);
+  },
+  async setDue(t, date) {
+    await this.editLines((lines) => {
+      lines[t.line] = lines[t.line].replace(ACR_DUE_RE, "") + (date ? " 📅 " + date : "");
+    });
+  },
+  async archiveTasks(list) {
+    if (!list.length || (await this.stale())) return;
+    await this.editLines((lines) => {
+      const blocks = [];
+      list
+        .slice()
+        .sort((a, b) => b.line - a.line)
+        .forEach((t) => {
+          const e = this.blockEnd(lines, t.line);
+          blocks.unshift(this.reblock(lines.splice(t.line, e - t.line), "", null));
+          if (t.line > 0 && lines[t.line - 1] === "" && lines[t.line] === "") lines.splice(t.line, 1);
+        });
+      this.pushArchive(lines, [].concat(...blocks));
+    });
+  },
+  async deleteTask(t) {
+    await this.editLines((lines) => {
+      lines.splice(t.line, this.blockEnd(lines, t.line) - t.line);
+      if (t.line > 0 && lines[t.line - 1] === "" && lines[t.line] === "") lines.splice(t.line, 1);
+    });
+  },
+
+  // ---------- lists ----------
+  async addList(name) {
+    await this.editLines((lines) => {
+      let a = this.archiveLine(lines);
+      if (a >= 0) {
+        if (a > 0 && /^(\*\*\*|---)\s*$/.test(lines[a - 1])) a--;
+        lines.splice(a, 0, "## " + name, "", "");
+      } else {
+        while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+        lines.push("", "## " + name, "");
+      }
+    });
+  },
+  async renameList(lane, name) {
+    if (lane.virtual || !name || name === lane.name) return;
+    await this.editLines((lines) => {
+      lines[lane.line] = "## " + name;
+    });
+    const all = this.plugin.settings.boardLaneColors || {};
+    const mine = all[this.file.path];
+    if (mine && mine[lane.name]) {
+      mine[name] = mine[lane.name];
+      delete mine[lane.name];
+      await this.plugin.saveSettings();
+    }
+  },
+  async deleteList(lane) {
+    if (lane.virtual || (await this.stale())) return;
+    let moved = 0;
+    await this.editLines((lines) => {
+      const e = this.sectionEnd(lines, lane.line);
+      const body = lines.slice(lane.line + 1, e).filter((l) => l.trim());
+      moved = body.filter((l) => ACR_TASK_RE.test(l)).length;
+      lines.splice(lane.line, e - lane.line);
+      if (body.length) this.pushArchive(lines, body);
+    });
+    new Notice(moved ? this.L("Список удалён, его карточки лежат в архиве", "List deleted, its cards are in the archive") : this.L("Список удалён", "List deleted"));
+  },
+  async moveList(lane, beforeLane) {
+    if (lane.virtual || (await this.stale())) return;
+    await this.editLines((lines) => {
+      const h = lane.line;
+      const e = this.sectionEnd(lines, h);
+      const chunk = lines.splice(h, e - h);
+      while (chunk.length && !chunk[chunk.length - 1].trim()) chunk.pop();
+      chunk.push("");
+      let at;
+      if (beforeLane && !beforeLane.virtual) at = beforeLane.line > h ? beforeLane.line - (e - h) : beforeLane.line;
+      else {
+        at = this.archiveLine(lines);
+        if (at > 0 && /^(\*\*\*|---)\s*$/.test(lines[at - 1])) at--;
+        if (at < 0) {
+          while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+          lines.push("");
+          at = lines.length;
+        }
+      }
+      lines.splice(at, 0, ...chunk);
+    });
+  },
+  async cycleLaneColor(lane) {
+    const all = this.plugin.settings.boardLaneColors || (this.plugin.settings.boardLaneColors = {});
+    const mine = all[this.file.path] || (all[this.file.path] = {});
+    const k = ACR_LIST_PINS.indexOf(lane.pin);
+    mine[lane.name] = ACR_LIST_PINS[(k + 1) % ACR_LIST_PINS.length];
+    await this.plugin.saveSettings();
+  },
+  async addCardTo(lane, text) {
+    if (this.isFolder()) {
+      let path = this.spec.path + "/" + text.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + ".md";
+      for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.md$/, " " + k + ".md");
+      await this.app.vault.create(path, "---\nstatus: " + lane.id + "\n---\n");
+      await new Promise((r) => setTimeout(r, 200));
+      return;
+    }
+    const lists = this.listMode();
+    const mates = this.tasks.filter((x) => !x.parent && this.laneOf(x) === lane.id);
+    const ch = lists ? (lane.done ? "x" : " ") : lane.ch;
+    await this.editLines((lines) => {
+      const card = "- [" + ch + "] " + text;
+      if (mates.length) {
+        const last = mates[mates.length - 1];
+        if (lines[last.line] !== this.lines[last.line]) return lines.push(card);
+        lines.splice(this.blockEnd(lines, last.line), 0, lines[last.line].match(/^\s*/)[0] + card);
+        return;
+      }
+      if (lists && !lane.virtual && lines[lane.line] === this.lines[lane.line]) {
+        const e = this.sectionEnd(lines, lane.line);
+        let k = e;
+        while (k > lane.line + 1 && !lines[k - 1].trim()) k--;
+        lines.splice(k, 0, ...(k === lane.line + 1 ? (e === lane.line + 1 ? ["", card, ""] : ["", card]) : [card]));
+        return;
+      }
+      while (lines.length && lines[lines.length - 1] === "") lines.pop();
+      lines.push(card, "");
+    });
+  },
+
+  // ---------- the board ----------
+  render() {
+    const b = this.board;
+    b.empty();
+    this.cards = new Map();
+    this.sway = new Map();
+    const lists = this.listMode();
+    const lanes = this.lanes || [];
+    const done = this.tasks.filter((t) => t.lane === "done").length;
+    this.progEl.empty();
+    if (this.tasks.length) {
+      this.progEl.createSpan({ text: done + " / " + this.tasks.length });
+      const bar = this.progEl.createDiv({ cls: "acr-prog-bar" });
+      bar.createDiv({ cls: "acr-prog-fill" }).style.width = Math.round((done / this.tasks.length) * 100) + "%";
+    }
+    b.toggleClass("is-lists", lists);
+    b.toggleClass("is-compact", !!this.plugin.settings.boardLabelsCompact);
+    lanes.forEach((lane, li) => {
+      const col = b.createDiv({ cls: "acr-lane " + (lists ? "is-list" + (lane.done ? " is-done-list" : "") + (lane.virtual ? " is-virtual" : "") : "is-" + lane.id) });
+      col.dataset.lane = lane.id;
+      col.style.setProperty("--acr-pin", lane.pin);
+      const lh = col.createDiv({ cls: "acr-lane-head" });
+      const pin = lh.createSpan({ cls: "acr-lane-pin" });
+      const nm = lh.createSpan({ cls: "acr-lane-name", text: this.laneName(lane) });
+      const items = this.tasks.filter((t) => this.laneOf(t) === lane.id);
+      lh.createSpan({ cls: "acr-lane-n", text: String(items.length) });
+      if (lists && !lane.virtual) {
+        pin.setAttr("aria-label", this.L("Сменить цвет", "Change the colour"));
+        pin.onclick = async (e) => {
+          e.stopPropagation();
+          await this.cycleLaneColor(lane);
+          await this.refresh();
+        };
+        nm.ondblclick = () => this.renameInline(lane, nm);
+        lh.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0 || e.target.closest("button, input, .acr-lane-pin")) return;
+          this.startLaneDrag(e, lane, col);
+        });
+      }
+      if ((lists && !lane.virtual) || (!this.isFolder() && items.some((t) => t.lane === "done" && !t.parent))) {
+        const more = lh.createEl("button", { cls: "acr-lane-more", text: "⋯" });
+        more.onclick = (e) => this.laneMenu(e, lane, nm);
+      }
+      const list = col.createDiv({ cls: "acr-list" });
+      if (!items.length) list.createDiv({ cls: "acr-empty", text: this.L("Пусто", "Empty") });
+      items.forEach((t, i) => this.card(list, t, i));
+      if (!lane.virtual) {
+        const add = list.createDiv({ cls: "acr-add-card", text: "+ " + this.L("Добавить карточку", "Add a card") });
+        add.onclick = () => this.openAdder(lane, add);
+        if (this.reopenAdder === lane.id) {
+          this.reopenAdder = null;
+          this.openAdder(lane, add);
+        }
+      }
+    });
+    if (lists) {
+      const nc = b.createDiv({ cls: "acr-lane is-new" });
+      const btn = nc.createEl("button", { cls: "acr-new-list", text: "+ " + this.L("Добавить список", "Add a list") });
+      btn.onclick = () => {
+        btn.remove();
+        const inp = nc.createEl("input", { type: "text", cls: "acr-new-list-input", placeholder: this.L("Название списка… Enter", "List name… Enter") });
+        inp.addEventListener("keydown", async (e) => {
+          if (e.key === "Escape") return this.render();
+          if (e.key !== "Enter" || !inp.value.trim()) return;
+          await this.addList(inp.value.trim().replace(/^#+\s*/, ""));
+          await this.refresh();
+        });
+        setTimeout(() => inp.focus(), 20);
+      };
+    }
+    if (!this.tasks.length && !lists) {
+      b.createDiv({
+        cls: "acr-none",
+        text: this.isFolder()
+          ? this.L("В папке пока нет заметок. Добавьте первую сверху.", "No notes in this folder yet. Add the first one above.")
+          : this.L("В заметке пока нет задач. Напишите первую сверху или откройте 🧺 Сито.", "No tasks in this note yet. Type the first one above or open the 🧺 Sieve."),
+      });
+    }
+    this.buildFilterBar();
+    this.applyFilter();
+    this.fitCanvas();
+    this.syncRopes();
+  },
+
+  card(list, t, i) {
+    const lists = this.listMode();
+    const el = list.createDiv({ cls: "acr-card" + (t.parent ? " is-sub" : "") + (lists && t.lane === "done" ? " is-done" : "") });
+    el.style.setProperty("--acr-tilt", ((((t.line * 37) % 7) - 3) * 0.35).toFixed(2) + "deg");
+    el.createSpan({ cls: "acr-card-pin" });
+    if (t.tags.length) {
+      const lb = el.createDiv({ cls: "acr-labels" });
+      t.tags.forEach((g) => {
+        const s = lb.createSpan({ cls: "acr-label", text: g.slice(1) });
+        s.style.setProperty("--acr-lc", this.labelColor(g));
+      });
+    }
+    if (lists) {
+      const ck = el.createSpan({ cls: "acr-check" });
+      ck.setAttr("aria-label", t.lane === "done" ? this.L("Снять отметку", "Mark as not done") : this.L("Готово", "Mark as done"));
+    }
+    el.createDiv({ cls: "acr-card-text", text: t.text || t.raw });
+    const meta = el.createDiv({ cls: "acr-card-meta" });
+    this.decorateCard(el, meta, t);
+    if (t.desc) meta.createSpan({ cls: "acr-desc-ic", text: "≡" }).setAttr("aria-label", this.L("Есть описание", "Has a description"));
+    if (t.kids) meta.createSpan({ cls: "acr-kids" + (t.kidsDone === t.kids ? " is-all" : ""), text: "☑ " + t.kidsDone + "/" + t.kids });
+    const jump = meta.createSpan({ cls: "acr-line", text: "↗" });
+    jump.setAttr("aria-label", this.L("Открыть в заметке", "Show in the note"));
+    jump.onclick = (e) => {
+      e.stopPropagation();
+      this.jumpTo(t);
+    };
+    const knot = el.createSpan({ cls: "acr-knot" });
+    knot.setAttr("aria-label", this.L("Тяните к другой карточке: красная нить", "Pull to another card: red thread"));
+    el.style.animationDelay = i * 35 + "ms";
+    this.cards.set(t.key, { el, t });
+    el.addEventListener("pointerdown", async (e) => {
+      if (e.button !== 0 || e.target === jump) return;
+      if (e.target.closest(".acr-label")) {
+        e.stopPropagation();
+        this.plugin.settings.boardLabelsCompact = !this.plugin.settings.boardLabelsCompact;
+        this.board.toggleClass("is-compact", !!this.plugin.settings.boardLabelsCompact);
+        await this.plugin.saveSettings();
+        return;
+      }
+      if (e.target.closest(".acr-check")) {
+        e.stopPropagation();
+        if (await this.stale()) return;
+        const now = t.lane !== "done";
+        await this.setDone(t, now);
+        await this.refresh();
+        const c = this.cards.get(t.key);
+        if (c) {
+          if (now) c.el.addClass("is-stamp");
+          this.kick(c.el, now ? 5 : -3);
+        }
+        if (now && this.plugin.playTactileMicroFeedback) this.plugin.playTactileMicroFeedback("mine");
+        return;
+      }
+      if (e.target === knot) this.startTie(e, t, el);
+      else this.startDrag(e, t, el);
+    });
+    el.addEventListener("contextmenu", (e) => this.cardMenu(e, t));
+    return el;
+  },
+
+  openAdder(lane, add) {
+    const box = createDiv({ cls: "acr-adder" });
+    add.replaceWith(box);
+    const ta = box.createEl("textarea", { placeholder: this.L("Что нужно сделать? Enter — добавить", "What needs doing? Enter adds it") });
+    const row = box.createDiv({ cls: "acr-adder-row" });
+    const ok = row.createEl("button", { cls: "mod-cta", text: this.L("Добавить", "Add") });
+    const x = row.createEl("button", { cls: "acr-adder-x", text: "×" });
+    const go = async () => {
+      const v = ta.value.replace(/\s*\n\s*/g, " ").trim();
+      if (!v) return;
+      ta.value = "";
+      await this.addCardTo(lane, v);
+      this.reopenAdder = lane.id;
+      await this.refresh();
+      const col = this.board.querySelector('.acr-lane[data-lane="' + lane.id + '"] .acr-list');
+      if (col) col.scrollTop = col.scrollHeight;
+    };
+    ok.onclick = go;
+    x.onclick = () => box.replaceWith(add);
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        go();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        box.replaceWith(add);
+      }
+    });
+    setTimeout(() => {
+      ta.focus();
+      box.scrollIntoView({ block: "nearest" });
+    }, 20);
+  },
+
+  renameInline(lane, nm) {
+    if (!nm) nm = this.board.querySelector('.acr-lane[data-lane="' + lane.id + '"] .acr-lane-name');
+    if (!nm) return;
+    const inp = createEl("input", { type: "text", cls: "acr-lane-rename" });
+    inp.value = lane.name;
+    nm.replaceWith(inp);
+    let done = false;
+    const commit = async (keep) => {
+      if (done) return;
+      done = true;
+      const v = inp.value.trim().replace(/^#+\s*/, "");
+      if (keep && v && v !== lane.name) {
+        if (await this.stale()) return;
+        await this.renameList(lane, v);
+        await this.refresh();
+      } else inp.replaceWith(nm);
+    };
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") commit(true);
+      else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        commit(false);
+      }
+    });
+    inp.addEventListener("blur", () => commit(true));
+    setTimeout(() => {
+      inp.focus();
+      inp.select();
+    }, 20);
+  },
+
+  laneMenu(e, lane, nm) {
+    const { Menu } = require("obsidian");
+    const m = new Menu();
+    const lists = this.listMode();
+    if (lists && !lane.virtual) {
+      m.addItem((i) => i.setTitle(this.L("Переименовать", "Rename")).setIcon("pencil").onClick(() => this.renameInline(lane, nm)));
+      m.addItem((i) =>
+        i
+          .setTitle(this.L("Другой цвет", "Another colour"))
+          .setIcon("palette")
+          .onClick(async () => {
+            await this.cycleLaneColor(lane);
+            await this.refresh();
+          })
+      );
+    }
+    const done = this.tasks.filter((t) => !t.parent && t.lane === "done" && this.laneOf(t) === lane.id);
+    if (done.length && !this.isFolder())
+      m.addItem((i) =>
+        i
+          .setTitle(this.L("Убрать готовые в архив", "Archive done cards") + " · " + done.length)
+          .setIcon("archive")
+          .onClick(async () => {
+            done.forEach((t, k) => {
+              const c = this.cards.get(t.key);
+              if (c) setTimeout(() => this.fallAway(c.el), k * 70);
+            });
+            await this.archiveTasks(done);
+            setTimeout(() => this.refresh(), 380 + done.length * 70);
+          })
+      );
+    if (lists && !lane.virtual) {
+      m.addSeparator();
+      m.addItem((i) =>
+        i
+          .setTitle(this.L("Удалить список", "Delete the list"))
+          .setIcon("trash-2")
+          .onClick(async () => {
+            await this.deleteList(lane);
+            await this.refresh();
+          })
+      );
+    }
+    m.showAtMouseEvent(e);
+  },
+
+  cardMenu(e, t) {
+    e.preventDefault();
+    e.stopPropagation();
+    const { Menu } = require("obsidian");
+    const m = new Menu();
+    m.addItem((i) => i.setTitle(this.L("Открыть карточку", "Open the card")).setIcon("square-pen").onClick(() => this.openCard(t)));
+    const cur = this.laneOf(t);
+    const others = (this.lanes || []).filter((l) => l.id !== cur && !l.virtual);
+    if (others.length) m.addSeparator();
+    others.forEach((l) =>
+      m.addItem((i) =>
+        i
+          .setTitle("→ " + this.laneName(l))
+          .setIcon("arrow-right")
+          .onClick(async () => {
+            if (await this.moveCard(t, l.id, null)) await this.refresh();
+          })
+      )
+    );
+    if (!this.isFolder()) {
+      m.addSeparator();
+      const day = (n) => window.moment().add(n, "day").format("YYYY-MM-DD");
+      [
+        [this.L("Срок: сегодня", "Due: today"), day(0)],
+        [this.L("Срок: завтра", "Due: tomorrow"), day(1)],
+        [this.L("Срок: через неделю", "Due: in a week"), day(7)],
+      ].forEach(([n, d]) =>
+        m.addItem((i) =>
+          i
+            .setTitle(n)
+            .setIcon("calendar")
+            .onClick(async () => {
+              if (await this.stale()) return;
+              await this.setDue(t, d);
+              await this.refresh();
+            })
+        )
+      );
+      if (this.dueDays(t) != null)
+        m.addItem((i) =>
+          i
+            .setTitle(this.L("Убрать срок", "Clear the date"))
+            .setIcon("calendar-x")
+            .onClick(async () => {
+              if (await this.stale()) return;
+              await this.setDue(t, "");
+              await this.refresh();
+            })
+        );
+      m.addSeparator();
+      m.addItem((i) =>
+        i
+          .setTitle(this.L("В архив", "Archive"))
+          .setIcon("archive")
+          .onClick(async () => {
+            const c = this.cards.get(t.key);
+            if (c) this.fallAway(c.el);
+            await this.archiveTasks([t]);
+            setTimeout(() => this.refresh(), 420);
+          })
+      );
+      m.addItem((i) =>
+        i
+          .setTitle(this.L("Удалить", "Delete"))
+          .setIcon("trash-2")
+          .onClick(async () => {
+            if (await this.stale()) return;
+            const c = this.cards.get(t.key);
+            if (c) this.fallAway(c.el);
+            await this.deleteTask(t);
+            setTimeout(() => this.refresh(), 420);
+          })
+      );
+    }
+    m.showAtMouseEvent(e);
+  },
+
+  // ---------- search and filters ----------
+  buildFilterBar() {
+    if (!this.filterEl) {
+      this.filterEl = createDiv({ cls: "acr-filter" });
+      this.boardsEl.after(this.filterEl);
+    }
+    const f = this.filter || (this.filter = { q: "", labels: new Set(), due: "", hideDone: false });
+    const bar = this.filterEl;
+    bar.empty();
+    const q = bar.createEl("input", { type: "search", cls: "acr-search", placeholder: this.L("Найти карточку…", "Find a card…") });
+    q.value = f.q;
+    q.oninput = () => {
+      f.q = q.value.trim().toLowerCase();
+      this.applyFilter();
+    };
+    const count = new Map();
+    this.tasks.forEach((t) => t.tags.forEach((g) => count.set(g.toLowerCase(), (count.get(g.toLowerCase()) || 0) + 1)));
+    Array.from(count.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .forEach(([g]) => {
+        const c = bar.createEl("button", { cls: "acr-fchip" + (f.labels.has(g) ? " is-on" : ""), text: g.slice(1) });
+        c.style.setProperty("--acr-lc", this.labelColor(g));
+        c.onclick = () => {
+          f.labels.has(g) ? f.labels.delete(g) : f.labels.add(g);
+          this.buildFilterBar();
+          this.applyFilter();
+        };
+      });
+    const chip = (id, text) => {
+      const c = bar.createEl("button", { cls: "acr-fchip is-plain" + (f.due === id ? " is-on" : ""), text });
+      c.onclick = () => {
+        f.due = f.due === id ? "" : id;
+        this.buildFilterBar();
+        this.applyFilter();
+      };
+    };
+    if (this.tasks.some((t) => this.dueDays(t) != null)) {
+      chip("late", "📅 " + this.L("Просрочено", "Overdue"));
+      chip("soon", "⏳ " + this.L("Скоро", "Due soon"));
+    }
+    const hd = bar.createEl("button", { cls: "acr-fchip is-plain" + (f.hideDone ? " is-on" : ""), text: "✓ " + this.L("Скрыть готовые", "Hide done") });
+    hd.onclick = () => {
+      f.hideDone = !f.hideDone;
+      this.buildFilterBar();
+      this.applyFilter();
+    };
+    if (f.q || f.labels.size || f.due || f.hideDone) {
+      const clr = bar.createEl("button", { cls: "acr-fchip is-clear", text: "× " + this.L("Сбросить", "Clear") });
+      clr.onclick = () => {
+        this.filter = null;
+        this.buildFilterBar();
+        this.applyFilter();
+      };
+    }
+    const right = bar.createDiv({ cls: "acr-filter-right" });
+    if (this.archivedCount) {
+      const ar = right.createEl("button", { cls: "acr-fchip is-plain", text: "🗄 " + this.L("Архив", "Archive") + " · " + this.archivedCount });
+      ar.title = this.L("Показать архив в заметке", "Show the archive in the note");
+      ar.onclick = () => {
+        const a = this.archiveLine(this.lines);
+        if (a >= 0) this.jumpTo({ line: a });
+      };
+    }
+    if (!this.isFolder()) {
+      const seg = right.createDiv({ cls: "acr-seg" });
+      const lists = this.listMode();
+      [
+        ["status", this.L("По статусу", "By status")],
+        ["lists", this.L("Списки", "Lists")],
+      ].forEach(([id, text]) => {
+        const s = seg.createEl("button", { cls: (id === "lists") === lists ? "is-on" : "", text });
+        s.title = id === "lists" ? this.L("Колонки — заголовки «## » заметки", "Columns are the note's “## ” headings") : this.L("Колонки — состояние задачи [ ] [/] [>] [x]", "Columns are the task state [ ] [/] [>] [x]");
+        s.onclick = async () => {
+          if ((id === "lists") === lists) return;
+          const all = this.plugin.settings.boardModes || (this.plugin.settings.boardModes = {});
+          all[this.file.path] = id;
+          await this.plugin.saveSettings();
+          this.ropes.clear();
+          await this.refresh();
+        };
+      });
+    }
+  },
+  applyFilter() {
+    const f = this.filter;
+    const on = !!(f && (f.q || f.labels.size || f.due || f.hideDone));
+    this.board.toggleClass("is-filtering", on);
+    (this.cards || new Map()).forEach(({ el, t }) => {
+      let ok = true;
+      if (on) {
+        if (f.q && !(t.text + " " + t.tags.join(" ") + " " + (t.desc || "") + " " + (t.author || "")).toLowerCase().includes(f.q)) ok = false;
+        if (ok && f.labels.size && !t.tags.some((g) => f.labels.has(g.toLowerCase()))) ok = false;
+        if (ok && f.due) {
+          const d = this.dueDays(t);
+          if (d == null || t.lane === "done" || (f.due === "late" ? d >= 0 : d < 0 || d > 2)) ok = false;
+        }
+        if (ok && f.hideDone && t.lane === "done") ok = false;
+      }
+      el.toggleClass("is-dim", !ok);
+    });
+  },
+
+  // ---------- physics: sway on the pin ----------
+  kick(el, v) {
+    if (!el || !this.sway) return;
+    const s = this.sway.get(el) || { r: 0, v: 0 };
+    s.v = Math.max(-5, Math.min(5, s.v + v));
+    this.sway.set(el, s);
+  },
+  swayStep() {
+    if (!this.sway) return;
+    this.sway.forEach((s, el) => {
+      s.v += -s.r * 0.07;
+      s.v *= 0.9;
+      s.r = Math.max(-7, Math.min(7, s.r + s.v));
+      if (!el.isConnected || (Math.abs(s.r) < 0.03 && Math.abs(s.v) < 0.03)) {
+        el.style.rotate = "";
+        this.sway.delete(el);
+        return;
+      }
+      el.style.rotate = s.r.toFixed(2) + "deg";
+    });
+  },
+  nudgeAround(el, power) {
+    if (!el || !el.parentElement) return;
+    const sibs = Array.from(el.parentElement.querySelectorAll(".acr-card"));
+    const k = sibs.indexOf(el);
+    this.kick(el, power);
+    for (let d = 1; d <= 3; d++) {
+      setTimeout(() => {
+        this.kick(sibs[k - d], -power / (d + 0.6));
+        this.kick(sibs[k + d], power / (d + 0.6));
+      }, d * 55);
+    }
+  },
+  // an archived or deleted card comes off its pin and drops off the board
+  fallAway(el) {
+    const r = el.getBoundingClientRect();
+    const g = el.cloneNode(true);
+    g.addClass("acr-ghost", "is-falling");
+    g.style.width = r.width + "px";
+    g.style.setProperty("--acr-pin", getComputedStyle(el).getPropertyValue("--acr-pin"));
+    document.body.appendChild(g);
+    el.addClass("is-gone");
+    const P = { x: r.left, y: r.top, vx: (Math.random() - 0.5) * 5, vy: -5 - Math.random() * 2, rot: 0, vr: (Math.random() - 0.5) * 9, a: 1 };
+    const t0 = performance.now();
+    // a hidden window gets no frames: the ghost still goes away
+    setTimeout(() => g.remove(), 2700);
+    const tick = () => {
+      P.vy += 0.9;
+      P.x += P.vx;
+      P.y += P.vy;
+      P.rot += P.vr;
+      if (P.y > r.top + 120) P.a -= 0.05;
+      g.style.transform = `translate(${P.x}px, ${P.y}px) rotate(${P.rot}deg)`;
+      g.style.opacity = String(Math.max(0, P.a));
+      if (P.a > 0 && P.y < window.innerHeight + 60 && performance.now() - t0 < 2500) requestAnimationFrame(tick);
+      else g.remove();
+    };
+    tick();
+  },
+
+  // ---------- dragging a card: a slot opens where it will land ----------
+  startDrag(e, t, el) {
+    e.preventDefault();
+    const lists = this.listMode();
+    const r = el.getBoundingClientRect();
+    const st = { t, el, ghost: null, dx: e.clientX - r.left, dy: e.clientY - r.top, x: r.left, y: r.top, tx: r.left, ty: r.top, vx: 0, rot: 0, moved: false, slot: null, lane: null, beforeEl: null };
+    // sub-cards travel with their parent
+    const kidsEls = [];
+    if (lists) {
+      const inside = (x) => {
+        for (let p = x.parent; p; p = p.parent) if (p === t) return true;
+        return false;
+      };
+      this.tasks.forEach((x) => {
+        if (inside(x) && this.cards.has(x.key)) kidsEls.push(this.cards.get(x.key).el);
+      });
+    }
+    const lift = () => {
+      const ghost = el.cloneNode(true);
+      ghost.addClass("acr-ghost");
+      ghost.style.width = r.width + "px";
+      ghost.style.rotate = "";
+      ghost.style.setProperty("--acr-pin", getComputedStyle(el).getPropertyValue("--acr-pin"));
+      if (kidsEls.length) ghost.createSpan({ cls: "acr-ghost-n", text: "+" + kidsEls.length });
+      document.body.appendChild(ghost);
+      st.ghost = ghost;
+      st.h = r.height;
+      el.addClass("is-gone");
+      kidsEls.forEach((k) => k.addClass("is-gone"));
+      this.drag = st;
+      const tick = () => {
+        if (this.drag !== st) return;
+        const nx = st.x + (st.tx - st.x) * 0.35;
+        const ny = st.y + (st.ty - st.y) * 0.35;
+        st.vx = st.vx * 0.7 + (nx - st.x) * 0.3;
+        st.x = nx;
+        st.y = ny;
+        st.rot = Math.max(-14, Math.min(14, st.vx * 0.9));
+        ghost.style.transform = `translate(${st.x}px, ${st.y}px) rotate(${st.rot}deg) scale(1.04)`;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    };
+    const place = (ev) => {
+      const laneEl = Array.from(this.board.querySelectorAll(".acr-lane[data-lane]")).find((l) => {
+        const lr = l.getBoundingClientRect();
+        return ev.clientX >= lr.left && ev.clientX <= lr.right;
+      });
+      this.board.querySelectorAll(".acr-lane").forEach((l) => l.toggleClass("is-over", l === laneEl));
+      if (!laneEl || laneEl.hasClass("is-virtual")) {
+        if (st.slot) st.slot.remove();
+        st.lane = null;
+        return;
+      }
+      const listEl = laneEl.querySelector(".acr-list");
+      const cand = Array.from(listEl.querySelectorAll(".acr-card")).filter((c) => !c.hasClass("is-sub") && !c.hasClass("is-gone"));
+      const before = cand.find((c) => {
+        const cr = c.getBoundingClientRect();
+        return ev.clientY < cr.top + cr.height / 2;
+      });
+      if (!st.slot) {
+        st.slot = createDiv({ cls: "acr-slot" });
+        st.slot.style.setProperty("--acr-h", Math.min(st.h, 140) + "px");
+      }
+      const ref = before || listEl.querySelector(".acr-add-card, .acr-adder");
+      if (st.slot.parentElement !== listEl || st.slot.nextSibling !== ref) listEl.insertBefore(st.slot, ref || null);
+      st.lane = laneEl.dataset.lane;
+      st.beforeEl = before || null;
+    };
+    const move = (ev) => {
+      if (!st.moved && Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) > 4) {
+        st.moved = true;
+        lift();
+      }
+      if (!st.moved) return;
+      st.tx = ev.clientX - st.dx;
+      st.ty = ev.clientY - st.dy;
+      place(ev);
+    };
+    const up = async (ev) => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      if (!st.moved) {
+        this.openCard(t);
+        return;
+      }
+      this.board.querySelectorAll(".acr-lane").forEach((l) => l.removeClass("is-over"));
+      const ghost = st.ghost;
+      const target = st.lane || this.laneOf(t);
+      const before = st.beforeEl ? (Array.from(this.cards.values()).find((c) => c.el === st.beforeEl) || {}).t : null;
+      let changed = false;
+      try {
+        changed = await this.moveCard(t, target, before || null);
+      } catch (err) {
+        console.error(err);
+      }
+      if (st.slot) st.slot.remove();
+      if (changed) await this.refresh();
+      else {
+        el.removeClass("is-gone");
+        kidsEls.forEach((k) => k.removeClass("is-gone"));
+      }
+      // the slip flies home on a spring
+      const home = this.cards.get(t.key);
+      const hr = home ? home.el.getBoundingClientRect() : el.getBoundingClientRect();
+      if (home) home.el.addClass("is-lifted");
+      ghost.addClass("is-landing");
+      ghost.style.transform = `translate(${hr.left}px, ${hr.top}px) rotate(0deg) scale(1)`;
+      this.drag = null;
+      this.drag = { t, ghost };
+      setTimeout(() => {
+        if (this.drag && this.drag.ghost === ghost) this.drag = null;
+        ghost.remove();
+        if (!home) return;
+        home.el.removeClass("is-lifted");
+        home.el.addClass(changed ? "is-landed" : "is-wobble");
+        // the landing nudges the neighbours, strings tied to it get a kick
+        this.nudgeAround(home.el, (st.vx >= 0 ? 1 : -1) * (changed ? 4.5 : 2.5));
+        this.ropes.forEach((rp) => {
+          if (rp.a === t.key || rp.b === t.key) rp.p.forEach((p, i) => (p.ox -= Math.sin((i / rp.n) * Math.PI) * (changed ? 18 : 8)));
+        });
+        if (changed && home.t.lane === "done" && t.lane !== "done") {
+          home.el.addClass("is-stamp");
+          if (this.plugin.playTactileMicroFeedback) this.plugin.playTactileMicroFeedback("mine");
+        }
+      }, 360);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  },
+
+  // ---------- dragging a list: it hangs from the hand and swings like a pendulum ----------
+  startLaneDrag(e, lane, col) {
+    const r = col.getBoundingClientRect();
+    const st = { moved: false, ox: e.clientX - r.left, oy: e.clientY - r.top, px: e.clientX, py: e.clientY, vx: 0, th: 0, om: 0, ghost: null };
+    const start = Array.from(this.board.querySelectorAll(".acr-lane.is-list:not(.is-virtual)")).indexOf(col);
+    const flip = (fn) => {
+      const all = Array.from(this.board.querySelectorAll(".acr-lane"));
+      const was = new Map(all.map((l) => [l, l.getBoundingClientRect().left]));
+      fn();
+      all.forEach((l) => {
+        if (l === col) return;
+        const dx = was.get(l) - l.getBoundingClientRect().left;
+        if (!dx) return;
+        l.style.transition = "none";
+        l.style.transform = `translateX(${dx}px)`;
+        requestAnimationFrame(() => {
+          l.style.transition = "transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1)";
+          l.style.transform = "";
+        });
+      });
+    };
+    const lift = () => {
+      const g = col.cloneNode(true);
+      g.addClass("acr-lane-ghost");
+      g.style.width = r.width + "px";
+      g.style.height = r.height + "px";
+      g.style.transformOrigin = st.ox + "px " + st.oy + "px";
+      document.body.appendChild(g);
+      st.ghost = g;
+      col.addClass("is-hole");
+      let lx = st.px;
+      const tick = () => {
+        if (!st.ghost) return;
+        const vx = st.px - lx;
+        lx = st.px;
+        const ax = vx - st.vx;
+        st.vx = vx;
+        // a pendulum hanging from the hand: gravity pulls it straight, the hand's acceleration swings it
+        st.om += -0.045 * Math.sin(st.th) - ax * 0.006;
+        st.om *= 0.93;
+        st.th = Math.max(-0.38, Math.min(0.38, st.th + st.om));
+        g.style.transform = `translate(${st.px - st.ox}px, ${st.py - st.oy}px) rotate(${st.th}rad)`;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    };
+    const move = (ev) => {
+      st.px = ev.clientX;
+      st.py = ev.clientY;
+      if (!st.moved && Math.abs(ev.clientX - e.clientX) > 6) {
+        st.moved = true;
+        lift();
+      }
+      if (!st.moved) return;
+      const real = Array.from(this.board.querySelectorAll(".acr-lane.is-list:not(.is-virtual)")).filter((l) => l !== col);
+      const ref = real.find((l) => {
+        const lr = l.getBoundingClientRect();
+        return ev.clientX < lr.left + lr.width / 2;
+      });
+      const next = ref || this.board.querySelector(".acr-lane.is-new");
+      if (col.nextElementSibling !== next) flip(() => this.board.insertBefore(col, next));
+      // the board scrolls when the list is carried to its edge
+      const br = this.board.getBoundingClientRect();
+      if (ev.clientX > br.right - 60) this.board.scrollLeft += 18;
+      else if (ev.clientX < br.left + 60) this.board.scrollLeft -= 18;
+    };
+    const up = async () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      if (!st.moved) return;
+      const g = st.ghost;
+      const cr = col.getBoundingClientRect();
+      g.addClass("is-landing");
+      g.style.transform = `translate(${cr.left}px, ${cr.top}px) rotate(0rad)`;
+      st.ghost = null;
+      const order = Array.from(this.board.querySelectorAll(".acr-lane.is-list:not(.is-virtual)"));
+      const now = order.indexOf(col);
+      const nextEl = order[now + 1];
+      setTimeout(async () => {
+        g.remove();
+        col.removeClass("is-hole");
+        col.addClass("is-landed");
+        col.querySelectorAll(".acr-card").forEach((c, k) => setTimeout(() => this.kick(c, (k % 2 ? -1 : 1) * 3), k * 30));
+        if (now === start) return;
+        const beforeLane = nextEl ? this.lanes.find((l) => l.id === nextEl.dataset.lane) : null;
+        await this.moveList(lane, beforeLane);
+        this.ropes.clear();
+        await this.refresh();
+      }, 380);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  },
+
+  newBoardMenu(evt) {
+    const { Menu } = require("obsidian");
+    const m = new Menu();
+    m.addItem((i) =>
+      i
+        .setTitle(this.L("Новая доска со списками", "New board with lists"))
+        .setIcon("sticky-note")
+        .onClick(() =>
+          new AcrNameModal(this.app, this.L("Название доски", "Board name"), this.L("Например: Декабрь", "For example: December"), async (name) => {
+            const dir = "Boards";
+            if (!this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir);
+            let path = dir + "/" + name.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + ".md";
+            for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.md$/, " " + k + ".md");
+            const NL = String.fromCharCode(10);
+            const body = ["---", "board: true", "---", "", "## " + this.L("Сделать", "To do"), "", "## " + this.L("В работе", "Doing"), "", "## " + this.L("Готово", "Done"), ""].join(NL);
+            const f = await this.app.vault.create(path, body);
+            await new Promise((r) => setTimeout(r, 250));
+            await this.switchBoard({ kind: "note", path: f.path, name: f.basename });
+          }).open()
+        )
+    );
+    m.addItem((i) =>
+      i
+        .setTitle(this.L("Доска из папки (каждая заметка — карточка)", "Board from a folder (each note is a card)"))
+        .setIcon("folder-kanban")
+        .onClick(() =>
+          new AcrFolderModal(this.app, async (folder) => {
+            const list = this.plugin.settings.boards || (this.plugin.settings.boards = []);
+            const spec = { kind: "folder", path: folder.path, name: folder.name };
+            if (!list.some((b) => b.kind === "folder" && b.path === folder.path)) list.push(spec);
+            await this.switchBoard(spec);
+          }).open()
+        )
+    );
+    m.showAtMouseEvent(evt);
+  },
+});
+
+{
+  const P = AcrBoardModal.prototype;
+  const _parse = P.parse;
+  P.parse = async function () {
+    await _parse.call(this);
+    if (this.isFolder()) {
+      this.lanes = ACR_LANES.map((l) => Object.assign({}, l, { name: this.L(l.ru, l.en) }));
+      this.archivedCount = 0;
+      this.tasks.forEach((t) => (t.kidsDone = 0));
+      return;
+    }
+    this.annotate();
+  };
+  const _step = P.step;
+  P.step = function () {
+    _step.call(this);
+    this.swayStep();
+  };
+  const _quickAdd = P.quickAdd;
+  P.quickAdd = async function (value) {
+    if (this.listMode()) {
+      const first = (this.lanes || []).find((l) => !l.virtual);
+      if (first) return this.addCardTo(first, value);
+    }
+    return _quickAdd.call(this, value);
+  };
+  const _onOpen = P.onOpen;
+  P.onOpen = async function () {
+    await _onOpen.call(this);
+    const hint = this.contentEl.querySelector(".acr-hint");
+    if (hint)
+      hint.setText(
+        this.L(
+          "Клик — открыть карточку · тяните карточки и списки · правый клик — меню · клик по метке сворачивает метки · узелок ◉ — красная нить",
+          "Click opens a card · drag cards and lists · right-click for a menu · click a label to fold labels · the knot ◉ ties a red thread"
+        )
+      );
+    // the cursor brushing past a card makes it sway on its pin
+    let lx = null;
+    this.stage.addEventListener("pointermove", (e) => {
+      const dx = lx == null ? 0 : e.clientX - lx;
+      lx = e.clientX;
+      if (this.drag || e.buttons || !dx) return;
+      const c = e.target.closest && e.target.closest(".acr-card");
+      if (c) this.kick(c, Math.max(-1.1, Math.min(1.1, dx * 0.03)));
+    });
+    this.stage.addEventListener("pointerleave", () => (lx = null));
+  };
+  const _openCard = P.openCard;
+  P.openCard = function (t) {
+    _openCard.call(this, t);
+    const d = this.detailEl;
+    if (!d || this.isFolder()) return;
+    if (this.listMode()) {
+      const lane = (this.lanes || []).find((l) => l.id === t.list);
+      const k = d.querySelector(".acr-detail-kicker");
+      if (k && lane) k.setText(this.L("Карточка", "Card") + " · " + this.laneName(lane));
+      if (lane) d.style.setProperty("--acr-pin", lane.pin);
+    }
+    const ta = d.querySelector("textarea.acr-detail-text");
+    const labels = new Map(t.tags.map((g) => [g.toLowerCase(), g]));
+    ta.value = ta.value.replace(ACR_TAG_RE, "").replace(/\s{2,}/g, " ").trim();
+    const row = d.querySelector(".acr-detail-row");
+    const lh = createDiv({ cls: "acr-detail-sub", text: this.L("Метки", "Labels") });
+    const box = createDiv({ cls: "acr-detail-labels" });
+    row.after(lh, box);
+    const all = new Map();
+    this.tasks.forEach((x) => x.tags.forEach((g) => all.set(g.toLowerCase(), g)));
+    labels.forEach((g, k) => all.set(k, g));
+    const paint = () => {
+      box.empty();
+      all.forEach((g, k) => {
+        const c = box.createEl("button", { cls: "acr-lchip" + (labels.has(k) ? " is-on" : "") });
+        c.style.setProperty("--acr-lc", this.labelColor(k));
+        const dot = c.createSpan({ cls: "acr-ldot" });
+        dot.setAttr("aria-label", this.L("Другой цвет", "Another colour"));
+        c.createSpan({ text: g.slice(1) });
+        dot.onclick = async (e) => {
+          e.stopPropagation();
+          const map = this.plugin.settings.boardLabels || (this.plugin.settings.boardLabels = {});
+          const cur = ACR_LABEL_COLORS.indexOf(this.labelColor(k));
+          map[k] = (cur + 1) % ACR_LABEL_COLORS.length;
+          await this.plugin.saveSettings();
+          paint();
+          this.cards.forEach(({ el }) => el.querySelectorAll(".acr-label").forEach((s) => s.textContent.toLowerCase() === k.slice(1) && s.style.setProperty("--acr-lc", this.labelColor(k))));
+        };
+        c.onclick = () => {
+          labels.has(k) ? labels.delete(k) : labels.set(k, g);
+          c.toggleClass("is-on", labels.has(k));
+          c.addClass("is-pop");
+          setTimeout(() => c.removeClass("is-pop"), 300);
+        };
+      });
+      const inp = box.createEl("input", { type: "text", cls: "acr-detail-add acr-label-add", placeholder: "+ " + this.L("метка", "label") });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || !inp.value.trim()) return;
+        const g = "#" + inp.value.trim().replace(/^#+/, "").replace(/\s+/g, "-");
+        all.set(g.toLowerCase(), g);
+        labels.set(g.toLowerCase(), g);
+        paint();
+        setTimeout(() => box.querySelector(".acr-label-add").focus(), 20);
+      });
+    };
+    paint();
+    const dh = createDiv({ cls: "acr-detail-sub", text: this.L("Описание", "Description") });
+    const dta = createEl("textarea", { cls: "acr-detail-desc", placeholder: this.L("Подробности, ссылки, мысли…", "Details, links, thoughts…") });
+    dta.value = t.desc || "";
+    box.after(dh, dta);
+    const save = d.querySelector(".acr-detail-acts .mod-cta");
+    const date = d.querySelector('input[type="date"]');
+    save.onclick = async () => {
+      const txt = ta.value.replace(/\s*\n\s*/g, " ").trim();
+      if (!txt) return;
+      if (await this.stale()) return;
+      const tags = Array.from(labels.values()).map((g) => " " + g).join("");
+      await this.editLines((lines) => {
+        const m = lines[t.line] && lines[t.line].match(ACR_TASK_RE);
+        if (!m) return;
+        lines[t.line] = m[1] + m[2] + m[3] + m[4] + txt + tags + (date.value ? " 📅 " + date.value : "");
+        const ind = m[1] + "    ";
+        const nd = dta.value
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => ind + s);
+        lines.splice(t.line + 1, t.descN || 0, ...nd);
+      });
+      const nk = acrKey(txt);
+      if (nk !== t.key) {
+        this.links().forEach((pair) => pair.forEach((k, i) => k === t.key && (pair[i] = nk)));
+        await this.plugin.saveSettings();
+      }
+      this.closeDetail();
+      await this.refresh();
+      const c = this.cards.get(nk);
+      if (c) this.kick(c.el, 3);
+    };
+  };
+}
+
+// =========================================================================
 // 5.18.0: FOX PHYSICS. Grab the fox, swing her, throw her: she flies, bounces off the window edges,
 // squashes on landing and hops home to the dock. Tail and ears lag behind on springs, and they twitch
 // when the cursor rushes past.

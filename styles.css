@@ -18473,6 +18473,129 @@ svg.ac-fox.is-phys .fox-ear { transform-box: fill-box; transform-origin: 50% 100
 .acb-ch-kicker { font-family: Inter, sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #A0522D; }
 .acb-chapter .acb-ch-title { font-weight: 700; font-size: 34px; line-height: 1.15; margin: 8px 0 26px; }
 
+/* ---------- 5.21.0: lists, labels, filters, sway ---------- */
+.acr-card { transform-origin: 50% 3px; }
+.acr-card.is-gone { display: none; }
+.acr-card.is-dim { opacity: 0.16; filter: grayscale(0.7); }
+.acr-board.is-lists { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(250px, 284px); justify-content: start; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+.acr-board.is-lists::-webkit-scrollbar { height: 10px; }
+.acr-board.is-lists::-webkit-scrollbar-thumb { background: rgba(255, 244, 222, 0.45); border-radius: 99px; }
+.acr-lane.is-list .acr-lane-head { cursor: grab; user-select: none; }
+.acr-lane.is-list .acr-lane-pin { cursor: pointer; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.acr-lane.is-list .acr-lane-pin:hover { transform: scale(1.35); }
+.acr-lane-head { max-width: calc(100% - 12px); box-sizing: border-box; }
+.acr-lane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal.acr-modal button.acr-lane-more { width: 22px; height: 20px; padding: 0; margin-left: 2px; border: 0; border-radius: 5px; background: transparent; box-shadow: none; color: #8A6A44; font-size: 15px; line-height: 1; cursor: pointer; }
+.modal.acr-modal button.acr-lane-more:hover { background: rgba(160, 120, 70, 0.15); color: #3B2611; }
+input.acr-lane-rename { width: 150px; height: 24px; padding: 0 6px; border-radius: 4px; border: 1px solid rgba(120, 80, 40, 0.35); background: #FFFBF0; color: #2B1C0E; font-weight: 800; font-size: 13.5px; }
+.acr-lane.is-virtual .acr-lane-head { opacity: 0.85; font-style: italic; }
+.acr-lane.is-hole { background: rgba(60, 35, 10, 0.12); box-shadow: inset 0 0 0 2px rgba(255, 244, 222, 0.55); }
+.acr-lane.is-hole > * { visibility: hidden; }
+.acr-lane.is-landed { animation: acr-lane-land 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes acr-lane-land { 0% { transform: translateY(-10px) rotate(-1.5deg); } 60% { transform: translateY(2px) rotate(0.6deg); } }
+.acr-lane-ghost {
+  position: fixed !important; left: 0; top: 0; margin: 0 !important; z-index: 9998; pointer-events: none; box-sizing: border-box;
+  background: rgba(205, 164, 116, 0.94) !important; box-shadow: 0 40px 60px -24px rgba(30, 15, 5, 0.7), inset 0 0 0 2px rgba(255, 244, 222, 0.6) !important;
+}
+.acr-lane-ghost.is-landing { transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.acr-lane.is-new { background: transparent; box-shadow: none; padding-top: 14px; }
+.modal.acr-modal button.acr-new-list {
+  height: 44px; border-radius: 12px; border: 0; cursor: pointer; font-weight: 800; font-size: 14px;
+  background: rgba(255, 248, 234, 0.22); color: #FFF8EC; box-shadow: inset 0 0 0 2px rgba(255, 244, 222, 0.45); text-shadow: 0 1px 2px rgba(60, 30, 5, 0.5);
+}
+.modal.acr-modal button.acr-new-list:hover { background: rgba(255, 248, 234, 0.36); }
+input.acr-new-list-input { height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: #FFFCF4; color: #2B1C0E; font-weight: 700; box-shadow: 0 0 0 2px #C9262C; }
+
+/* adding a card at the bottom of a list */
+.acr-add-card { flex: none; margin-top: -4px; padding: 8px 10px; border-radius: 8px; color: rgba(255, 246, 229, 0.92); font-weight: 750; font-size: 13px; cursor: pointer; text-shadow: 0 1px 2px rgba(60, 30, 5, 0.55); }
+.acr-add-card:hover { background: rgba(255, 248, 234, 0.2); }
+.acr-adder { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.acr-adder textarea { min-height: 64px; resize: none; padding: 12px; border-radius: 3px; border: 0; background: #FFFDF7; color: #24180B; font-size: 13.5px; line-height: 1.45; box-shadow: 0 10px 18px -12px rgba(40, 20, 5, 0.75); }
+.acr-adder textarea:focus { outline: none; box-shadow: 0 10px 18px -12px rgba(40, 20, 5, 0.75), 0 0 0 2px #C9262C; }
+.acr-adder-row { display: flex; align-items: center; gap: 6px; }
+.modal.acr-modal button.acr-adder-x { width: 32px; height: 32px; padding: 0; border: 0; background: transparent; box-shadow: none; color: #FFF6E5; font-size: 20px; cursor: pointer; }
+
+/* the slot a dragged card will land in */
+.acr-slot {
+  flex: none; height: var(--acr-h, 60px); border-radius: 6px; box-sizing: border-box;
+  background: rgba(60, 35, 10, 0.16); box-shadow: inset 0 0 0 2px rgba(255, 244, 222, 0.6);
+  animation: acr-slot-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes acr-slot-in { from { height: 0; opacity: 0; } }
+.acr-list:has(.acr-slot) .acr-empty { display: none; }
+.acr-ghost-n { position: absolute; right: -8px; top: -8px; min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 99px; background: #3B2611; color: #FFF6E5; font-size: 12px; font-weight: 800; line-height: 24px; text-align: center; }
+.acr-ghost.is-falling { transition: none; }
+
+/* labels */
+.acr-labels { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 8px; }
+.acr-label {
+  min-width: 36px; height: 18px; padding: 0 8px; box-sizing: border-box; border-radius: 4px; cursor: pointer;
+  background: var(--acr-lc); color: color-mix(in srgb, var(--acr-lc) 22%, #101820); font-size: 11px; font-weight: 750; line-height: 18px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  transition: height 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), font-size 0.15s ease, padding 0.2s ease;
+}
+.acr-label:hover { filter: brightness(1.06) saturate(1.1); }
+.acr-board.is-compact .acr-label { height: 8px; min-width: 40px; padding: 0; font-size: 0; line-height: 8px; }
+.acr-card .acr-tag { display: none; }
+
+/* done, in lists */
+.acr-check {
+  position: absolute; right: 8px; top: 8px; width: 17px; height: 17px; box-sizing: border-box; border-radius: 50%; cursor: pointer;
+  border: 1.6px solid #A08868; background: #FFFDF7; opacity: 0; transform: scale(0.6); transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.acr-card:hover .acr-check { opacity: 1; transform: none; }
+.acr-card.is-done .acr-check { opacity: 1; transform: none; border-color: #17A08A; background: #17A08A; }
+.acr-card.is-done .acr-check::after { content: "✓"; position: absolute; inset: 0; color: #fff; font-size: 11px; font-weight: 900; line-height: 14px; text-align: center; }
+.acr-card:has(.acr-check) .acr-labels, .acr-card:has(.acr-check) .acr-card-text { padding-right: 18px; }
+.acr-card.is-done { background: #F6F3EA; }
+.acr-card.is-done .acr-card-text { color: #7A6A55; text-decoration: line-through; }
+.acr-card.is-stamp .acr-check, .acr-lane.is-done .acr-card.is-stamp::after { animation: acr-stamp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes acr-stamp { 0% { transform: scale(2.6) rotate(-30deg); opacity: 0; } 55% { transform: scale(0.85) rotate(-10deg); opacity: 1; } }
+
+.acr-desc-ic { font-size: 13px; font-weight: 800; color: #8A6A44; }
+.acr-kids.is-all { color: #17A08A; }
+
+/* search and filters */
+.acr-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.acr-filter input.acr-search {
+  width: 210px; height: 30px; padding: 0 12px; border-radius: 99px; border: 0; font-size: 13px;
+  background: rgba(255, 252, 244, 0.9); color: #2B1C0E; box-shadow: 0 4px 10px -8px rgba(40, 20, 5, 0.7);
+}
+.acr-filter input.acr-search:focus { outline: none; box-shadow: 0 0 0 2px #C9262C; }
+.modal.acr-modal button.acr-fchip {
+  height: 26px; padding: 0 10px 0 22px; border-radius: 99px; border: 0; cursor: pointer; position: relative; font-size: 12px; font-weight: 750;
+  background: rgba(255, 250, 238, 0.6); color: #3B2611; box-shadow: none;
+}
+.modal.acr-modal button.acr-fchip::before { content: ""; position: absolute; left: 8px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 3px; background: var(--acr-lc, #C9A57A); }
+.modal.acr-modal button.acr-fchip.is-plain { padding-left: 10px; }
+.modal.acr-modal button.acr-fchip.is-plain::before { display: none; }
+.modal.acr-modal button.acr-fchip:hover { background: rgba(255, 250, 238, 0.9); }
+.modal.acr-modal button.acr-fchip.is-on { background: #FFFCF4; box-shadow: 0 0 0 2px var(--acr-lc, #C9262C); }
+.modal.acr-modal button.acr-fchip.is-plain.is-on { box-shadow: 0 0 0 2px #C9262C; }
+.modal.acr-modal button.acr-fchip.is-clear { padding-left: 10px; background: #3B2611; color: #FFF6E5; }
+.modal.acr-modal button.acr-fchip.is-clear::before { display: none; }
+.acr-filter-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.acr-seg { display: flex; padding: 3px; border-radius: 99px; background: rgba(60, 35, 10, 0.28); }
+.modal.acr-modal .acr-seg button { height: 24px; padding: 0 12px; border-radius: 99px; border: 0; box-shadow: none; background: transparent; color: #FFF6E5; font-size: 12px; font-weight: 750; cursor: pointer; }
+.modal.acr-modal .acr-seg button.is-on { background: #FFFCF4; color: #3B2611; }
+
+/* labels and description in the card slip */
+.acr-detail-labels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.modal.acr-modal button.acr-lchip {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 6px; border-radius: 6px; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--acr-lc) 16%, #FFFDF7); color: #4A3520; font-size: 12px; font-weight: 750; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acr-lc) 50%, transparent);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s ease;
+}
+.modal.acr-modal button.acr-lchip.is-on { background: var(--acr-lc); color: color-mix(in srgb, var(--acr-lc) 22%, #101820); box-shadow: none; }
+.modal.acr-modal button.acr-lchip.is-pop { transform: scale(1.12) rotate(-2deg); }
+.acr-ldot { width: 14px; height: 14px; border-radius: 4px; background: var(--acr-lc); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7); }
+.acr-ldot:hover { transform: scale(1.25); }
+.acr-detail input.acr-label-add { width: 110px; height: 26px; }
+.acr-detail textarea.acr-detail-desc {
+  min-height: 70px; resize: vertical; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(120, 80, 40, 0.2); background: #FFFBF0;
+  font-size: 13.5px; line-height: 1.5; color: #24180B;
+}
+
 /* quote card window */
 .acq-modal { width: min(720px, 92vw); }
 .acq-preview { display: flex; justify-content: center; padding: 14px; margin-bottom: 14px; border-radius: 14px; background: var(--background-secondary); }
