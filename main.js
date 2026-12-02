@@ -25668,6 +25668,274 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
 });
 
+// =========================================================================
+// 5.18.0: FOX PHYSICS. Grab the fox, swing her, throw her: she flies, bounces off the window edges,
+// squashes on landing and hops home to the dock. Tail and ears lag behind on springs, and they twitch
+// when the cursor rushes past.
+// =========================================================================
+Object.assign(AlchemyFlowPlugin.prototype, {
+  setupFoxPhysics() {
+    const P = (this._foxPhys = {
+      x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, // body offset from home, in px
+      tail: 0, vtail: 0, ear: 0, vear: 0, // springs of the soft parts
+      sq: 1, vsq: 0, // squash
+      mode: "home", // home | held | fly | rest | hop
+      raf: 0, el: null,
+    });
+    const springStep = (k, d) => {
+      // tail and ears follow the body's sideways speed, late and wobbly
+      const drive = -P.vx * 0.9;
+      P.vtail += (drive * 1.6 - P.tail) * k;
+      P.vtail *= d;
+      P.tail += P.vtail;
+      P.vear += (drive - P.ear) * (k * 1.4);
+      P.vear *= d;
+      P.ear += P.vear;
+      P.vsq += (1 - P.sq) * 0.22;
+      P.vsq *= 0.72;
+      P.sq += P.vsq;
+    };
+    const apply = () => {
+      const el = P.el;
+      if (!el || !el.isConnected) return;
+      el.style.translate = `${P.x.toFixed(1)}px ${P.y.toFixed(1)}px`;
+      el.style.rotate = `${P.rot.toFixed(2)}deg`;
+      el.style.scale = `${(2 - P.sq).toFixed(3)} ${P.sq.toFixed(3)}`;
+      const tail = el.querySelector(".fox-tail");
+      if (tail) tail.style.rotate = `${Math.max(-40, Math.min(40, P.tail)).toFixed(2)}deg`;
+      el.querySelectorAll(".fox-ear").forEach((e, i) => (e.style.rotate = `${Math.max(-30, Math.min(30, P.ear * (i ? 1 : 0.8))).toFixed(2)}deg`));
+    };
+    const home = () => {
+      const host = P.el && P.el.parentElement;
+      if (!host) return null;
+      const r = host.getBoundingClientRect();
+      return r;
+    };
+    const stopLoop = () => {
+      cancelAnimationFrame(P.raf);
+      P.raf = 0;
+      const el = P.el;
+      if (el) {
+        el.classList.remove("is-phys");
+        ["translate", "rotate", "scale"].forEach((k) => (el.style[k] = ""));
+        const tail = el.querySelector(".fox-tail");
+        if (tail) tail.style.rotate = "";
+        el.querySelectorAll(".fox-ear").forEach((e) => (e.style.rotate = ""));
+      }
+      P.mode = "home";
+      P.x = P.y = P.vx = P.vy = P.rot = P.vr = P.tail = P.vtail = P.ear = P.vear = 0;
+      P.sq = 1;
+      P.vsq = 0;
+    };
+    const loop = () => {
+      P.raf = 0;
+      if (!P.el || !P.el.isConnected) return stopLoop();
+      const h = home();
+      if (!h) return stopLoop();
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const fw = P.el.getBoundingClientRect().width || 60;
+      if (P.mode === "held") {
+        // the body hangs from the cursor on a spring
+        const tx = P.px - (h.left + h.width / 2);
+        const ty = P.py - (h.top + h.height * 0.25);
+        P.vx += (tx - P.x) * 0.22;
+        P.vy += (ty - P.y) * 0.22 + 0.6;
+        P.vx *= 0.68;
+        P.vy *= 0.68;
+        P.x += P.vx;
+        P.y += P.vy;
+        P.vr += (Math.max(-32, Math.min(32, P.vx * 2.2)) - P.rot) * 0.18;
+        P.vr *= 0.7;
+        P.rot = Math.max(-40, Math.min(40, P.rot + P.vr));
+      } else if (P.mode === "fly") {
+        P.vy += 0.9;
+        P.vx *= 0.995;
+        P.x += P.vx;
+        P.y += P.vy;
+        P.rot += Math.max(-9, Math.min(9, P.vx * 0.6));
+        // the walls of the window
+        const cx = h.left + h.width / 2 + P.x;
+        const cy = h.top + h.height / 2 + P.y;
+        const half = fw / 2;
+        if (cx - half < 0 && P.vx < 0) {
+          P.x = half - (h.left + h.width / 2);
+          P.vx = -P.vx * 0.55;
+          P.sq = 0.86;
+          this.foxPlay && this.foxPlay("ears");
+        }
+        if (cx + half > W && P.vx > 0) {
+          P.x = W - half - (h.left + h.width / 2);
+          P.vx = -P.vx * 0.55;
+          P.sq = 0.86;
+        }
+        if (cy - half < 0 && P.vy < 0) {
+          P.y = half - (h.top + h.height / 2);
+          P.vy = -P.vy * 0.5;
+        }
+        const floor = H - (h.top + h.height / 2) - half * 0.9;
+        if (P.y > floor) {
+          P.y = floor;
+          if (Math.abs(P.vy) > 3) {
+            P.sq = Math.max(0.68, 1 - Math.abs(P.vy) * 0.018);
+            P.vy = -P.vy * 0.42;
+            P.vx *= 0.8;
+          } else {
+            P.vy = 0;
+            P.vx *= 0.82;
+          }
+          // land on her paws: rotation springs back to upright
+          const up = Math.round(P.rot / 360) * 360;
+          P.rot += (up - P.rot) * 0.35;
+          if (Math.abs(P.vx) < 0.3 && Math.abs(P.vy) < 0.5) {
+            P.rot = 0;
+            P.mode = "rest";
+            P.restAt = Date.now();
+            if (this.foxHappy) this.foxHappy(1400);
+            if (this.foxHearts) this.foxHearts(2);
+          }
+        }
+      } else if (P.mode === "rest") {
+        P.vx = 0;
+        if (Date.now() - P.restAt > 900) {
+          // hop home: a few arcs toward the dock
+          P.mode = "hop";
+          P.hop0 = { x: P.x, y: P.y };
+          P.hopT = 0;
+          P.hopN = Math.max(1, Math.min(4, Math.round(Math.hypot(P.x, P.y) / 260)));
+        }
+      } else if (P.mode === "hop") {
+        P.hopT += 0.022 / P.hopN;
+        const t = Math.min(1, P.hopT);
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const nx = P.hop0.x * (1 - e);
+        const ny = P.hop0.y * (1 - e);
+        const phase = (t * P.hopN) % 1;
+        const arc = Math.sin(phase * Math.PI) * Math.min(70, 30 + Math.hypot(P.hop0.x, P.hop0.y) * 0.05);
+        P.vx = nx - P.x;
+        P.x = nx;
+        P.y = ny - arc;
+        P.rot = P.vx * 1.5;
+        if (phase < 0.08 && t > 0.02) P.sq = 0.9;
+        if (t >= 1) {
+          P.sq = 0.84;
+          P.x = P.y = 0;
+          P.mode = "settle";
+          P.settleAt = Date.now();
+        }
+      } else if (P.mode === "settle") {
+        P.vx *= 0.8;
+        P.rot *= 0.8;
+        if (Date.now() - P.settleAt > 700) return stopLoop();
+      } else if (P.mode === "jiggle") {
+        P.vx *= 0.85;
+        if (Math.abs(P.vtail) + Math.abs(P.vear) + Math.abs(P.tail) + Math.abs(P.ear) < 0.3) return stopLoop();
+      }
+      springStep(0.12, 0.86);
+      apply();
+      P.raf = requestAnimationFrame(loop);
+    };
+    const start = () => {
+      if (P.el) P.el.classList.add("is-phys");
+      if (!P.raf) P.raf = requestAnimationFrame(loop);
+    };
+
+    // grab: a press on the fox that moves more than a few pixels becomes a carry, not a click
+    this.registerDomEvent(
+      document,
+      "pointerdown",
+      (e) => {
+        if (e.button !== 0 || !this.isFoxMode()) return;
+        const host = e.target.closest && e.target.closest(".ac-fox-host");
+        if (!host) return;
+        const svg = host.querySelector("svg.ac-fox");
+        if (!svg) return;
+        const sx = e.clientX;
+        const sy = e.clientY;
+        let held = false;
+        let last = [];
+        const move = (ev) => {
+          last.push({ x: ev.clientX, y: ev.clientY, t: performance.now() });
+          if (last.length > 6) last.shift();
+          if (!held && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
+            held = true;
+            if (P.el !== svg) stopLoop();
+            P.el = svg;
+            P.mode = "held";
+            document.body.classList.add("ac-fox-carrying");
+            this.foxPetEnd && this.foxPetEnd();
+            this.foxWake && this.foxWake();
+            this.foxPlay && this.foxPlay("ears");
+            start();
+          }
+          P.px = ev.clientX;
+          P.py = ev.clientY;
+        };
+        const up = (ev) => {
+          document.removeEventListener("pointermove", move, true);
+          document.removeEventListener("pointerup", up, true);
+          if (!held) return;
+          document.body.classList.remove("ac-fox-carrying");
+          // the throw speed from the last few pointer positions
+          const a = last[0];
+          const b = last[last.length - 1];
+          const dt = a && b && b.t > a.t ? (b.t - a.t) / 16.7 : 1;
+          P.vx = a && b ? Math.max(-60, Math.min(60, (b.x - a.x) / dt)) : 0;
+          P.vy = a && b ? Math.max(-60, Math.min(60, (b.y - a.y) / dt)) : 0;
+          P.mode = "fly";
+          // the click that follows a carry must not open the dock
+          const eat = (ce) => {
+            ce.stopPropagation();
+            ce.preventDefault();
+          };
+          document.addEventListener("click", eat, true);
+          setTimeout(() => document.removeEventListener("click", eat, true), 60);
+        };
+        document.addEventListener("pointermove", move, true);
+        document.addEventListener("pointerup", up, true);
+      },
+      true
+    );
+
+    // a cursor rushing past makes the ears and tail twitch
+    let lx = 0;
+    let ly = 0;
+    let lt = 0;
+    this.registerDomEvent(window, "pointermove", (e) => {
+      const now = performance.now();
+      const v = lt ? Math.hypot(e.clientX - lx, e.clientY - ly) / Math.max(1, now - lt) : 0;
+      lx = e.clientX;
+      ly = e.clientY;
+      lt = now;
+      if (P.mode !== "home" || v < 2.2 || !this.isFoxMode()) return;
+      const svg = this.foxEl;
+      if (!svg || !svg.isConnected) return;
+      const r = svg.getBoundingClientRect();
+      if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) > 220) return;
+      P.el = svg;
+      P.mode = "jiggle";
+      P.vtail += (e.clientX < r.left + r.width / 2 ? 1 : -1) * 6;
+      P.vear += (e.clientX < r.left + r.width / 2 ? 1 : -1) * 5;
+      start();
+    });
+    this.register(() => {
+      stopLoop();
+      document.body.classList.remove("ac-fox-carrying");
+    });
+  },
+});
+{
+  const _setupFox = AlchemyFlowPlugin.prototype.setupFox;
+  AlchemyFlowPlugin.prototype.setupFox = function () {
+    _setupFox.apply(this, arguments);
+    try {
+      this.setupFoxPhysics();
+    } catch (e) {
+      console.error("Alchemy Craft: fox physics", e);
+    }
+  };
+}
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */

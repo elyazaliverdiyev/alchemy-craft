@@ -18251,6 +18251,13 @@ canvas.acr-ropes { position: absolute; inset: 0; pointer-events: none; z-index: 
 @keyframes acr-land { 0% { transform: scale(1.06) rotate(-2deg); } 60% { transform: scale(0.98) rotate(1deg); } 100% { transform: rotate(var(--acr-tilt)); } }
 @keyframes acr-wobble { 25% { transform: rotate(2.5deg); } 50% { transform: rotate(-2deg); } 75% { transform: rotate(1deg); } }
 
+/* ---------- 5.18.0: fox physics ---------- */
+.artcraft-floating-dock.has-fox .ac-fox-host { cursor: grab; touch-action: none; }
+body.ac-fox-carrying, body.ac-fox-carrying * { cursor: grabbing !important; user-select: none !important; }
+svg.ac-fox.is-phys { transition: none !important; z-index: 10000; filter: drop-shadow(0 10px 10px rgba(40, 20, 5, 0.25)); }
+svg.ac-fox.is-phys .fox-tail { transform-box: fill-box; transform-origin: 85% 85%; }
+svg.ac-fox.is-phys .fox-ear { transform-box: fill-box; transform-origin: 50% 100%; }
+
 /* quote card window */
 .acq-modal { width: min(720px, 92vw); }
 .acq-preview { display: flex; justify-content: center; padding: 14px; margin-bottom: 14px; border-radius: 14px; background: var(--background-secondary); }
