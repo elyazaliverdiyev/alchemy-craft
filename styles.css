@@ -18712,6 +18712,89 @@ input.acr-new-list-input { height: 40px; padding: 0 12px; border-radius: 10px; b
   background: #3B7DD8; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap;
 }
 
+/* ---------- 5.24.0: the Path ---------- */
+.modal.acp-modal {
+  width: min(1180px, 94vw); height: min(86vh, calc(100vh - 80px)); max-height: calc(100vh - 80px); padding: 0; border: 0; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(ellipse at 0% 0%, #2E4A3F 0%, #1F3029 55%, #172520 100%); color: #F3EADB;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7);
+}
+.modal.acp-modal .modal-title { display: none; }
+.modal.acp-modal .modal-close-button { top: 18px; right: 22px; z-index: 5; color: #F3EADB; }
+.modal.acp-modal .modal-content.acp-root { height: 100%; padding: 0; overflow: hidden; }
+.acp-grid { height: 100%; display: grid; grid-template-columns: 330px 1fr; }
+.acp-left { padding: 30px 28px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: rgba(0, 0, 0, 0.16); overflow-y: auto; }
+.acp-kicker { align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #E9C46A; }
+.acp-level { align-self: flex-start; display: flex; align-items: center; gap: 12px; }
+.acp-level-n { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-size: 64px; font-weight: 700; line-height: 1; color: #F5C542; text-shadow: 0 4px 18px rgba(245, 197, 66, 0.35); }
+.acp-level-t { font-size: 15px; font-weight: 750; color: #F3EADB; }
+.acp-level-sub { font-size: 12.5px; font-weight: 600; color: rgba(243, 234, 219, 0.65); margin-top: 2px; }
+.acp-jar { position: relative; cursor: pointer; filter: drop-shadow(0 18px 20px rgba(0, 0, 0, 0.35)); }
+.acp-jar.is-shake { animation: acp-shake 0.45s ease; }
+@keyframes acp-shake { 20% { transform: rotate(-5deg) translateY(-6px); } 45% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
+.acp-jar-cap { position: absolute; left: 0; right: 0; bottom: -6px; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: rgba(243, 234, 219, 0.75); }
+.acp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 8px; }
+.acp-stat { padding: 10px 6px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); text-align: center; }
+.acp-stat-n { font-size: 20px; font-weight: 800; color: #F3EADB; }
+.acp-stat.is-hot .acp-stat-n { color: #FFB86B; }
+.acp-stat-t { font-size: 11px; font-weight: 650; color: rgba(243, 234, 219, 0.6); line-height: 1.25; margin-top: 2px; }
+.acp-days { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; width: 100%; height: 78px; padding: 0 4px; }
+.acp-day { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
+.acp-day-bar { width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; background: rgba(233, 196, 106, 0.45); transform-origin: bottom; animation: acp-grow 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.acp-day.is-today .acp-day-bar { background: #F5C542; }
+@keyframes acp-grow { from { transform: scaleY(0); } }
+.acp-day-l { font-size: 10.5px; font-weight: 700; color: rgba(243, 234, 219, 0.55); text-transform: uppercase; }
+.modal.acp-modal button.acp-review {
+  width: 100%; height: 44px; margin-top: auto; border-radius: 12px; border: 0; cursor: pointer; font-weight: 800; font-size: 14px;
+  background: #F5C542; color: #2A1E05; box-shadow: 0 10px 20px -12px rgba(245, 197, 66, 0.8);
+}
+.modal.acp-modal button.acp-review:hover { background: #FFD45C; }
+.modal.acp-modal button.acp-review.is-done { background: rgba(255, 255, 255, 0.08); color: #9FD9B8; box-shadow: none; }
+
+.acp-right { padding: 30px 34px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.acp-sec { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-size: 21px; font-weight: 650; color: #F3EADB; }
+.acp-sec:first-child { margin-top: 0; }
+.acp-sec-n { font-family: var(--font-interface); font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); color: rgba(243, 234, 219, 0.8); }
+.acp-list { display: flex; flex-direction: column; gap: 6px; }
+.acp-empty { padding: 12px 14px; border-radius: 12px; border: 1.5px dashed rgba(243, 234, 219, 0.2); font-size: 13px; line-height: 1.5; color: rgba(243, 234, 219, 0.65); }
+.acp-goal, .acp-task {
+  display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.06); transition: background 0.15s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+  animation: acp-row-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes acp-row-in { from { opacity: 0; transform: translateX(18px); } }
+.acp-goal:hover, .acp-task:hover { background: rgba(255, 255, 255, 0.1); transform: translateX(3px); }
+.acp-ring {
+  --acp-p: 0%; flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(#F5C542 var(--acp-p), rgba(255, 255, 255, 0.1) 0);
+}
+.acp-ring span { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #213830; font-size: 11.5px; font-weight: 800; color: #F5C542; }
+.acp-goal.is-done { opacity: 0.55; }
+.acp-goal-b, .acp-task-b { flex: 1; min-width: 0; }
+.acp-goal-t { font-size: 15px; font-weight: 700; color: #F3EADB; }
+.acp-goal-m, .acp-task-m { font-size: 12px; font-weight: 600; color: rgba(243, 234, 219, 0.55); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acp-task-t { font-size: 14.5px; font-weight: 650; color: #F3EADB; }
+.acp-task.is-late .acp-task-m { color: #FF8F80; }
+.acp-cb { flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(243, 234, 219, 0.45); transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; }
+.acp-cb:hover { border-color: #F5C542; transform: scale(1.12); }
+.acp-task.is-ticked .acp-cb { background: #2BB39A; border-color: #2BB39A; transform: scale(1.2); }
+.acp-task.is-ticked .acp-cb::after { content: "✓"; position: absolute; inset: 0; color: #fff; font-size: 12px; font-weight: 900; line-height: 18px; text-align: center; }
+.acp-task.is-ticked .acp-task-t { text-decoration: line-through; opacity: 0.6; }
+.acp-task.is-gone { opacity: 0; transform: translateX(40px) scale(0.96); max-height: 0; padding-top: 0; padding-bottom: 0; margin: 0; transition: all 0.4s ease; }
+.acp-entry { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 13px; }
+.acp-entry-t { flex: 1; min-width: 0; color: rgba(243, 234, 219, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acp-entry-m { flex: none; color: rgba(243, 234, 219, 0.5); font-size: 12px; }
+.modal.acp-modal button.acp-proof { height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(247, 147, 26, 0.18); color: #F7931A; box-shadow: none; font-size: 11px; cursor: pointer; }
+.acp-foot { display: flex; gap: 8px; margin-top: 14px; }
+.modal.acp-modal .acp-foot button { height: 34px; border-radius: 10px; border: 0; background: rgba(255, 255, 255, 0.1); color: #F3EADB; box-shadow: none; cursor: pointer; font-weight: 700; }
+.modal.acp-modal .acp-foot button.acp-foot-quiet { margin-left: auto; background: transparent; color: rgba(243, 234, 219, 0.45); font-weight: 600; }
+
+/* the week's review */
+.modal.acp-week-modal { width: min(620px, 92vw); }
+.acp-week-lead { color: var(--text-muted); font-size: 0.95em; margin-bottom: 10px; }
+.acp-week-q { margin: 14px 0 6px; font-weight: 750; }
+.acp-week-modal textarea.acp-week-a { width: 100%; min-height: 76px; resize: vertical; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.modal.acp-week-modal button.acp-week-go { width: 100%; height: 42px; margin-top: 16px; }
+
 /* quote card window */
 .acq-modal { width: min(720px, 92vw); }
 .acq-preview { display: flex; justify-content: center; padding: 14px; margin-bottom: 14px; border-radius: 14px; background: var(--background-secondary); }

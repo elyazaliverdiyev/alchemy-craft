@@ -7726,8 +7726,8 @@ class AlchemyFlowPlugin extends Plugin {
             </button>
             <button class="artcraft-craft-mini-btn is-quest-chain-btn" data-act="quest-chain" title="${
               i18n({
-                en: "Life RPG & Quest & Task Journal (365-Day Progress)",
-                ru: "Журнал целей и задач (365-дневный трекер)",
+                en: "Path: your goals, today's cards, the week's review, XP",
+                ru: "Путь: твои цели, карточки на сегодня, итог недели, XP",
                 zh: "Life RPG 与 SHA-256 任务区块链 (365天热力图与智能合约)",
                 ja: "Life RPG & SHA-256 クエストチェーン (365日ヒートマップ＆スマートコントラクト)",
                 es: "Life RPG y Cadena SHA-256 (Mapa de 365 días y Contrato Inteligente)",
@@ -7735,20 +7735,7 @@ class AlchemyFlowPlugin extends Plugin {
               }, this)
             }">
               ${sicraftIcon('chain')}
-              <span>${i18n({ en: "Quests", ru: "Квесты", zh: "任务链", ja: "クエスト", es: "Misiones", de: "Quests" }, this)} · L${safeNum(this.settings.lifeRpg && this.settings.lifeRpg.level, 1)}</span>
-            </button>
-            <button class="artcraft-craft-mini-btn is-bio-flow-btn" data-act="bio-flow" title="${
-              i18n({
-                en: "Focus Readiness & Cognitive Clarity",
-                ru: "Готовность к фокусу (Энергия и баланс)",
-                zh: "生物节律与心流指数 (认知能量与挑战平衡)",
-                ja: "バイオリズム＆フロー準備度 (認知エネルギーと難易度バランス)",
-                es: "Bio-Ritmo e Índice de Flujo (Energía cognitiva y equilibrio)",
-                de: "Bio-Rhythmus & Flow-Index (Kognitive Energie & Balance)"
-              }, this)
-            }">
-              ${sicraftIcon('pulse')}
-              <span>${i18n({ en: "Flow", ru: "Поток", zh: "心流", ja: "フロー", es: "Flujo", de: "Flow" }, this)} · ${safeNum(this.settings.bioFlow && this.settings.bioFlow.energy, 82)}%</span>
+              <span>${i18n({ en: "Path", ru: "Путь", zh: "Path", ja: "Path", es: "Camino", de: "Weg" }, this)} · L${safeNum(this.questLevel ? this.questLevel() : 1, 1)}</span>
             </button>
             <button class="artcraft-craft-mini-btn is-neural-brief-btn" data-act="neural-brief" title="${
               i18n({
@@ -7788,19 +7775,6 @@ class AlchemyFlowPlugin extends Plugin {
             }">
               ${sicraftIcon('sparkle')}
               <span>${i18n({ en: "Grain", ru: "Зерно", zh: "纸纹", ja: "紙粒", es: "Grano", de: "Korn" }, this)} ${safeNum(this.settings.paperGrain, 0)}%</span>
-            </button>
-            <button class="artcraft-craft-mini-btn is-creator-os-btn" data-act="creator-os" title="${
-              i18n({
-                en: "Creator Studio: @brand AI Context, APAG Post Builder, Kanban & Sketchpad",
-                ru: "Студия Автора: @brand для ИИ, посты APAG, Канбан задач и Скетчбук",
-                zh: "创作者工坊：@brand AI上下文、APAG写作、看板与手绘板",
-                ja: "クリエイタースタジオ：@brand AI、APAG作成、カンバン＆スケッチ",
-                es: "Estudio Creador: @brand IA, APAG, Kanban y Bocetos",
-                de: "Creator Studio: @brand KI, APAG, Kanban & Skizzenbuch"
-              }, this)
-            }">
-              ${sicraftIcon('bolt')}
-              <span>${i18n({ en: "Studio", ru: "Студия", zh: "工坊", ja: "スタジオ", es: "Estudio", de: "Studio" }, this)}</span>
             </button>
           </div>
         </div>
@@ -9151,10 +9125,8 @@ class AlchemyFlowPlugin extends Plugin {
         { act: "exlibris-png", icon: "camera", title: isRu ? "Экспорт Экслибриса (PNG)" : "Export Ex-Libris PNG" },
         { act: "wax-seal", icon: "stamp", title: isRu ? "Капсула времени (Сургуч)" : "Time Capsule Seal" },
         { act: "two-page", icon: "columns", title: isRu ? "Разворот на 2 страницы" : "2-Page Side-by-Side" },
-        { act: "quest-chain", icon: "chain", title: isRu ? "Журнал задач и целей" : "Task & Quest Journal" },
-        { act: "bio-flow", icon: "pulse", title: isRu ? "Готовность к фокусу" : "Focus Readiness" },
+        { act: "quest-chain", icon: "chain", title: isRu ? "Путь: цели и итог недели" : "Path: goals and the week" },
         { act: "sketchpad", icon: "palette", title: isRu ? "Рисование на полях" : "Margin Sketchpad" },
-        { act: "creator-os", icon: "bolt", title: isRu ? "Creator Studio & Канбан" : "Creator Studio & Kanban" },
         { act: "autopilot-bell", icon: "timer", title: isRu ? "Напоминание о фокусе" : "Mindful Check-In" },
         { act: "pro-test-drive", icon: "diamond", title: isRu ? "Тест-Драйв Pro (60 сек)" : "Pro Test-Drive (60s)" }
       ];
@@ -29073,6 +29045,579 @@ Object.assign(AcrBoardModal.prototype, {
     this.decorateLanes();
   };
 }
+
+
+// =========================================================================
+// 5.24.0: THE PATH. The quest journal becomes your own: goals are cards tagged #goal (#цель) with the
+// progress of their sub-tasks, "Today" gathers every card due today or late from all notes and boards,
+// the week ends with a short review written into a note. XP is a jar of coins that fall in with
+// physics; a click shakes the jar. The streak counts days on which you closed something.
+// =========================================================================
+const ACP_GOAL_RE = /^#(цель|цели|goal|goals)$/i;
+const acpNextDue = (raw) => {
+  const r = ((raw.match(ACR_REPEAT_RE) || [])[1] || "").toLowerCase();
+  const due = (raw.match(ACR_DUE_RE) || [])[1];
+  const d = due ? window.moment(due, "YYYY-MM-DD") : window.moment();
+  if (r === "day") d.add(1, "day");
+  else if (r === "week") d.add(1, "week");
+  else if (r === "month") d.add(1, "month");
+  else if (r === "year") d.add(1, "year");
+  else if (r === "weekday") {
+    d.add(1, "day");
+    while (d.day() === 0 || d.day() === 6) d.add(1, "day");
+  }
+  return d.format("YYYY-MM-DD");
+};
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // every task with a due date or a goal tag, from all notes
+  async pathTasks() {
+    const out = [];
+    const files = this.app.vault.getMarkdownFiles().filter((f) => {
+      const c = this.app.metadataCache.getFileCache(f);
+      return c && c.listItems && c.listItems.some((li) => li.task !== undefined);
+    });
+    for (const f of files.slice(0, 800)) {
+      let text = "";
+      try {
+        text = await this.app.vault.cachedRead(f);
+      } catch (_) {
+        continue;
+      }
+      const lines = text.split("\n");
+      let fence = false;
+      lines.forEach((ln, i) => {
+        if (/^\s*(```|~~~)/.test(ln)) fence = !fence;
+        if (fence) return;
+        const m = ln.match(ACR_TASK_RE);
+        if (!m) return;
+        const raw = m[5];
+        const tags = (raw.match(ACR_TAG_RE) || []).map((x) => x.toLowerCase());
+        const goal = tags.some((g) => ACP_GOAL_RE.test(g));
+        const due = (raw.match(ACR_DUE_RE) || [])[1] || "";
+        if (!goal && !due) return;
+        const base = acrInd(ln);
+        let j = i + 1;
+        let kids = 0;
+        let kd = 0;
+        while (j < lines.length && lines[j].trim() && acrInd(lines[j]) > base) {
+          const k = lines[j].match(ACR_TASK_RE);
+          if (k) {
+            kids++;
+            if (/[xX]/.test(k[3])) kd++;
+          }
+          j++;
+        }
+        out.push({
+          file: f,
+          line: i,
+          lineText: ln,
+          raw,
+          text: acrPlain(raw.replace(ACR_DUE_RE, "").replace(ACR_TAG_RE, "").replace(ACR_REPEAT_RE, "")) || raw,
+          goal,
+          due,
+          kids,
+          kd,
+          done: /[xX]/.test(m[3]),
+          cancelled: m[3] === "-",
+          rep: ((raw.match(ACR_REPEAT_RE) || [])[1] || "").toLowerCase(),
+        });
+      });
+    }
+    return out;
+  },
+  async pathTick(t) {
+    let ok = false;
+    await this.app.vault.process(t.file, (text) => {
+      const lines = text.split("\n");
+      if (lines[t.line] !== t.lineText) return text;
+      lines[t.line] = t.lineText.replace(ACR_TASK_RE, (_, a, b, c, d, e) => a + b + "x" + d + e);
+      // a repeating card brings the next one, above the finished one (the Tasks plugin way)
+      if (t.rep) {
+        const ind = t.lineText.match(/^\s*/)[0];
+        const next = ind + "- [ ] " + t.raw.replace(ACR_DUE_RE, "").trim() + " 📅 " + acpNextDue(t.raw);
+        lines.splice(t.line, 0, next);
+      }
+      ok = true;
+      return lines.join("\n");
+    });
+    if (!ok) return false;
+    try {
+      this.recordQuestActivity && this.recordQuestActivity("task", 1, t.file.path + "::" + t.raw);
+      await this.mineQuestBlock(t.text.slice(0, 110), 30, true);
+    } catch (_) {}
+    return true;
+  },
+  // days in a row on which something was closed
+  pathStreak() {
+    const days = new Set((this.settings.questBlockchain || []).filter((b) => b && b.timestamp).map((b) => window.moment(b.timestamp).format("YYYY-MM-DD")));
+    const d = window.moment();
+    if (!days.has(d.format("YYYY-MM-DD"))) d.subtract(1, "day");
+    let n = 0;
+    while (days.has(d.format("YYYY-MM-DD"))) {
+      n++;
+      d.subtract(1, "day");
+    }
+    return n;
+  },
+});
+
+class AcpWeekModal extends Modal {
+  constructor(app, plugin, stats, done) {
+    super(app);
+    this.plugin = plugin;
+    this.stats = stats;
+    this.done = done;
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  onOpen() {
+    this.modalEl.addClass("acp-week-modal");
+    this.titleEl.setText(this.L("Итог недели", "The week in review"));
+    const c = this.contentEl;
+    c.createDiv({ cls: "acp-week-lead", text: this.L("Три вопроса, пара минут. Ответы лягут заметкой в папку «Путь».", "Three questions, a couple of minutes. The answers go into a note in the “Path” folder.") });
+    const qs = [
+      [this.L("Что получилось на этой неделе?", "What went well this week?"), this.L("Даже мелочи считаются", "Small things count too")],
+      [this.L("Что мешало или забрало силы?", "What got in the way or drained you?"), this.L("Без оценок, просто заметь", "No judging, just notice")],
+      [this.L("Три главных дела на следующую неделю", "Three main things for next week"), this.L("По одному в строке — станут задачами", "One per line: they become tasks")],
+    ];
+    const tas = qs.map(([q, ph]) => {
+      c.createDiv({ cls: "acp-week-q", text: q });
+      const ta = c.createEl("textarea", { cls: "acp-week-a", placeholder: ph });
+      return ta;
+    });
+    const b = c.createEl("button", { cls: "mod-cta acp-week-go", text: this.L("Записать итог", "Save the review") });
+    b.onclick = async () => {
+      if (!tas.some((t) => t.value.trim())) return;
+      await this.done(tas.map((t) => t.value.trim()));
+      this.close();
+    };
+    setTimeout(() => tas[0].focus(), 40);
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class AcpPathModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  weekKey() {
+    return window.moment().format("GGGG-[W]WW");
+  }
+  reviewPath() {
+    return this.L("Путь/Итоги недели/", "Path/Weekly reviews/") + this.weekKey() + ".md";
+  }
+  async onOpen() {
+    this.modalEl.addClass("acp-modal");
+    this.titleEl.empty();
+    this.contentEl.addClass("acp-root");
+    await this.render();
+  }
+  onClose() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    this.contentEl.empty();
+  }
+  async render() {
+    const p = this.plugin;
+    const c = this.contentEl;
+    c.empty();
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    const xp = (p.settings.lifeRpg && p.settings.lifeRpg.xp) || 0;
+    const lvl = p.questLevel();
+    const inLevel = xp % 100;
+    const chain = (p.settings.questBlockchain || []).filter((b) => b && b.index > 0);
+    const weekStart = window.moment().startOf("isoWeek");
+    const week = chain.filter((b) => window.moment(b.timestamp).isSameOrAfter(weekStart));
+    const weekXp = week.reduce((s, b) => s + (Number(b.xp) || 0), 0);
+    const weekDone = week.filter((b) => !/^(Daily quest|Квест дня|Sketch|Скетч)/.test(String(b.quest))).length;
+    const streak = p.pathStreak();
+
+    const grid = c.createDiv({ cls: "acp-grid" });
+    // ---- left: the jar, the level, the week ----
+    const left = grid.createDiv({ cls: "acp-left" });
+    left.createDiv({ cls: "acp-kicker", text: this.L("Путь", "Path") });
+    const lv = left.createDiv({ cls: "acp-level" });
+    lv.createSpan({ cls: "acp-level-n", text: String(lvl) });
+    const lvt = lv.createDiv({ cls: "acp-level-t" });
+    lvt.createDiv({ text: this.L("уровень", "level") });
+    lvt.createDiv({ cls: "acp-level-sub", text: this.L("ещё " + (100 - inLevel) + " XP до " + (lvl + 1), (100 - inLevel) + " XP to " + (lvl + 1)) });
+    const jarWrap = left.createDiv({ cls: "acp-jar" });
+    this.canvas = jarWrap.createEl("canvas");
+    jarWrap.setAttr("aria-label", this.L("Встряхнуть банку", "Shake the jar"));
+    jarWrap.createDiv({ cls: "acp-jar-cap", text: inLevel + " / 100 XP" });
+    const stats = left.createDiv({ cls: "acp-stats" });
+    const stat = (n, t, cls) => {
+      const s = stats.createDiv({ cls: "acp-stat" + (cls ? " " + cls : "") });
+      s.createDiv({ cls: "acp-stat-n", text: String(n) });
+      s.createDiv({ cls: "acp-stat-t", text: t });
+    };
+    stat(streak ? "🔥 " + streak : "0", this.L("дней подряд", "days in a row"), streak ? "is-hot" : "");
+    stat(weekDone, this.L("закрыто за неделю", "closed this week"));
+    stat("+" + weekXp, this.L("XP за неделю", "XP this week"));
+    // seven days
+    const bars = left.createDiv({ cls: "acp-days" });
+    const counts = [];
+    for (let k = 6; k >= 0; k--) {
+      const d = window.moment().subtract(k, "day");
+      const key = d.format("YYYY-MM-DD");
+      counts.push([d, chain.filter((b) => window.moment(b.timestamp).format("YYYY-MM-DD") === key).length]);
+    }
+    const max = Math.max(1, ...counts.map((x) => x[1]));
+    counts.forEach(([d, n], k) => {
+      const col = bars.createDiv({ cls: "acp-day" + (k === 6 ? " is-today" : "") });
+      const bar = col.createDiv({ cls: "acp-day-bar" });
+      bar.style.height = Math.max(4, Math.round((n / max) * 54)) + "px";
+      bar.style.animationDelay = k * 50 + "ms";
+      if (n) bar.setAttr("aria-label", String(n));
+      col.createDiv({ cls: "acp-day-l", text: d.format("dd") });
+    });
+    // the week's review
+    const reviewed = !!this.app.vault.getAbstractFileByPath(this.reviewPath());
+    const rb = left.createEl("button", { cls: "acp-review" + (reviewed ? " is-done" : ""), text: reviewed ? "✓ " + this.L("Итог недели записан", "This week's review is saved") : "✍️ " + this.L("Итог недели · +50 XP", "Review the week · +50 XP") });
+    rb.onclick = () => (reviewed ? this.openFile(this.reviewPath()) : this.weekReview(weekDone, weekXp));
+
+    // ---- right: goals, today, journal ----
+    const right = grid.createDiv({ cls: "acp-right" });
+    const loading = right.createDiv({ cls: "acp-empty", text: this.L("Собираю твои цели и дела…", "Gathering your goals and cards…") });
+    this.startJar(inLevel);
+    const all = await p.pathTasks();
+    loading.remove();
+    const today = window.moment().startOf("day");
+    const goals = all.filter((t) => t.goal && !t.cancelled).sort((a, b) => a.done - b.done || (a.due || "9").localeCompare(b.due || "9"));
+    const dueNow = all.filter((t) => t.due && !t.done && !t.cancelled && !window.moment(t.due, "YYYY-MM-DD").isAfter(today)).sort((a, b) => a.due.localeCompare(b.due));
+    const soon = all.filter((t) => t.due && !t.done && !t.cancelled && window.moment(t.due, "YYYY-MM-DD").diff(today, "days") >= 1 && window.moment(t.due, "YYYY-MM-DD").diff(today, "days") <= 3).sort((a, b) => a.due.localeCompare(b.due));
+
+    const sec = (title, n) => {
+      const h = right.createDiv({ cls: "acp-sec" });
+      h.createSpan({ text: title });
+      if (n != null) h.createSpan({ cls: "acp-sec-n", text: String(n) });
+      return right.createDiv({ cls: "acp-list" });
+    };
+    // goals
+    const gl = sec("🎯 " + this.L("Цели", "Goals"), goals.filter((g) => !g.done).length);
+    if (!goals.length)
+      gl.createDiv({ cls: "acp-empty", text: this.L("Поставь метку #цель на карточку на доске — она появится здесь, а её подзадачи станут шагами с прогрессом.", "Put the #goal label on a card on a board: it shows up here, and its sub-tasks become steps with progress.") });
+    goals.slice(0, 8).forEach((g, k) => {
+      const row = gl.createDiv({ cls: "acp-goal" + (g.done ? " is-done" : "") });
+      row.style.animationDelay = k * 45 + "ms";
+      const pct = g.kids ? Math.round((g.kd / g.kids) * 100) : g.done ? 100 : 0;
+      const ring = row.createDiv({ cls: "acp-ring" });
+      ring.style.setProperty("--acp-p", pct + "%");
+      ring.createSpan({ text: g.done ? "✓" : pct + "%" });
+      const body = row.createDiv({ cls: "acp-goal-b" });
+      body.createDiv({ cls: "acp-goal-t", text: g.text });
+      body.createDiv({ cls: "acp-goal-m", text: (g.kids ? g.kd + " / " + g.kids + " " + this.L("шагов", "steps") : this.L("без шагов — добавь подзадачи", "no steps yet: add sub-tasks")) + (g.due ? " · 📅 " + window.moment(g.due, "YYYY-MM-DD").format("D MMM") : "") + " · " + g.file.basename });
+      row.onclick = () => this.openBoard(g);
+    });
+    // today
+    const tl = sec("☀️ " + this.L("Сегодня", "Today"), dueNow.length);
+    if (!dueNow.length) tl.createDiv({ cls: "acp-empty", text: this.L("На сегодня сроков нет. Срок ставится в карточке на доске (📅).", "Nothing is due today. A due date is set in a board card (📅).") });
+    const row = (t, list, k) => {
+      const days = window.moment(t.due, "YYYY-MM-DD").diff(today, "days");
+      const r = list.createDiv({ cls: "acp-task" + (days < 0 ? " is-late" : "") });
+      r.style.animationDelay = k * 40 + "ms";
+      const cb = r.createSpan({ cls: "acp-cb" });
+      const b = r.createDiv({ cls: "acp-task-b" });
+      b.createDiv({ cls: "acp-task-t", text: (t.rep ? "↻ " : "") + t.text });
+      b.createDiv({ cls: "acp-task-m", text: (days < 0 ? this.L("просрочено " + -days + " дн.", -days + " d late") : days === 0 ? this.L("сегодня", "today") : window.moment(t.due, "YYYY-MM-DD").format("dd, D MMM")) + " · " + t.file.basename });
+      cb.onclick = async (e) => {
+        e.stopPropagation();
+        if (r.hasClass("is-ticked")) return;
+        r.addClass("is-ticked");
+        const ok = await p.pathTick(t);
+        if (!ok) {
+          r.removeClass("is-ticked");
+          new Notice(this.L("Строка в заметке изменилась, обновляю.", "The line changed in the note, refreshing."));
+          return this.render();
+        }
+        this.dropCoins(6);
+        setTimeout(() => r.addClass("is-gone"), 450);
+      };
+      b.onclick = () => this.openBoard(t);
+    };
+    dueNow.slice(0, 12).forEach((t, k) => row(t, tl, k));
+    if (soon.length) {
+      const sl = sec("⏳ " + this.L("Скоро", "Soon"), soon.length);
+      soon.slice(0, 5).forEach((t, k) => row(t, sl, k));
+    }
+    // journal
+    const jl = sec("📜 " + this.L("Журнал", "Journal"));
+    const proofs = !!p.settings.pathProofs;
+    chain
+      .slice(-8)
+      .reverse()
+      .forEach((b) => {
+        const e = jl.createDiv({ cls: "acp-entry" });
+        e.createSpan({ cls: "acp-entry-t", text: b.quest });
+        e.createSpan({ cls: "acp-entry-m", text: window.moment(b.timestamp).fromNow() + " · +" + (Number(b.xp) || 0) });
+        if (proofs) {
+          const s = e.createEl("button", { cls: "acp-proof", text: b.proofAt ? "₿ ✓" : "₿" });
+          s.setAttr("aria-label", this.L("Закрепить в Bitcoin (OpenTimestamps)", "Anchor in Bitcoin (OpenTimestamps)"));
+          s.onclick = async () => {
+            if (b.proofAt) return b.proofPath && this.openFile(b.proofPath);
+            s.disabled = true;
+            try {
+              await p.stampJournalEntry(b);
+              new Notice(this.L("Отправлено в OpenTimestamps.", "Sent to OpenTimestamps."));
+              s.setText("₿ ✓");
+            } catch (_) {
+              s.disabled = false;
+              new Notice(this.L("OpenTimestamps недоступен.", "OpenTimestamps could not be reached."));
+            }
+          };
+        }
+      });
+    const foot = right.createDiv({ cls: "acp-foot" });
+    const share = foot.createEl("button", { text: "🖼 " + this.L("Карточка недели", "Week card") });
+    share.onclick = () => {
+      this.close();
+      p.exportShareCard && p.exportShareCard(7);
+    };
+    const pr = foot.createEl("button", { cls: "acp-foot-quiet", text: proofs ? this.L("Скрыть печати Bitcoin", "Hide Bitcoin seals") : this.L("Печати Bitcoin", "Bitcoin seals") });
+    pr.onclick = async () => {
+      p.settings.pathProofs = !proofs;
+      await p.saveSettings();
+      this.render();
+    };
+  }
+  openFile(path) {
+    this.close();
+    this.app.workspace.openLinkText(path, "", false);
+  }
+  openBoard(t) {
+    this.close();
+    const fm = (this.app.metadataCache.getFileCache(t.file) || {}).frontmatter || {};
+    if (fm.board === true || fm.board === "true" || fm["kanban-plugin"] != null) {
+      new AcrBoardModal(this.app, this.plugin, t.file).open();
+      return;
+    }
+    this.app.workspace.getLeaf(false).openFile(t.file, { eState: { line: t.line } });
+  }
+  weekReview(done, xp) {
+    new AcpWeekModal(this.app, this.plugin, { done, xp }, async ([good, bad, next]) => {
+      const p = this.plugin;
+      const path = this.reviewPath();
+      const dir = path.slice(0, path.lastIndexOf("/"));
+      const parts = dir.split("/");
+      for (let k = 1; k <= parts.length; k++) {
+        const d = parts.slice(0, k).join("/");
+        if (!this.app.vault.getAbstractFileByPath(d)) await this.app.vault.createFolder(d);
+      }
+      const NL = String.fromCharCode(10);
+      const para = (s) => (s ? s : "—");
+      const tasks = (next || "")
+        .split(NL)
+        .map((s) => s.replace(/^\s*[-*+]\s*(\[.\]\s*)?/, "").trim())
+        .filter(Boolean)
+        .map((s) => "- [ ] " + s);
+      const body = [
+        "---",
+        "type: week-review",
+        "week: " + this.weekKey(),
+        "---",
+        "# " + this.L("Итог недели ", "Week ") + this.weekKey(),
+        "",
+        "## " + this.L("Что получилось", "What went well"),
+        para(good),
+        "",
+        "## " + this.L("Что мешало", "What got in the way"),
+        para(bad),
+        "",
+        "## " + this.L("Главное на следующей неделе", "Main things for next week"),
+        tasks.length ? tasks.join(NL) : "—",
+        "",
+        "## " + this.L("Цифры", "Numbers"),
+        "- " + this.L("Закрыто: ", "Closed: ") + done,
+        "- XP: +" + xp,
+        "",
+      ].join(NL);
+      if (!this.app.vault.getAbstractFileByPath(path)) await this.app.vault.create(path, body);
+      try {
+        await p.mineQuestBlock(this.L("Итог недели ", "Week review ") + this.weekKey(), 50, true);
+      } catch (_) {}
+      await this.render();
+      this.dropCoins(10);
+    }).open();
+  }
+
+  // ---------- the jar: coins with weight ----------
+  startJar(inLevel) {
+    const cv = this.canvas;
+    const W = 220;
+    const H = 250;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    cv.style.width = W + "px";
+    cv.style.height = H + "px";
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const jar = { l: 30, r: W - 30, top: 46, bottom: H - 14 };
+    this.jar = jar;
+    this.coins = [];
+    this.queue = Math.min(50, Math.round(inLevel / 2));
+    const R = 11;
+    this.addCoin = () => {
+      const x = jar.l + R + Math.random() * (jar.r - jar.l - 2 * R);
+      this.coins.push({ x, y: -R - Math.random() * 20, ox: x + (Math.random() - 0.5) * 2, oy: -R - 22, r: R, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3 });
+    };
+    let t = 0;
+    cv.parentElement.onclick = () => {
+      // a shake: every coin jumps
+      this.coins.forEach((c) => {
+        c.oy = c.y + 4 + Math.random() * 6;
+        c.ox = c.x + (Math.random() - 0.5) * 6;
+        c.va += (Math.random() - 0.5) * 0.4;
+      });
+      cv.parentElement.removeClass("is-shake");
+      void cv.parentElement.offsetWidth;
+      cv.parentElement.addClass("is-shake");
+    };
+    const step = () => {
+      t++;
+      if (this.queue > 0 && t % 4 === 0) {
+        this.queue--;
+        this.addCoin();
+      }
+      const cs = this.coins;
+      cs.forEach((c) => {
+        const vx = (c.x - c.ox) * 0.99;
+        const vy = (c.y - c.oy) * 0.99;
+        c.ox = c.x;
+        c.oy = c.y;
+        c.x += vx;
+        c.y += vy + 0.45;
+        c.a += c.va;
+        c.va *= 0.97;
+      });
+      for (let it = 0; it < 4; it++) {
+        for (let i = 0; i < cs.length; i++) {
+          const a = cs[i];
+          for (let j = i + 1; j < cs.length; j++) {
+            const b = cs[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 0.01;
+            const min = a.r + b.r;
+            if (d < min) {
+              const push = (min - d) / 2;
+              const nx = dx / d;
+              const ny = dy / d;
+              a.x -= nx * push;
+              a.y -= ny * push;
+              b.x += nx * push;
+              b.y += ny * push;
+              a.va += nx * 0.02;
+              b.va -= nx * 0.02;
+            }
+          }
+        }
+        cs.forEach((c) => {
+          if (c.y > jar.bottom - c.r) {
+            c.y = jar.bottom - c.r;
+            // friction on the bottom
+            c.ox = c.x - (c.x - c.ox) * 0.6;
+          }
+          if (c.y > jar.top - 10) {
+            if (c.x < jar.l + c.r) c.x = jar.l + c.r;
+            if (c.x > jar.r - c.r) c.x = jar.r - c.r;
+          }
+        });
+      }
+    };
+    const draw = () => {
+      ctx.clearRect(0, 0, W, H);
+      // glass back
+      const g = ctx.createLinearGradient(jar.l, 0, jar.r, 0);
+      g.addColorStop(0, "rgba(255,255,255,0.10)");
+      g.addColorStop(0.5, "rgba(255,255,255,0.04)");
+      g.addColorStop(1, "rgba(255,255,255,0.14)");
+      ctx.fillStyle = g;
+      this.jarPath(ctx, jar);
+      ctx.fill();
+      // coins
+      this.coins.forEach((c) => {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.a);
+        const sq = 0.55 + 0.45 * Math.abs(Math.cos(c.a * 0.7));
+        ctx.scale(1, sq);
+        const cg = ctx.createRadialGradient(-3, -4, 1, 0, 0, c.r);
+        cg.addColorStop(0, "#FFF4B8");
+        cg.addColorStop(0.45, "#F5C542");
+        cg.addColorStop(1, "#B9831A");
+        ctx.beginPath();
+        ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+        ctx.fillStyle = cg;
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = "rgba(140, 90, 10, 0.8)";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, c.r - 3.5, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255, 240, 180, 0.7)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      });
+      // glass front: outline and a highlight
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      this.jarPath(ctx, jar);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(jar.l + 12, jar.top + 20);
+      ctx.lineTo(jar.l + 12, jar.bottom - 24);
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      // the rim
+      ctx.fillStyle = "#8A6A44";
+      ctx.fillRect(jar.l - 6, jar.top - 14, jar.r - jar.l + 12, 12);
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.fillRect(jar.l - 6, jar.top - 14, jar.r - jar.l + 12, 3);
+    };
+    this.running = true;
+    const loop = () => {
+      if (!this.running) return;
+      step();
+      draw();
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  jarPath(ctx, j) {
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(j.l, j.top);
+    ctx.lineTo(j.l, j.bottom - r);
+    ctx.quadraticCurveTo(j.l, j.bottom, j.l + r, j.bottom);
+    ctx.lineTo(j.r - r, j.bottom);
+    ctx.quadraticCurveTo(j.r, j.bottom, j.r, j.bottom - r);
+    ctx.lineTo(j.r, j.top);
+  }
+  dropCoins(n) {
+    if (!this.addCoin) return;
+    for (let k = 0; k < n; k++) setTimeout(() => this.running && this.addCoin(), k * 90);
+  }
+}
+
+AlchemyFlowPlugin.prototype.openQuestChainModal = function () {
+  if (this.playTactileMicroFeedback) this.playTactileMicroFeedback("tap");
+  new AcpPathModal(this.app, this).open();
+};
+// the generic daily quests (words, minutes) are retired: XP now comes from your own cards and goals
+AlchemyFlowPlugin.prototype.checkDailyQuests = function () {};
 
 
 module.exports = AlchemyFlowPlugin;
