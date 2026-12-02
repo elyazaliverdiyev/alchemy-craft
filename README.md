@@ -2,7 +2,14 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.19.0. MIT License.
+Version 5.20.0. MIT License.
+
+## What's new in 5.20.0
+
+- **A bookshelf.** Your books stand on wooden shelves as spines: colour, a big vertical title, the author at the foot. Hover lifts a book, a click pulls it out. Any note with an `author` property stands here (your reading list); books you made carry a ✦.
+- **Make a book from notes.** Take the links of a note (in their order) or a folder, give it a title, an author and a spine colour: a book note appears in `Books/` with its chapters and contents, and goes on the shelf.
+- **Read it as a book.** A cover, a contents page, chapters turned like pages (arrows or ← →). "As one note / PDF" puts the whole book into one note of embeds, ready for Obsidian's Export to PDF.
+- Commands: "Bookshelf: my books", "Make a book from notes". The Shelf button opens the new shelf.
 
 ## What's new in 5.19.0
 
