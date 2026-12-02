@@ -2,7 +2,11 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.17.0. MIT License.
+Version 5.18.0. MIT License.
+
+## What's new in 5.18.0
+
+- **The fox has a body now.** Grab her with the mouse and she hangs from the cursor on a spring, swaying, tail and ears lagging behind. Throw her: she flies, bounces off the window edges, squashes as she lands on her paws, smiles, and hops home to the dock. A cursor rushing past makes her ears and tail twitch.
 
 ## What's new in 5.17.0
 
