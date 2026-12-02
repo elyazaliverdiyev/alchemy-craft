@@ -1,13 +1,14 @@
 {
   "id": "artcraft-reader",
   "name": "Alchemy Craft",
-  "version": "5.9.1",
+  "version": "5.15.0",
   "minAppVersion": "1.5.0",
   "description": "Reading and focus studio: book-like note styles, a quest journal that turns your tasks and writing into XP, a focus timer with soundscapes, folder colours and shareable progress cards.",
   "author": "Elyaz Aliverdiyev",
   "authorUrl": "https://elyazaliverdiyev.github.io/alchemy-craft/",
   "isDesktopOnly": false,
   "fundingUrl": {
+    "Buy the fox a coffee (any amount)": "https://elyaz.gumroad.com/l/coffee",
     "Support the project (Pro, $4.99)": "https://elyazaliverdiyev.github.io/alchemy-craft/#panel-checkout",
     "Telegram (@StratAlchemy)": "https://t.me/StratAlchemy"
   }

@@ -2,7 +2,7 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.8.0. MIT License.
+Version 5.15.0. MIT License.
 
 ## What's new in 5.8.0
 
@@ -118,6 +118,17 @@ Pro can be bought with a card or PayPal on Gumroad, or paid in crypto. Crypto pa
 | Solana | USDT, USDC | `7vffsVxUZbBj3iLhagyaP8qCE7pKybYrxmnHX9xdCKCs` |
 
 The plugin never sends a payment by itself and never asks for a wallet, seed phrase or private key. It only reads a public transaction you paste and checks that it paid the chosen tier to one of the addresses above.
+
+**Every crypto address in the plugin code, disclosed.** Payment is always user-initiated: the addresses are shown only after you open the Pro window and pick crypto yourself. Besides the three wallets above, `main.js` contains only public addresses used to *verify* a pasted transaction; none of them receives money:
+
+| Address in `main.js` | What it is |
+|---|---|
+| `0x72926563fda0715b99c923c6dfabee7cf2afae69` | The same TRON wallet as above (`TLR1Qhnc…`), in the hex form the TRON API returns |
+| `0x55d398326f99059ff775485246999027b3197955` | USDT token contract on BNB Chain (not a wallet) |
+| `0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d` | USDC token contract on BNB Chain (not a wallet) |
+| `Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB` | USDT token mint on Solana (not a wallet) |
+| `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` | USDC token mint on Solana (not a wallet) |
+| `0xddf252ad…b3ef` | The standard ERC-20 `Transfer` event signature, used to read a transfer log (not an address) |
 
 ## Known limits
 
