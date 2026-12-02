@@ -23428,6 +23428,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       if (await ad.exists(p)) await ad.remove(p);
     }
     if (this.wallName() === name) await this.setWallpaper("");
+    if (typeof ACF_WALL_CATALOG !== "undefined" && ACF_WALL_CATALOG.some((w) => w.stem === acfStem(name))) await this.hideCatalogWallpaper(acfStem(name), true);
   },
 
   // ---------- side panels ----------
@@ -23883,13 +23884,125 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         };
       });
     });
+    // the catalog: pictures not downloaded yet
+    const cat = walls.createDiv({ cls: "acv-wall-cat" });
+    this.wallCatalog().then((items) => {
+      if (!cat.isConnected) return;
+      const hiddenN = (this.settings.flowWallHidden || []).length;
+      if (items.length || hiddenN) {
+        const head = cat.createDiv({ cls: "acv-walls-label", text: L("Ещё фоны · скачаются по клику", "More backgrounds · download on click") });
+        if (hiddenN) {
+          const back = head.createEl("button", { cls: "acv-wall-back", text: L("Вернуть скрытые (", "Show hidden (") + hiddenN + ")" });
+          back.onclick = async () => {
+            this.settings.flowWallHidden = [];
+            await this.saveSettings();
+            modal.render();
+          };
+        }
+      }
+      const g2 = cat.createDiv({ cls: "acv-wall-grid" });
+      items.forEach((w) => {
+        const tile = g2.createDiv({ cls: "acv-wall-tile is-remote" });
+        tile.style.backgroundImage = 'url("' + w.thumb + '")';
+        tile.title = w.stem;
+        tile.setAttr("role", "button");
+        tile.createSpan({ cls: "acv-wall-dl", text: "↓" });
+        tile.onclick = async () => {
+          if (tile.hasClass("is-loading")) return;
+          tile.addClass("is-loading");
+          try {
+            const name = await this.downloadWallpaper(w);
+            await pick(name);
+          } catch (e) {
+            tile.removeClass("is-loading");
+            new Notice(L("Не удалось скачать фон: ", "Could not download: ") + (e.message || e));
+          }
+        };
+        const del = tile.createEl("button", { cls: "acv-wall-del", text: "×" });
+        del.title = L("Скрыть этот фон", "Hide this background");
+        del.onclick = async (e) => {
+          e.stopPropagation();
+          await this.hideCatalogWallpaper(w.stem, true);
+          tile.remove();
+        };
+      });
+    });
     walls.createDiv({
       cls: "acv-walls-hint",
       text: L(
-        "Нажмите на фон, чтобы поставить его. × удаляет фон. «+ Добавить» принимает сразу несколько картинок.",
-        "Click a background to use it. × deletes it. \"+ Add\" takes several pictures at once."
+        "Нажмите на фон, чтобы поставить его. × удаляет или скрывает фон. «+ Добавить» принимает сразу несколько своих картинок. Фоны каталога — из открытого проекта Recordly.",
+        "Click a background to use it. × deletes or hides it. \"+ Add\" takes several of your own pictures at once. Catalog backgrounds come from the open-source Recordly project."
       ),
     });
+  },
+});
+
+// ---------- 5.16.0: the wallpaper catalog (open-source Recordly set, downloaded on click) ----------
+const ACF_WALL_SRC = {
+  m: "https://raw.githubusercontent.com/webadderallorg/Recordly/7cc810e880ee1529b725e4fdb420fdf072b634f5/public/wallpapers/",
+  o: "https://raw.githubusercontent.com/webadderallorg/Recordly/109ca3a13c362e969d9add25d1f93406c36dba2a/public/wallpapers/",
+  w: "https://raw.githubusercontent.com/webadderallorg/Recordly/b0297c58e444e3d0376e4b55de14539fc67b6215/public/wallpapers/",
+};
+const ACF_WALL_THUMBS = "https://raw.githubusercontent.com/elyazaliverdiyev/alchemy-craft/main/wallpapers/thumbs/";
+const ACF_WALL_CATALOG = [
+  "m:tahoe-light.jpg", "m:tahoe-dark.jpg", "m:sonoma-light.jpg", "m:sonoma-dark.jpg", "m:sonoma-clouds.jpg", "m:sonoma-evening.jpg",
+  "m:sonoma-horizon.jpg", "m:ventura.jpg", "m:ventura-dark.jpg", "m:sequoia-blue.jpg", "m:sequoia-blue-orange.jpg", "m:ipad-17-light.jpg",
+  "m:ipad-17-dark.jpg", "m:macos-hello-black.jpg", "m:windows-11-bloom.jpg", "m:golden-gate.jpg", "m:golden-gate-day-no-vignette.png",
+  "m:glassmorphism-3.jpg", "m:glassmorphism-4.jpg", "m:energy-17.jpg", "m:energy-19.jpg", "m:iridescent-9.jpg", "m:midnight-8.jpg",
+  "m:levels.jpg", "m:cityscape.jpg", "w:wallpaper1.jpg", "m:wallpaper2.jpg", "m:wallpaper3.jpg", "m:wallpaper4.jpg", "o:wallpaper7.jpg",
+  "o:wallpaper9.jpg", "m:wallpaper10.jpg", "o:wallpaper11.jpg", "o:wallpaper12.jpg", "o:wallpaper13.jpg", "o:wallpaper15.jpg",
+  "o:bluerays.jpeg", "o:cherrypop.jpg", "o:farmvalley.jpg", "o:lemonade.jpeg", "o:luisdelrio.jpg", "o:mountaintrees.jpg",
+].map((x) => {
+  const [k, file] = x.split(":");
+  const stem = file.replace(/\.[^.]+$/, "");
+  return { file, stem, url: ACF_WALL_SRC[k] + file, thumb: ACF_WALL_THUMBS + stem + ".jpg" };
+});
+const acfStem = (n) => n.replace(/\.[^.]+$/, "");
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // catalog pictures that are neither downloaded nor hidden by the user
+  async wallCatalog() {
+    const have = new Set((await this.listWallpapers()).map(acfStem));
+    const hidden = new Set(this.settings.flowWallHidden || []);
+    return ACF_WALL_CATALOG.filter((w) => !have.has(w.stem) && !hidden.has(w.stem));
+  },
+
+  // download one catalog picture, shrink big ones to 2560px, keep it in the wallpaper folder
+  async downloadWallpaper(w) {
+    const { requestUrl } = require("obsidian");
+    const res = await requestUrl({ url: w.url });
+    let buf = res.arrayBuffer;
+    if (buf.byteLength > 1200000 || /\.png$/i.test(w.file)) {
+      const url = URL.createObjectURL(new Blob([buf]));
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const k = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k);
+        c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
+        buf = await blob.arrayBuffer();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    const ad = this.app.vault.adapter;
+    const dir = this.wallDir();
+    if (!(await ad.exists(dir))) await ad.mkdir(dir);
+    const name = w.stem + ".jpg";
+    await ad.writeBinary(dir + "/" + name, buf);
+    return name;
+  },
+
+  async hideCatalogWallpaper(stem, hide) {
+    const h = new Set(this.settings.flowWallHidden || []);
+    if (hide) h.add(stem);
+    else h.delete(stem);
+    this.settings.flowWallHidden = Array.from(h);
+    await this.saveSettings();
   },
 });
 
@@ -24018,6 +24131,35 @@ function acmWrap(mid, color, note) {
     .join("\n");
 }
 
+// balance a range, take in highlights it touches (with their notes) and wrap it
+function acmChange(data, s, e, color, note) {
+  while (s < e && /\s/.test(data[s])) s++;
+  while (e > s && /\s/.test(data[e - 1])) e--;
+  if (e <= s) return null;
+  // whole words only, like a reader app
+  const wd = /[\p{L}\p{N}]/u;
+  while (s > 0 && wd.test(data[s - 1]) && wd.test(data[s])) s--;
+  while (e < data.length && wd.test(data[e]) && wd.test(data[e - 1])) e++;
+  [s, e] = acmBalance(data, s, e);
+  const notes = note ? [note] : [];
+  const ls = data.lastIndexOf(String.fromCharCode(10), s - 1) + 1;
+  let le = data.indexOf(String.fromCharCode(10), e);
+  if (le < 0) le = data.length;
+  let o = ls;
+  data.slice(ls, le).split(String.fromCharCode(10)).forEach((ln) => {
+    acmParseLine(ln).forEach((m) => {
+      const ms = o + m.start;
+      const me = o + m.end;
+      if (ms < e && me > s) {
+        s = Math.min(s, ms);
+        e = Math.max(e, me);
+        if (m.note && notes.indexOf(m.note) < 0) notes.push(m.note);
+      }
+    });
+    o += ln.length + 1;
+  });
+  return { s, e, text: acmWrap(data.slice(s, e), color, notes.join(" · ")) };
+}
 class AcmNoteModal extends Modal {
   constructor(app, plugin, value, done) {
     super(app);
@@ -24113,6 +24255,15 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       },
     });
     this.addCommand({
+      id: "quote-card",
+      name: "Quote card from the selected text",
+      callback: () => {
+        const ed = this.app.workspace.activeEditor && this.app.workspace.activeEditor.editor;
+        const t = (ed && ed.getSelection()) || String(window.getSelection() || "");
+        this.acmQuoteCard(acmPlain(t).trim(), null);
+      },
+    });
+    this.addCommand({
       id: "mark-export",
       name: "Collect highlights and notes into a summary note",
       checkCallback: (checking) => {
@@ -24155,36 +24306,122 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
   },
 
+  // what is under the selection or the click: reading view, Live Preview text, or a rendered block inside Live Preview
   acmMaybeShow(e) {
     if (this.settings.flowHighlights === false) return;
     const t = e && e.target && e.target.nodeType === 1 ? e.target : null;
     if (this.acmBar && t && this.acmBar.contains(t)) return;
     const ru = this.isRuUi();
     const sel = window.getSelection();
-    const blockOf = (n) => {
-      const x = n && (n.nodeType === 1 ? n : n.parentElement);
-      return x ? x.closest(".markdown-preview-view .markdown-preview-sizer > div") : null;
+    const elOf = (n) => (n ? (n.nodeType === 1 ? n : n.parentElement) : null);
+    const hasSel = sel && !sel.isCollapsed && sel.rangeCount && sel.toString().trim().length >= 2;
+    const anchor = hasSel ? elOf(sel.getRangeAt(0).startContainer) : t;
+    if (!anchor) return;
+    const leaf = this.app.workspace.getLeavesOfType("markdown").find((l) => (l.view.containerEl && l.view.containerEl.contains(anchor)));
+    if (!leaf || !leaf.view.file) return;
+    const view = leaf.view;
+    const file = view.file;
+    const inSource = !!anchor.closest(".markdown-source-view");
+    const embed = anchor.closest(".cm-embed-block");
+    const ed = view.editor;
+
+    // lines of a rendered block inside Live Preview (callout, table, ...)
+    const embedLines = (emb) => {
+      try {
+        const off = ed.cm.posAtDOM(emb);
+        let l0 = ed.offsetToPos(off).line;
+        const n = ed.lineCount();
+        let l1 = l0;
+        while (l1 + 1 < n && ed.getLine(l1 + 1).trim() !== "") l1++;
+        return [l0, l1];
+      } catch (_) {
+        return null;
+      }
     };
-    if (sel && !sel.isCollapsed && sel.rangeCount) {
+    // an existing highlight by its visible text inside lines l0..l1
+    const locate = (getLine, l0, l1, plain) => {
+      for (let li = l0; li <= l1; li++) {
+        const ms = acmParseLine(getLine(li));
+        for (let k = 0; k < ms.length; k++) if (acmPlain(ms[k].inner) === plain) return { line: li, k, m: ms[k] };
+      }
+      return null;
+    };
+
+    if (hasSel) {
       const range = sel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      const text = sel.toString();
+      if (inSource && !embed) {
+        if (!ed || !ed.somethingSelected()) return;
+        const from = ed.posToOffset(ed.getCursor("from"));
+        const to = ed.posToOffset(ed.getCursor("to"));
+        this.acmShow(rect, { mode: "ed", kind: "new", editor: ed, from, to });
+        return;
+      }
+      if (embed) {
+        const endEmbed = elOf(range.endContainer) && elOf(range.endContainer).closest(".cm-embed-block");
+        if (endEmbed !== embed) return this.acmShow(rect, { error: ru ? "Выделяйте в пределах одного блока" : "Select within one block" });
+        const ls = embedLines(embed);
+        if (!ls) return;
+        this.acmShow(rect, { mode: "ed", kind: "new", editor: ed, l0: ls[0], l1: ls[1], text });
+        return;
+      }
+      const blockOf = (n) => {
+        const x = elOf(n);
+        return x ? x.closest(".markdown-preview-view .markdown-preview-sizer > div") : null;
+      };
       const b0 = blockOf(range.startContainer);
       const b1 = blockOf(range.endContainer);
       if (!b0) return;
-      const text = sel.toString();
-      if (text.trim().length < 2) return;
-      const rect = range.getBoundingClientRect();
-      if (b0 !== b1) {
-        this.acmShow(rect, { error: ru ? "Выделяйте в пределах одного абзаца" : "Select within one paragraph" });
-        return;
-      }
-      this.acmShow(rect, { kind: "new", block: b0, text });
+      if (b0 !== b1) return this.acmShow(rect, { error: ru ? "Выделяйте в пределах одного абзаца" : "Select within one paragraph" });
+      const info = b0._acfCtx && b0._acfCtx.getSectionInfo(b0);
+      if (!info) return;
+      this.acmShow(rect, { mode: "file", kind: "new", file, l0: info.lineStart, l1: info.lineEnd, text });
       return;
     }
-    if (!t) return;
-    const pin = t.closest(".markdown-preview-view .acm-pin");
-    const mk = pin ? pin.previousElementSibling : t.closest(".markdown-preview-view mark[data-acm-k]");
-    if (!mk || !mk.matches("mark[data-acm-k]")) return;
-    this.acmShow(mk.getBoundingClientRect(), { kind: "old", mark: mk, block: blockOf(mk), note: !!pin });
+
+    // a click on an existing highlight
+    if (!t || (e && e.type !== "mouseup")) return;
+    const pin = t.closest(".acm-pin");
+    const mk = pin ? pin.previousElementSibling : t.closest("mark, .cm-highlight");
+    if (inSource && !embed) {
+      if (!ed || ed.somethingSelected()) return;
+      const c = ed.getCursor();
+      const ms = acmParseLine(ed.getLine(c.line));
+      const k = ms.findIndex((m) => m.start <= c.ch && c.ch <= m.end);
+      if (k < 0) return;
+      const m = ms[k];
+      const co = ed.cm.coordsAtPos(ed.posToOffset({ line: c.line, ch: m.start }));
+      const co2 = ed.cm.coordsAtPos(ed.posToOffset({ line: c.line, ch: m.end }));
+      if (!co) return;
+      const rect = { left: co.left, top: co.top, bottom: co.bottom, width: co2 && co2.top === co.top ? co2.left - co.left : 0 };
+      this.acmShow(rect, { mode: "ed", kind: "old", editor: ed, line: c.line, k, color: m.color, noteText: m.note, inner: m.inner, openNote: !!pin });
+      return;
+    }
+    if (!mk || mk.classList.contains("artcraft-key-mark")) return;
+    const plain = acmPlain(mk.textContent);
+    if (embed) {
+      const ls = embedLines(embed);
+      const hit = ls && locate((i) => ed.getLine(i), ls[0], ls[1], plain);
+      if (!hit) return;
+      this.acmShow(mk.getBoundingClientRect(), { mode: "ed", kind: "old", editor: ed, line: hit.line, k: hit.k, color: hit.m.color, noteText: hit.m.note, inner: hit.m.inner, openNote: !!pin });
+      return;
+    }
+    if (!mk.matches("mark[data-acm-k]")) return;
+    const block = mk.closest(".markdown-preview-sizer > div");
+    const info = block && block._acfCtx && block._acfCtx.getSectionInfo(block);
+    if (!info) return;
+    this.acmShow(mk.getBoundingClientRect(), {
+      mode: "file",
+      kind: "old",
+      file,
+      line: info.lineStart + Number(mk.dataset.acmRel),
+      k: Number(mk.dataset.acmK),
+      color: mk.dataset.acmColor,
+      noteText: pin ? pin.dataset.note || "" : mk.nextElementSibling && mk.nextElementSibling.matches(".acm-pin") ? mk.nextElementSibling.dataset.note || "" : "",
+      inner: plain,
+      openNote: !!pin,
+    });
   },
 
   acmHide() {
@@ -24197,10 +24434,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (!bar) return;
     const bw = bar.offsetWidth;
     const bh = bar.offsetHeight;
-    let x = rect.left + rect.width / 2 - bw / 2;
+    let x = rect.left + (rect.width || 0) / 2 - bw / 2;
     x = Math.max(8, Math.min(window.innerWidth - bw - 8, x));
-    let y = rect.top - bh - 10;
-    if (y < 8) y = Math.min(window.innerHeight - bh - 8, rect.bottom + 10);
+    let y = rect.top - bh - 12;
+    if (y < 8) y = Math.min(window.innerHeight - bh - 8, rect.bottom + 12);
     bar.style.left = Math.round(x) + "px";
     bar.style.top = Math.round(y) + "px";
   },
@@ -24215,35 +24452,52 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
     st.rect = rect;
     if (st.error) {
+      bar.addClass("is-msg");
       bar.createSpan({ cls: "acm-bar-msg", text: st.error });
     } else {
-      const curColor = st.kind === "old" ? st.mark.dataset.acmColor : "";
+      const dots = bar.createDiv({ cls: "acm-dots" });
       ACM_COLORS.forEach(([c, a, b]) => {
-        const btn = bar.createEl("button", { cls: "acm-dot acm-dot-" + c + (c === curColor ? " is-on" : "") });
+        const btn = dots.createEl("button", { cls: "acm-dot acm-dot-" + c + (c === st.color ? " is-on" : "") });
+        btn.createSpan({ cls: "acm-dot-tip", text: L(a, b) });
         btn.setAttr("aria-label", L(a, b));
         btn.onclick = () => this.acmDo(st, c);
       });
       bar.createSpan({ cls: "acm-bar-sep" });
-      const nb = bar.createEl("button", { cls: "acm-bar-btn", text: "💬" });
-      nb.setAttr("aria-label", L("Заметка на полях", "Margin note"));
-      nb.onclick = () => this.acmNoteEditor(st);
-      if (st.kind === "old") {
-        const rm = bar.createEl("button", { cls: "acm-bar-btn", text: "⌫" });
-        rm.setAttr("aria-label", L("Убрать выделение", "Remove highlight"));
-        rm.onclick = () => this.acmDo(st, null);
-      }
+      const tool = (icon, label, fn, cls) => {
+        const b = bar.createEl("button", { cls: "acm-bar-btn " + (cls || "") });
+        try {
+          require("obsidian").setIcon(b.createSpan({ cls: "acm-bar-ic" }), icon);
+        } catch (_) {}
+        b.createSpan({ cls: "acm-bar-lb", text: label });
+        b.onclick = fn;
+        return b;
+      };
+      tool("message-square-plus", st.noteText ? L("Заметка", "Note") : L("Заметка", "Note"), () => this.acmNoteEditor(st));
+      if (typeof this.acmQuoteCard === "function")
+        tool("image", L("Карточка", "Card"), () => {
+          const q = st.kind === "new" ? this.acmSelText(st) : st.inner;
+          this.acmHide();
+          this.acmQuoteCard(q, st);
+        });
+      if (st.kind === "old") tool("eraser", "", () => this.acmDo(st, null), "is-icon");
     }
     this.acmPlace(rect);
-    if (st.note) this.acmNoteEditor(st);
+    if (st.openNote) this.acmNoteEditor(st);
     if (st.error) setTimeout(() => this.acmBar === bar && this.acmHide(), 2200);
+  },
+
+  // the visible text a new selection covers
+  acmSelText(st) {
+    if (st.text) return acmPlain(st.text).trim();
+    if (st.editor && st.from != null) return acmPlain(st.editor.getValue().slice(st.from, st.to)).trim();
+    return "";
   },
 
   acmNoteEditor(st) {
     const ru = this.isRuUi();
     const bar = this.acmBar;
     if (!bar) return;
-    const pin = st.kind === "old" && st.mark.nextElementSibling && st.mark.nextElementSibling.matches(".acm-pin") ? st.mark.nextElementSibling : null;
-    const old = pin ? pin.dataset.note || "" : "";
+    const old = st.noteText || "";
     bar.empty();
     bar.addClass("is-editing");
     const ta = bar.createEl("textarea", { cls: "acm-note-input" });
@@ -24268,71 +24522,67 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     setTimeout(() => ta.focus(), 20);
   },
 
-  acmCtx(st) {
-    const ru = this.isRuUi();
-    const leaf = st.block && this.app.workspace.getLeavesOfType("markdown").find((l) => l.view.contentEl.contains(st.block));
-    const info = st.block && st.block._acfCtx && st.block._acfCtx.getSectionInfo(st.block);
-    if (!leaf || !leaf.view.file || !info) {
-      new (require("obsidian").Notice)(ru ? "Не получилось: откройте заметку заново и попробуйте ещё раз." : "Could not do it: reopen the note and try again.");
-      return null;
-    }
-    return { file: leaf.view.file, l0: info.lineStart, l1: info.lineEnd };
-  },
-
   // color: a colour to (re)paint, null to remove, undefined to keep; note: a new note, "" to delete, undefined to keep
   async acmDo(st, color, note) {
-    const ctx = this.acmCtx(st);
     this.acmHide();
-    if (!ctx) return;
     const ru = this.isRuUi();
-    if (st.kind === "new") {
-      const ok = await this.acmApplySelection(ctx.file, ctx.l0, ctx.l1, st.text, color || "yellow", note || "");
-      const sel = window.getSelection();
-      if (sel) sel.removeAllRanges();
-      if (!ok)
-        new (require("obsidian").Notice)(
-          ru
-            ? "Не нашёл этот текст в заметке. Выделите кусок без ссылок или сделайте это в режиме редактирования командой «Highlight»."
-            : "Could not find this text in the note. Select a piece without links, or use the Highlight commands in the editor."
-        );
+    const notFound = () =>
+      new (require("obsidian").Notice)(
+        ru
+          ? "Не нашёл этот текст в заметке. Выделите кусок поменьше, без ссылок."
+          : "Could not find this text in the note. Select a smaller piece, without links."
+      );
+    const edit = (m) => (color === null ? m.inner : acmBuild(color || m.color, m.inner, note === undefined ? m.note : note));
+    if (st.mode === "ed") {
+      const ed = st.editor;
+      if (st.kind === "old") {
+        const m = acmParseLine(ed.getLine(st.line))[st.k];
+        if (m) ed.replaceRange(edit(m), { line: st.line, ch: m.start }, { line: st.line, ch: m.end });
+        return;
+      }
+      const data = ed.getValue();
+      let s = st.from;
+      let e = st.to;
+      if (s == null) {
+        const segStart = ed.posToOffset({ line: st.l0, ch: 0 });
+        const segEnd = ed.posToOffset({ line: st.l1, ch: ed.getLine(st.l1).length });
+        const f = acmFind(data.slice(segStart, segEnd), st.text);
+        if (!f) return notFound();
+        s = segStart + f.start;
+        e = segStart + f.end;
+      }
+      const ch = acmChange(data, s, e, color || "yellow", note || "");
+      if (!ch) return;
+      ed.replaceRange(ch.text, ed.offsetToPos(ch.s), ed.offsetToPos(ch.e));
+      const w = window.getSelection();
+      if (w) w.removeAllRanges();
       return;
     }
-    const line = ctx.l0 + Number(st.mark.dataset.acmRel);
-    const k = Number(st.mark.dataset.acmK);
-    await this.acmEdit(ctx.file, line, k, (m) => (color === null ? m.inner : acmBuild(color || m.color, m.inner, note === undefined ? m.note : note)));
+    if (st.kind === "new") {
+      const ok = await this.acmApplySelection(st.file, st.l0, st.l1, st.text, color || "yellow", note || "");
+      const w = window.getSelection();
+      if (w) w.removeAllRanges();
+      if (!ok) notFound();
+      return;
+    }
+    await this.acmEdit(st.file, st.line, st.k, edit);
   },
 
   async acmApplySelection(file, l0, l1, text, color, note) {
     let ok = false;
     await this.app.vault.process(file, (data) => {
       const lines = data.split("\n");
-      const off = [];
-      let o = 0;
-      lines.forEach((ln) => {
-        off.push(o);
-        o += ln.length + 1;
-      });
       if (l0 >= lines.length) return data;
-      const segStart = off[l0];
-      const segEnd = l1 + 1 < lines.length ? off[l1 + 1] - 1 : data.length;
-      const f = acmFind(data.slice(segStart, segEnd), text);
+      let segStart = 0;
+      for (let i = 0; i < l0; i++) segStart += lines[i].length + 1;
+      let segEnd = segStart;
+      for (let i = l0; i <= Math.min(l1, lines.length - 1); i++) segEnd += lines[i].length + 1;
+      const f = acmFind(data.slice(segStart, Math.min(segEnd, data.length)), text);
       if (!f) return data;
-      let [s, e] = acmBalance(data, segStart + f.start, segStart + f.end);
-      // a selection that touches existing highlights takes them in, with their notes
-      const notes = note ? [note] : [];
-      for (let li = l0; li <= Math.min(l1, lines.length - 1); li++) {
-        acmParseLine(lines[li]).forEach((m) => {
-          const ms = off[li] + m.start;
-          const me = off[li] + m.end;
-          if (ms < e && me > s) {
-            s = Math.min(s, ms);
-            e = Math.max(e, me);
-            if (m.note && notes.indexOf(m.note) < 0) notes.push(m.note);
-          }
-        });
-      }
+      const ch = acmChange(data, segStart + f.start, segStart + f.end, color, note);
+      if (!ch) return data;
       ok = true;
-      return data.slice(0, s) + acmWrap(data.slice(s, e), color, notes.join(" · ")) + data.slice(e);
+      return data.slice(0, ch.s) + ch.text + data.slice(ch.e);
     });
     return ok;
   },
@@ -24385,8 +24635,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       r.noteList.createDiv({
         cls: "acm-empty",
         text: L(
-          "Выделите текст мышкой в режиме чтения: появятся цвета и 💬. Всё выделенное соберётся здесь.",
-          "Select text in reading view: colours and 💬 appear. Everything you mark gathers here."
+          "Выделите текст мышкой: появятся цвета, заметка и карточка цитаты. Всё выделенное соберётся здесь.",
+          "Select text with the mouse: colours, a note and a quote card appear. Everything you mark gathers here."
         ),
       });
     }
@@ -24491,6 +24741,238 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
 });
 
+
+// ---------- 5.16.0: quote cards, a picture of one passage to share ----------
+const ACQ_FORMATS = [
+  ["square", 1080, 1080, "1:1"],
+  ["story", 1080, 1920, "9:16"],
+  ["wide", 1600, 900, "16:9"],
+];
+const ACQ_HUES = { yellow: "#FFD60A", green: "#34C759", blue: "#0A84FF", purple: "#AF52DE" };
+
+function acqWrap(ctx, text, maxW) {
+  const out = [];
+  text.split(/\n+/).forEach((para) => {
+    let line = "";
+    para.split(/\s+/).forEach((w) => {
+      if (!w) return;
+      const t = line ? line + " " + w : w;
+      if (ctx.measureText(t).width <= maxW || !line) line = t;
+      else {
+        out.push(line);
+        line = w;
+      }
+    });
+    if (line) out.push(line);
+  });
+  return out;
+}
+
+function acqRound(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+class AcqCardModal extends Modal {
+  constructor(app, plugin, quote, source, color) {
+    super(app);
+    this.plugin = plugin;
+    this.quote = quote;
+    this.source = source;
+    this.color = color || "yellow";
+    this.fmt = plugin.settings.acqFormat || "square";
+    this.bg = plugin.settings.acqBg || "wall";
+    this.img = null;
+  }
+  async loadWall() {
+    const name = this.plugin.wallName && this.plugin.wallName();
+    if (!name) return null;
+    try {
+      const bin = await this.app.vault.adapter.readBinary(this.plugin.wallDir() + "/" + name);
+      const url = URL.createObjectURL(new Blob([bin]));
+      const im = new Image();
+      await new Promise((ok, no) => {
+        im.onload = ok;
+        im.onerror = no;
+        im.src = url;
+      });
+      return im;
+    } catch (_) {
+      return null;
+    }
+  }
+  draw() {
+    const [, W, H] = ACQ_FORMATS.find((f) => f[0] === this.fmt) || ACQ_FORMATS[0];
+    const cv = this.canvas;
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext("2d");
+    const hue = ACQ_HUES[this.color] || ACQ_HUES.yellow;
+    const dark = this.bg === "night";
+    // background
+    if (this.bg === "wall" && this.img) {
+      const s = Math.max(W / this.img.width, H / this.img.height);
+      const iw = this.img.width * s;
+      const ih = this.img.height * s;
+      ctx.drawImage(this.img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, "rgba(0,0,0,0.10)");
+      g.addColorStop(1, "rgba(0,0,0,0.32)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    } else if (dark) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, "#1C1B22");
+      g.addColorStop(1, "#2B2433");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, "#F6F0E4");
+      g.addColorStop(1, "#EADFCB");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      const glow = ctx.createRadialGradient(W * 0.8, H * 0.15, 0, W * 0.8, H * 0.15, W * 0.7);
+      glow.addColorStop(0, hue + "55");
+      glow.addColorStop(1, hue + "00");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+    }
+    // the card
+    const pad = Math.round(Math.min(W, H) * 0.08);
+    const cw = W - pad * 2;
+    const inner = Math.round(cw * 0.09);
+    const serif = '"Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif';
+    const sans = 'Inter, "Segoe UI", system-ui, sans-serif';
+    let size = Math.round(W * 0.062);
+    let lines;
+    const maxH = H - pad * 2 - inner * 2 - W * 0.2;
+    for (;;) {
+      ctx.font = `500 ${size}px ${serif}`;
+      lines = acqWrap(ctx, "“" + this.quote + "”", cw - inner * 2);
+      if (lines.length * size * 1.38 <= maxH || size <= 26) break;
+      size -= 2;
+    }
+    const lh = size * 1.38;
+    const textH = lines.length * lh;
+    const ch = Math.round(inner * 1.7 + textH + W * 0.085);
+    const cx = pad;
+    const cy = Math.round((H - ch) / 2);
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.28)";
+    ctx.shadowBlur = W * 0.05;
+    ctx.shadowOffsetY = W * 0.015;
+    acqRound(ctx, cx, cy, cw, ch, W * 0.035);
+    ctx.fillStyle = dark ? "rgba(28,27,34,0.92)" : "rgba(255,253,248,0.94)";
+    ctx.fill();
+    ctx.restore();
+    // accent bar
+    acqRound(ctx, cx + inner, cy + inner * 0.62, W * 0.09, W * 0.012, W * 0.006);
+    ctx.fillStyle = hue;
+    ctx.fill();
+    // quote
+    ctx.fillStyle = dark ? "#F3EFE8" : "#1F1D1A";
+    ctx.font = `500 ${size}px ${serif}`;
+    ctx.textBaseline = "top";
+    lines.forEach((ln, i) => ctx.fillText(ln, cx + inner, cy + inner + i * lh));
+    // source and mark
+    const fy = cy + inner + textH + W * 0.05;
+    ctx.font = `600 ${Math.round(W * 0.024)}px ${sans}`;
+    ctx.fillStyle = dark ? "rgba(243,239,232,0.72)" : "rgba(31,29,26,0.62)";
+    const src = "— " + this.source;
+    let s2 = src;
+    while (ctx.measureText(s2).width > cw - inner * 2 - W * 0.22 && s2.length > 4) s2 = s2.slice(0, -2);
+    ctx.fillText(s2 === src ? src : s2 + "…", cx + inner, fy);
+    ctx.font = `700 ${Math.round(W * 0.019)}px ${sans}`;
+    ctx.fillStyle = dark ? "rgba(243,239,232,0.5)" : "rgba(31,29,26,0.42)";
+    ctx.textAlign = "right";
+    ctx.fillText("✦ Alchemy Craft", cx + cw - inner, fy + W * 0.004);
+    ctx.textAlign = "left";
+  }
+  blob() {
+    return new Promise((r) => this.canvas.toBlob(r, "image/png"));
+  }
+  async onOpen() {
+    const ru = this.plugin.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    this.modalEl.addClass("acq-modal");
+    this.titleEl.setText(L("Карточка цитаты", "Quote card"));
+    const c = this.contentEl;
+    const wrap = c.createDiv({ cls: "acq-preview" });
+    this.canvas = wrap.createEl("canvas");
+    const row = (label) => {
+      const r = c.createDiv({ cls: "acq-row" });
+      r.createSpan({ cls: "acq-label", text: label });
+      return r.createDiv({ cls: "acq-opts" });
+    };
+    const seg = (box, items, cur, set) => {
+      const btns = items.map(([id, text]) => {
+        const b = box.createEl("button", { cls: "acq-opt" + (id === cur() ? " is-on" : ""), text });
+        b.onclick = async () => {
+          set(id);
+          btns.forEach((x) => x.removeClass("is-on"));
+          b.addClass("is-on");
+          this.draw();
+          await this.plugin.saveSettings();
+        };
+        return b;
+      });
+    };
+    seg(row(L("Формат", "Format")), ACQ_FORMATS.map((f) => [f[0], f[3]]), () => this.fmt, (v) => (this.fmt = this.plugin.settings.acqFormat = v));
+    const bgs = [["paper", L("Бумага", "Paper")], ["night", L("Ночь", "Night")]];
+    this.img = await this.loadWall();
+    if (this.img) bgs.unshift(["wall", L("Мои обои", "My wallpaper")]);
+    else if (this.bg === "wall") this.bg = "paper";
+    seg(row(L("Фон", "Background")), bgs, () => this.bg, (v) => (this.bg = this.plugin.settings.acqBg = v));
+    const hueBox = row(L("Цвет", "Colour"));
+    hueBox.addClass("acq-hues");
+    seg(hueBox, Object.keys(ACQ_HUES).map((k) => [k, "●"]), () => this.color, (v) => (this.color = v));
+    hueBox.querySelectorAll(".acq-opt").forEach((b, i) => b.style.setProperty("color", Object.values(ACQ_HUES)[i]));
+    const act = c.createDiv({ cls: "acq-actions" });
+    const copy = act.createEl("button", { cls: "mod-cta", text: L("Скопировать картинку", "Copy image") });
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": await this.blob() })]);
+        new Notice(L("Картинка в буфере обмена, вставляйте куда угодно", "Image copied, paste it anywhere"));
+      } catch (e) {
+        new Notice(L("Не удалось скопировать: ", "Could not copy: ") + e.message);
+      }
+    };
+    const save = act.createEl("button", { text: L("Сохранить в хранилище", "Save to vault") });
+    save.onclick = async () => {
+      const buf = await (await this.blob()).arrayBuffer();
+      const src = this.app.workspace.getActiveFile();
+      const name = "quote-" + window.moment().format("YYYYMMDD-HHmmss") + ".png";
+      const path = await this.app.fileManager.getAvailablePathForAttachment(name, src ? src.path : "");
+      await this.app.vault.createBinary(path, buf);
+      new Notice(L("Сохранено: ", "Saved: ") + path);
+    };
+    this.draw();
+    // fonts may arrive a moment later
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => this.draw());
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  acmQuoteCard(quote, st) {
+    const ru = this.isRuUi();
+    if (!quote || quote.length < 2) {
+      new Notice(ru ? "Выделите фразу для карточки" : "Select a phrase for the card");
+      return;
+    }
+    const f = (st && st.file) || this.app.workspace.getActiveFile();
+    const source = f ? f.basename.replace(/^[^\p{L}\p{N}]+/u, "").trim() : "";
+    new AcqCardModal(this.app, this, quote.length > 600 ? quote.slice(0, 600) + "…" : quote, source, st && st.color).open();
+  },
+});
 
 module.exports = AlchemyFlowPlugin;
 
