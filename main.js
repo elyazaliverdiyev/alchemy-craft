@@ -14840,7 +14840,7 @@ class AlchemyFlowPlugin extends Plugin {
         const btnRow = body.createDiv({ cls: "pro-hub-btn-row" });
         const btnShelf = btnRow.createEl("button", { cls: "artcraft-pay-action-btn is-soft" });
         btnShelf.innerHTML = `<span class="svg-inline-icon">${sicraftIcon('shelf')}</span><span>${isRu ? "Открыть Полку Классики" : "Open Classics Shelf"}</span>`;
-        btnShelf.onclick = () => new ClassicsBookshelfModal(this.app, this).open();
+        btnShelf.onclick = () => (this.plugin && this.plugin.openBookshelf ? this.plugin.openBookshelf() : this.openBookshelf ? this.openBookshelf() : new ClassicsBookshelfModal(this.app, this).open());
 
         const btnTour = btnRow.createEl("button", { cls: "artcraft-pay-action-btn is-soft" });
         btnTour.innerHTML = `<span class="svg-inline-icon">${sicraftIcon('spark')}</span><span>${isRu ? "Открыть Тур-Песочницу" : "Open Interactive Tour"}</span>`;
@@ -26478,6 +26478,393 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     } catch (e) {
       console.error("Alchemy Craft: fox physics", e);
     }
+  };
+}
+
+// =========================================================================
+// 5.20.0: THE BOOKSHELF AND "MAKE A BOOK"
+// Books stand on a wooden shelf as spines: colour, a big vertical title, the author at the foot.
+// A book is a note with `book: true` and a list of chapters (made by "Make a book" from a folder or
+// from the links of a note), or any note with an `author` property (your reading list).
+// A book opens as a book: a cover, a contents page and chapters you turn like pages.
+// =========================================================================
+const ACB_COLORS = ["#F5F1E8", "#F07B2B", "#2F6FD6", "#F2F0EA", "#FFE11A", "#A9D8F2", "#6A3FB5", "#141414", "#E8603C", "#17A08A", "#C9262C", "#2B2B2B"];
+const ACB_FONTS = [
+  '"Times New Roman", "Iowan Old Style", Georgia, serif',
+  'Impact, "Arial Narrow", "Bebas Neue", sans-serif',
+  '"Georgia", serif',
+  '"Arial Black", "Inter", sans-serif',
+  '"Palatino Linotype", "Book Antiqua", serif',
+];
+const acbHash = (s) => {
+  let h = 2166136261;
+  for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+};
+const acbInk = (hex) => {
+  const n = parseInt(String(hex).replace("#", ""), 16);
+  if (isNaN(n)) return "#111";
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#141414" : "#FAFAF5";
+};
+const acbLinkPath = (app, link, from) => {
+  const s = String(link);
+  const m = s.match(/\[\[([^\]|#]+)/) || s.match(/\]\(<?([^)>#]+)>?\)/);
+  let name = m ? m[1] : s;
+  try {
+    name = decodeURI(name);
+  } catch (_) {}
+  name = name.replace(/\.md$/, "");
+  const f = app.metadataCache.getFirstLinkpathDest(name.trim(), from || "");
+  return f || null;
+};
+
+class AcbShelfModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  books() {
+    const out = [];
+    this.app.vault.getMarkdownFiles().forEach((f) => {
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
+      if (!fm) return;
+      const made = fm.book === true || fm.book === "true";
+      if (!made && !fm.author) return;
+      const h = acbHash(f.basename);
+      out.push({
+        file: f,
+        made,
+        title: String(fm.title || f.basename).replace(/^[\p{Extended_Pictographic}️‍\s]+/u, ""),
+        author: String(fm.author || ""),
+        color: fm.color || ACB_COLORS[h % ACB_COLORS.length],
+        font: ACB_FONTS[(h >> 4) % ACB_FONTS.length],
+        status: String(fm.status || "").toLowerCase(),
+        chapters: Array.isArray(fm.chapters) ? fm.chapters : [],
+        h,
+      });
+    });
+    out.sort((a, b) => (b.made - a.made) || a.title.localeCompare(b.title));
+    return out;
+  }
+  onOpen() {
+    this.modalEl.addClass("acb-modal");
+    this.titleEl.empty();
+    const c = this.contentEl;
+    c.addClass("acb-root");
+    const head = c.createDiv({ cls: "acb-head" });
+    const t = head.createDiv({ cls: "acb-title" });
+    t.createSpan({ cls: "acb-kicker", text: this.L("Книжная полка", "Bookshelf") });
+    t.createSpan({ cls: "acb-name", text: this.L("Мои книги", "My books") });
+    const make = head.createEl("button", { cls: "acb-make", text: "📚 " + this.L("Собрать книгу из заметок", "Make a book from notes") });
+    make.onclick = () => {
+      this.close();
+      this.plugin.openMakeBook();
+    };
+    this.wall = c.createDiv({ cls: "acb-wall" });
+    this.render();
+  }
+  render() {
+    const w = this.wall;
+    w.empty();
+    const list = this.books();
+    if (!list.length) {
+      w.createDiv({
+        cls: "acb-empty",
+        text: this.L(
+          "Полка пока пустая. Соберите книгу из папки или из ссылок заметки кнопкой сверху, или добавьте заметке свойство author: она встанет на полку как книга, которую вы читаете.",
+          "The shelf is empty. Make a book from a folder or from the links of a note with the button above, or give a note an author property: it stands here as a book you read."
+        ),
+      });
+      return;
+    }
+    let shelf = null;
+    let used = 0;
+    const max = Math.max(600, (this.modalEl.clientWidth || 1200) - 120);
+    list.forEach((b, i) => {
+      const width = b.made ? 58 + Math.min(40, b.chapters.length * 4) : 46 + (b.h % 22);
+      if (!shelf || used + width + 6 > max) {
+        const row = w.createDiv({ cls: "acb-row" });
+        shelf = row.createDiv({ cls: "acb-books" });
+        row.createDiv({ cls: "acb-plank" });
+        used = 0;
+      }
+      used += width + 6;
+      const sp = shelf.createDiv({ cls: "acb-spine" + (b.made ? " is-made" : "") + (b.status === "done" || b.status === "read" || b.status === "прочитано" ? " is-read" : "") });
+      sp.style.setProperty("--acb-c", b.color);
+      sp.style.setProperty("--acb-ink", acbInk(b.color));
+      sp.style.setProperty("--acb-w", width + "px");
+      sp.style.setProperty("--acb-h", 300 + (b.h % 90) + "px");
+      sp.style.setProperty("--acb-font", b.font);
+      sp.style.animationDelay = i * 40 + "ms";
+      const inner = sp.createDiv({ cls: "acb-spine-inner" });
+      const au = b.author.split(/\s\(|,\s/)[0].trim();
+      if (au && (b.h & 1)) inner.createDiv({ cls: "acb-spine-author is-top", text: au });
+      // the spine shows the short title; the full one is in the tooltip
+      const short = b.title.split(/\s[—–-]\s|:\s|\s\(/)[0].trim() || b.title;
+      inner.createDiv({ cls: "acb-spine-title", text: short });
+      if (au && !(b.h & 1)) inner.createDiv({ cls: "acb-spine-author", text: au });
+      if (b.made) inner.createDiv({ cls: "acb-spine-mark", text: "✦" });
+      sp.title = b.title + (b.author ? " — " + b.author : "");
+      sp.onclick = () => this.pull(sp, b);
+    });
+  }
+  // the book comes off the shelf: it rises, tilts and opens
+  pull(sp, b) {
+    if (this.pulling) return;
+    this.pulling = true;
+    sp.addClass("is-pulled");
+    setTimeout(() => {
+      this.pulling = false;
+      sp.removeClass("is-pulled");
+      if (b.made) new AcbReaderModal(this.app, this.plugin, b).open();
+      else {
+        this.close();
+        this.app.workspace.getLeaf(false).openFile(b.file);
+      }
+    }, 520);
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+// ---------- reading a made book: cover, contents, chapters turned like pages ----------
+class AcbReaderModal extends Modal {
+  constructor(app, plugin, book) {
+    super(app);
+    this.plugin = plugin;
+    this.book = book;
+    this.page = 0;
+    this.comp = new (require("obsidian").Component)();
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  chapters() {
+    return this.book.chapters.map((l) => acbLinkPath(this.app, l, this.book.file.path)).filter(Boolean);
+  }
+  onOpen() {
+    this.comp.load();
+    this.modalEl.addClass("acb-reader");
+    this.titleEl.empty();
+    this.ch = this.chapters();
+    const c = this.contentEl;
+    this.pageEl = c.createDiv({ cls: "acb-page" });
+    const nav = c.createDiv({ cls: "acb-nav" });
+    this.prev = nav.createEl("button", { text: "←" });
+    this.where = nav.createSpan({ cls: "acb-where" });
+    this.next = nav.createEl("button", { text: "→" });
+    const pdf = nav.createEl("button", { cls: "acb-pdf", text: this.L("Одной заметкой / PDF", "As one note / PDF") });
+    this.prev.onclick = () => this.go(this.page - 1);
+    this.next.onclick = () => this.go(this.page + 1);
+    pdf.onclick = () => this.plugin.bookAsOneNote(this.book, this.ch).then(() => this.close());
+    this.keys = (e) => {
+      if (e.key === "ArrowRight" || e.key === "PageDown") this.go(this.page + 1);
+      if (e.key === "ArrowLeft" || e.key === "PageUp") this.go(this.page - 1);
+    };
+    document.addEventListener("keydown", this.keys);
+    this.go(0, true);
+  }
+  async go(n, first) {
+    const total = this.ch.length + 2; // cover, contents, chapters
+    if (n < 0 || n >= total) return;
+    const dir = n > this.page ? 1 : -1;
+    this.page = n;
+    const el = this.pageEl;
+    if (!first) {
+      el.removeClass("is-turn-l", "is-turn-r");
+      void el.offsetWidth;
+      el.addClass(dir > 0 ? "is-turn-l" : "is-turn-r");
+    }
+    el.empty();
+    this.where.setText(n === 0 ? this.L("Обложка", "Cover") : n === 1 ? this.L("Оглавление", "Contents") : this.L("Глава ", "Chapter ") + (n - 1) + " / " + this.ch.length);
+    this.prev.disabled = n === 0;
+    this.next.disabled = n === total - 1;
+    const b = this.book;
+    if (n === 0) {
+      const cov = el.createDiv({ cls: "acb-cover" });
+      cov.style.setProperty("--acb-c", b.color);
+      cov.style.setProperty("--acb-ink", acbInk(b.color));
+      cov.style.setProperty("--acb-font", b.font);
+      cov.createDiv({ cls: "acb-cover-title", text: b.title });
+      if (b.author) cov.createDiv({ cls: "acb-cover-author", text: b.author });
+      cov.createDiv({ cls: "acb-cover-foot", text: this.ch.length + " " + this.L("глав", "chapters") + " · ✦ Alchemy Craft" });
+      return;
+    }
+    if (n === 1) {
+      const toc = el.createDiv({ cls: "acb-toc" });
+      toc.createDiv({ cls: "acb-toc-title", text: this.L("Оглавление", "Contents") });
+      this.ch.forEach((f, i) => {
+        const row = toc.createDiv({ cls: "acb-toc-row" });
+        row.createSpan({ cls: "acb-toc-n", text: String(i + 1) });
+        row.createSpan({ cls: "acb-toc-name", text: f.basename });
+        row.onclick = () => this.go(i + 2);
+      });
+      return;
+    }
+    const f = this.ch[n - 2];
+    const art = el.createDiv({ cls: "acb-chapter markdown-rendered" });
+    art.createDiv({ cls: "acb-ch-kicker", text: this.L("Глава ", "Chapter ") + (n - 1) });
+    art.createDiv({ cls: "acb-ch-title", text: f.basename.replace(/^[\p{Extended_Pictographic}️‍\s]+/u, "") });
+    const body = art.createDiv();
+    let md = await this.app.vault.cachedRead(f);
+    md = md.replace(/^---\n[\s\S]*?\n---\n?/, "").replace(/^#\s+.*\n/, "");
+    await require("obsidian").MarkdownRenderer.render(this.app, md, body, f.path, this.comp);
+    el.scrollTop = 0;
+  }
+  onClose() {
+    document.removeEventListener("keydown", this.keys);
+    this.comp.unload();
+    this.contentEl.empty();
+  }
+}
+
+// ---------- "Make a book" ----------
+class AcbMakeModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+    this.color = ACB_COLORS[1];
+    this.files = [];
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  onOpen() {
+    this.modalEl.addClass("acb-make-modal");
+    this.titleEl.setText(this.L("Собрать книгу", "Make a book"));
+    const c = this.contentEl;
+    const src = c.createDiv({ cls: "acb-make-src" });
+    const active = this.app.workspace.getActiveFile();
+    const pick = (files, label) => {
+      this.files = files;
+      this.srcLabel.setText(label + " · " + files.length + " " + this.L("заметок", "notes"));
+      this.listEl.empty();
+      files.forEach((f, i) => this.listEl.createDiv({ cls: "acb-make-item", text: i + 1 + ". " + f.basename }));
+      if (!this.titleInp.value && label) this.titleInp.value = label.replace(/^.*: /, "");
+    };
+    const b1 = src.createEl("button", { text: this.L("Ссылки из открытой заметки", "Links of the open note") });
+    b1.onclick = () => {
+      if (!active) return;
+      const cache = this.app.metadataCache.getFileCache(active) || {};
+      const seen = new Set();
+      const files = (cache.links || [])
+        .map((l) => this.app.metadataCache.getFirstLinkpathDest(l.link.split("#")[0], active.path))
+        .filter((f) => f && f.extension === "md" && f !== active && !seen.has(f.path) && seen.add(f.path));
+      pick(files, active.basename);
+    };
+    const b2 = src.createEl("button", { text: this.L("Папка…", "A folder…") });
+    b2.onclick = () =>
+      new AcrFolderModal(this.app, (folder) => {
+        const files = this.app.vault.getMarkdownFiles().filter((f) => f.parent && f.parent.path === folder.path);
+        files.sort((a, b) => a.basename.localeCompare(b.basename, undefined, { numeric: true }));
+        pick(files, folder.name);
+      }).open();
+    if (active && active.parent) {
+      const b3 = src.createEl("button", { text: this.L("Папка открытой заметки", "The open note's folder") });
+      b3.onclick = () => {
+        const files = this.app.vault.getMarkdownFiles().filter((f) => f.parent && f.parent.path === active.parent.path);
+        files.sort((a, b) => a.basename.localeCompare(b.basename, undefined, { numeric: true }));
+        pick(files, active.parent.name || "Vault");
+      };
+    }
+    this.srcLabel = c.createDiv({ cls: "acb-make-label", text: this.L("Откуда взять главы?", "Where do the chapters come from?") });
+    this.listEl = c.createDiv({ cls: "acb-make-list" });
+    const form = c.createDiv({ cls: "acb-make-form" });
+    this.titleInp = form.createEl("input", { type: "text", placeholder: this.L("Название книги", "Book title") });
+    this.authorInp = form.createEl("input", { type: "text", placeholder: this.L("Автор", "Author") });
+    this.authorInp.value = this.plugin.settings.bookAuthor || "";
+    const sw = c.createDiv({ cls: "acb-make-colors" });
+    ACB_COLORS.forEach((col) => {
+      const s = sw.createEl("button", { cls: "acb-swatch" + (col === this.color ? " is-on" : "") });
+      s.style.background = col;
+      s.onclick = () => {
+        this.color = col;
+        sw.querySelectorAll(".acb-swatch").forEach((x) => x.removeClass("is-on"));
+        s.addClass("is-on");
+      };
+    });
+    const go = c.createEl("button", { cls: "mod-cta acb-make-go", text: this.L("Собрать и поставить на полку", "Make it and shelve it") });
+    go.onclick = async () => {
+      const title = this.titleInp.value.trim();
+      if (!title || !this.files.length) {
+        new Notice(this.L("Выберите главы и впишите название", "Pick the chapters and type a title"));
+        return;
+      }
+      this.plugin.settings.bookAuthor = this.authorInp.value.trim();
+      await this.plugin.saveSettings();
+      const dir = "Books";
+      if (!this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir);
+      let path = dir + "/" + title.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + ".md";
+      for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.md$/, " " + k + ".md");
+      const links = this.files.map((f) => this.app.fileManager.generateMarkdownLink(f, path).replace(/^!/, ""));
+      const q = (s) => JSON.stringify(s);
+      const md = [
+        "---",
+        "book: true",
+        "title: " + q(title),
+        this.authorInp.value.trim() ? "author: " + q(this.authorInp.value.trim()) : null,
+        "color: " + q(this.color),
+        "chapters:",
+        ...links.map((l) => "  - " + q(l)),
+        "---",
+        "# " + title,
+        "",
+        "## " + this.L("Оглавление", "Contents"),
+        "",
+        ...links.map((l, i) => i + 1 + ". " + l),
+        "",
+      ]
+        .filter((x) => x !== null)
+        .join("\n");
+      const f = await this.app.vault.create(path, md);
+      this.close();
+      await new Promise((r) => setTimeout(r, 300));
+      new Notice(this.L("Книга «" + title + "» на полке", "“" + title + "” is on the shelf"));
+      new AcbShelfModal(this.app, this.plugin).open();
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  openBookshelf() {
+    new AcbShelfModal(this.app, this).open();
+  },
+  openMakeBook() {
+    new AcbMakeModal(this.app, this).open();
+  },
+  // the whole book in one note of embeds: read it in one scroll or export it with Obsidian's own PDF export
+  async bookAsOneNote(book, chapters) {
+    const path = book.file.path.replace(/\.md$/, "") + " — " + (this.isRuUi() ? "целиком" : "full") + ".md";
+    const md = ["# " + book.title, book.author ? "*" + book.author + "*" : "", ""]
+      .concat(chapters.map((f) => "\n---\n\n" + this.app.fileManager.generateMarkdownLink(f, path).replace(/^\[/, "![")))
+      .join("\n");
+    let f = this.app.vault.getAbstractFileByPath(path);
+    if (f) await this.app.vault.modify(f, md);
+    else f = await this.app.vault.create(path, md);
+    await this.app.workspace.getLeaf("tab").openFile(f, { state: { mode: "preview" } });
+    new Notice(this.isRuUi() ? "Книга одной заметкой. Для PDF: меню ⋯ → «Экспорт в PDF»." : "The book as one note. For a PDF: ⋯ menu → Export to PDF.");
+  },
+  openClassicsBookshelfModal() {
+    this.openBookshelf();
+  },
+});
+
+{
+  const _sm = AlchemyFlowPlugin.prototype.setupMarks;
+  AlchemyFlowPlugin.prototype.setupMarks = function () {
+    _sm.apply(this, arguments);
+    this.addCommand({ id: "open-bookshelf", name: "Bookshelf: my books", callback: () => this.openBookshelf() });
+    this.addCommand({ id: "make-book", name: "Make a book from notes (a folder or the links of a note)", callback: () => this.openMakeBook() });
   };
 }
 
