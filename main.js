@@ -4933,7 +4933,7 @@ class AlchemyFlowPlugin extends Plugin {
     this.addCommand({
       id: "open-note-kanban-studio",
       name: "Open Note Kanban Studio (Note Kanban Board)",
-      callback: () => this.openNoteKanbanModal(),
+      callback: () => this.openRopeBoard(),
     });
 
     this.addCommand({
@@ -7870,7 +7870,7 @@ class AlchemyFlowPlugin extends Plugin {
 
     wrap.querySelector('[data-act="kanban-board"]')?.addEventListener("click", (e) => {
       e.stopPropagation();
-      this.openCreatorOsModal("kanban");
+      this.openRopeBoard();
     });
 
     wrap.querySelector('[data-act="grain-cycle"]')?.addEventListener("click", async (e) => {
@@ -10212,6 +10212,14 @@ class AlchemyFlowPlugin extends Plugin {
       return;
     }
     const canvas = this.buildPaperTile(surface, grainPct / 100);
+    // Flow cards are opaque, so they get their own neutral grain, laid on top with "multiply"
+    this.buildFlowGrainTile(grainPct / 100).toBlob((blob) => {
+      if (!blob || this._unloaded || this.paperTileKey !== key) return;
+      const u = URL.createObjectURL(blob);
+      if (this.flowGrainUrl) URL.revokeObjectURL(this.flowGrainUrl);
+      this.flowGrainUrl = u;
+      document.body.style.setProperty("--acf-grain-tile", 'url("' + u + '")');
+    }, "image/png");
     canvas.toBlob((blob) => {
       if (!blob || this._unloaded || this.paperTileKey !== key) return;
       const url = URL.createObjectURL(blob);
@@ -10223,7 +10231,54 @@ class AlchemyFlowPlugin extends Plugin {
     }, "image/png");
   }
 
+  // white with fine dark specks and a few soft fibres; white stays invisible under "multiply"
+  buildFlowGrainTile(strength) {
+    const S = 256;
+    const c = document.createElement("canvas");
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(S, S);
+    const d = img.data;
+    let seed = 0x2545f491;
+    const rnd = () => {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return (seed >>> 0) / 4294967296;
+    };
+    const k = 10 + 46 * strength;
+    for (let i = 0; i < S * S; i++) {
+      const g = Math.abs((rnd() + rnd() + rnd()) / 1.5 - 1);
+      const v = 255 - g * k;
+      d[i * 4] = v;
+      d[i * 4 + 1] = v - 2 * strength;
+      d[i * 4 + 2] = v - 6 * strength;
+      d[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    ctx.globalAlpha = 0.05 + 0.1 * strength;
+    ctx.strokeStyle = "#8a7a60";
+    ctx.lineWidth = 0.6;
+    for (let f = 0; f < 26; f++) {
+      const x = rnd() * S;
+      const y = rnd() * S;
+      const a = rnd() * Math.PI * 2;
+      const l = 6 + rnd() * 18;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + Math.cos(a + 0.6) * l * 0.5, y + Math.sin(a + 0.6) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
+      ctx.stroke();
+    }
+    return c;
+  }
+
   releasePaperTexture() {
+    document.body.style.removeProperty("--acf-grain-tile");
+    if (this.flowGrainUrl) {
+      URL.revokeObjectURL(this.flowGrainUrl);
+      this.flowGrainUrl = null;
+    }
     document.body.classList.remove("artcraft-paper-on");
     document.body.style.removeProperty("--artcraft-paper-tile");
     if (this.paperTileUrl) {
@@ -14265,6 +14320,7 @@ class AlchemyFlowPlugin extends Plugin {
   }
 
   openCreatorOsModal(tab) {
+    if (tab === "kanban" && typeof this.openRopeBoard === "function") return this.openRopeBoard();
     this.playTactileMicroFeedback("tap");
     new CreatorOsStudioModal(this.app, this, tab || "brand").open();
   }
@@ -24971,6 +25027,644 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const f = (st && st.file) || this.app.workspace.getActiveFile();
     const source = f ? f.basename.replace(/^[^\p{L}\p{N}]+/u, "").trim() : "";
     new AcqCardModal(this.app, this, quote.length > 600 ? quote.slice(0, 600) + "…" : quote, source, st && st.color).open();
+  },
+});
+
+// =========================================================================
+// 5.17.0: ROPE BOARD, a task board with living strings
+// Tasks of the open note sit as paper slips in four lanes. Sub-tasks hang from their parent on jute twine,
+// any two cards can be tied with a red thread. Strings are verlet ropes: they sag, swing, stretch and can be
+// grabbed and pulled. Moving a card writes the new state into the note: [ ] [/] [>] [x].
+// =========================================================================
+const ACR_LANES = [
+  { id: "todo", ch: " ", ru: "Сделать", en: "To do", pin: "#E8603C" },
+  { id: "doing", ch: "/", ru: "В работе", en: "Doing", pin: "#E39B1F" },
+  { id: "later", ch: ">", ru: "Отложено", en: "Later", pin: "#3B7DD8" },
+  { id: "done", ch: "x", ru: "Готово", en: "Done", pin: "#17A08A" },
+];
+const ACR_TASK_RE = /^(\s*)([-*+]\s+\[)(.)(\]\s+)(.*)$/;
+const acrKey = (t) => t.replace(/[#^][\p{L}\p{N}_/-]+/gu, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 120);
+const acrPlain = (t) =>
+  t
+    .replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, "$2")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_~`=]+/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/%%[^%]*%%/g, "")
+    .trim();
+
+class AcrRope {
+  constructor(a, b, kind, n = 16) {
+    this.a = a;
+    this.b = b;
+    this.kind = kind; // "twine" (parent and sub-task) | "thread" (tied by hand)
+    this.n = n;
+    this.p = [];
+    this.alpha = 1;
+  }
+  init(ax, ay, bx, by) {
+    this.p = [];
+    for (let i = 0; i < this.n; i++) {
+      const t = i / (this.n - 1);
+      const x = ax + (bx - ax) * t;
+      const y = ay + (by - ay) * t;
+      this.p.push({ x, y, ox: x, oy: y - 2 });
+    }
+  }
+}
+
+class AcrBoardModal extends Modal {
+  constructor(app, plugin, file) {
+    super(app);
+    this.plugin = plugin;
+    this.file = file;
+    this.ropes = new Map();
+    this.grab = null;
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  links() {
+    const all = this.plugin.settings.ropeLinks || (this.plugin.settings.ropeLinks = {});
+    return all[this.file.path] || (all[this.file.path] = []);
+  }
+  async readNote() {
+    const v = this.app.workspace.getLeavesOfType("markdown").map((l) => l.view).find((v) => v.file === this.file && v.editor);
+    this.editorView = v || null;
+    return (v ? v.editor.getValue() : await this.app.vault.read(this.file)).replace(/\r\n/g, "\n");
+  }
+  async parse() {
+    const text = await this.readNote();
+    this.lines = text.split("\n");
+    const tasks = [];
+    const stack = [];
+    let fence = false;
+    this.lines.forEach((ln, i) => {
+      if (/^\s*(```|~~~)/.test(ln)) fence = !fence;
+      if (fence) return;
+      const m = ln.match(ACR_TASK_RE);
+      if (!m) {
+        if (ln.trim() && !/^\s/.test(ln)) stack.length = 0;
+        return;
+      }
+      const ch = m[3];
+      if (ch === "-") return; // cancelled tasks stay out of the board
+      const lane = ch === "x" || ch === "X" ? "done" : ch === "/" ? "doing" : ch === ">" ? "later" : "todo";
+      const indent = m[1].replace(/\t/g, "    ").length;
+      while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+      const parent = stack.length ? stack[stack.length - 1].t : null;
+      const raw = m[5];
+      const t = { line: i, lane, raw, text: acrPlain(raw.replace(/#[\p{L}\p{N}_/-]+/gu, "")), tags: raw.match(/#[\p{L}\p{N}_/-]+/gu) || [], key: acrKey(raw), parent, kids: 0 };
+      if (parent) parent.kids++;
+      tasks.push(t);
+      stack.push({ indent, t });
+    });
+    this.tasks = tasks;
+  }
+  async setLane(t, laneId) {
+    const lane = ACR_LANES.find((l) => l.id === laneId);
+    if (!lane || t.lane === laneId) return false;
+    const cur = (await this.readNote()).split("\n");
+    if (cur[t.line] !== this.lines[t.line] || !ACR_TASK_RE.test(cur[t.line] || "")) {
+      new Notice(this.L("Заметка изменилась, доска обновлена. Повторите.", "The note changed, the board was refreshed. Try again."));
+      await this.refresh();
+      return false;
+    }
+    const nl = cur[t.line].replace(ACR_TASK_RE, (_, a, b, c, d, e) => a + b + lane.ch + d + e);
+    if (this.editorView) this.editorView.editor.replaceRange(nl, { line: t.line, ch: 0 }, { line: t.line, ch: cur[t.line].length });
+    else {
+      cur[t.line] = nl;
+      await this.app.vault.modify(this.file, cur.join("\n"));
+    }
+    if (laneId === "done") {
+      const rk = this.file.path + "::" + t.raw;
+      if (!this.plugin.rewardedBoardTasks) this.plugin.rewardedBoardTasks = new Set();
+      if (!this.plugin.rewardedBoardTasks.has(rk)) {
+        this.plugin.rewardedBoardTasks.add(rk);
+        try {
+          await this.plugin.mineQuestBlock(t.text.slice(0, 110), 30, true);
+        } catch (_) {}
+      }
+    }
+    return true;
+  }
+
+  async onOpen() {
+    this.modalEl.addClass("acr-modal");
+    this.titleEl.empty();
+    const c = this.contentEl;
+    c.empty();
+    c.addClass("acr-root");
+    const head = c.createDiv({ cls: "acr-head" });
+    const ttl = head.createDiv({ cls: "acr-title" });
+    ttl.createSpan({ cls: "acr-kicker", text: this.L("Доска задач", "Task board") });
+    ttl.createSpan({ cls: "acr-note", text: this.file.basename });
+    this.progEl = head.createDiv({ cls: "acr-prog" });
+    const add = head.createDiv({ cls: "acr-add" });
+    const inp = add.createEl("input", { type: "text", placeholder: this.L("Новая задача… Enter", "New task… Enter") });
+    inp.addEventListener("keydown", async (e) => {
+      if (e.key !== "Enter" || !inp.value.trim()) return;
+      const cur = await this.readNote();
+      const addTxt = (cur.length === 0 || cur.endsWith("\n") ? "" : "\n") + "- [ ] " + inp.value.trim() + "\n";
+      if (this.editorView) {
+        const ed = this.editorView.editor;
+        const last = ed.lastLine();
+        ed.replaceRange(addTxt, { line: last, ch: ed.getLine(last).length });
+      } else await this.app.vault.modify(this.file, cur + addTxt);
+      inp.value = "";
+      await this.refresh();
+    });
+    c.createDiv({
+      cls: "acr-hint",
+      text: this.L(
+        "Тяните карточку в другую колонку. Узелок ◉ на карточке тянется к другой карточке и завязывает красную нить. Нить можно потянуть мышкой, двойной клик режет.",
+        "Drag a card to another lane. Pull the knot ◉ to another card to tie a red thread. Pull any string with the mouse, double-click cuts a thread."
+      ),
+    });
+    this.stage = c.createDiv({ cls: "acr-stage" });
+    this.board = this.stage.createDiv({ cls: "acr-board" });
+    this.canvas = this.stage.createEl("canvas", { cls: "acr-ropes" });
+    this.ctx = this.canvas.getContext("2d");
+    this.bindRopeGrab();
+    await this.refresh();
+    this.ro = new ResizeObserver(() => this.fitCanvas());
+    this.ro.observe(this.stage);
+    this.board.addEventListener("scroll", () => {}, true);
+    const loop = () => {
+      if (!this.running) return;
+      this.step();
+      this.draw();
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.running = true;
+    this.raf = requestAnimationFrame(loop);
+  }
+  onClose() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    if (this.ro) this.ro.disconnect();
+    this.contentEl.empty();
+  }
+
+  fitCanvas() {
+    const r = this.stage.getBoundingClientRect();
+    const d = window.devicePixelRatio || 1;
+    this.canvas.width = Math.round(r.width * d);
+    this.canvas.height = Math.round(r.height * d);
+    this.canvas.style.width = r.width + "px";
+    this.canvas.style.height = r.height + "px";
+    this.ctx.setTransform(d, 0, 0, d, 0, 0);
+    this.origin = r;
+  }
+
+  async refresh() {
+    await this.parse();
+    this.render();
+  }
+
+  render() {
+    const b = this.board;
+    b.empty();
+    this.cards = new Map();
+    const done = this.tasks.filter((t) => t.lane === "done").length;
+    this.progEl.empty();
+    if (this.tasks.length) {
+      this.progEl.createSpan({ text: done + " / " + this.tasks.length });
+      const bar = this.progEl.createDiv({ cls: "acr-prog-bar" });
+      bar.createDiv({ cls: "acr-prog-fill" }).style.width = Math.round((done / this.tasks.length) * 100) + "%";
+    }
+    ACR_LANES.forEach((lane) => {
+      const col = b.createDiv({ cls: "acr-lane is-" + lane.id });
+      col.dataset.lane = lane.id;
+      col.style.setProperty("--acr-pin", lane.pin);
+      const lh = col.createDiv({ cls: "acr-lane-head" });
+      lh.createSpan({ cls: "acr-lane-pin" });
+      lh.createSpan({ cls: "acr-lane-name", text: this.L(lane.ru, lane.en) });
+      const items = this.tasks.filter((t) => t.lane === lane.id);
+      lh.createSpan({ cls: "acr-lane-n", text: String(items.length) });
+      const list = col.createDiv({ cls: "acr-list" });
+      if (!items.length) list.createDiv({ cls: "acr-empty", text: this.L("Пусто", "Empty") });
+      items.forEach((t, i) => this.card(list, t, i));
+    });
+    if (!this.tasks.length) {
+      b.createDiv({
+        cls: "acr-none",
+        text: this.L("В заметке пока нет задач. Напишите первую сверху, она появится здесь.", "No tasks in this note yet. Type the first one above."),
+      });
+    }
+    this.fitCanvas();
+    this.syncRopes();
+  }
+
+  card(list, t, i) {
+    const el = list.createDiv({ cls: "acr-card" + (t.parent ? " is-sub" : "") });
+    el.style.setProperty("--acr-tilt", ((((t.line * 37) % 7) - 3) * 0.35).toFixed(2) + "deg");
+    el.createSpan({ cls: "acr-card-pin" });
+    const tx = el.createDiv({ cls: "acr-card-text", text: t.text || t.raw });
+    const meta = el.createDiv({ cls: "acr-card-meta" });
+    t.tags.slice(0, 3).forEach((g) => meta.createSpan({ cls: "acr-tag", text: g }));
+    if (t.kids) meta.createSpan({ cls: "acr-kids", text: "⑂ " + t.kids });
+    const jump = meta.createSpan({ cls: "acr-line", text: "↗" });
+    jump.setAttr("aria-label", this.L("Открыть в заметке", "Show in the note"));
+    jump.onclick = (e) => {
+      e.stopPropagation();
+      this.jumpTo(t);
+    };
+    const knot = el.createSpan({ cls: "acr-knot" });
+    knot.setAttr("aria-label", this.L("Тяните к другой карточке: красная нить", "Pull to another card: red thread"));
+    el.style.animationDelay = i * 35 + "ms";
+    this.cards.set(t.key, { el, t });
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target === jump) return;
+      if (e.target === knot) this.startTie(e, t, el);
+      else this.startDrag(e, t, el);
+    });
+    return el;
+  }
+
+  jumpTo(t) {
+    const leaf = this.app.workspace.getLeavesOfType("markdown").find((l) => l.view.file === this.file);
+    this.close();
+    if (!leaf) return;
+    this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    const v = leaf.view;
+    if (v.getMode && v.getMode() === "preview") v.currentMode.applyScroll(Math.max(0, t.line - 2));
+    else if (v.editor) {
+      v.editor.setCursor({ line: t.line, ch: 0 });
+      v.editor.scrollIntoView({ from: { line: t.line, ch: 0 }, to: { line: t.line, ch: 0 } }, true);
+    }
+  }
+
+  // ---------- dragging a card: it follows the pointer on a spring and leans with its speed ----------
+  startDrag(e, t, el) {
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    const ghost = el.cloneNode(true);
+    ghost.addClass("acr-ghost");
+    document.body.appendChild(ghost);
+    ghost.style.width = r.width + "px";
+    ghost.style.setProperty("--acr-pin", getComputedStyle(el).getPropertyValue("--acr-pin"));
+    el.addClass("is-lifted");
+    const st = { t, el, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, x: r.left, y: r.top, tx: r.left, ty: r.top, vx: 0, rot: 0, moved: false };
+    this.drag = st;
+    const move = (ev) => {
+      st.tx = ev.clientX - st.dx;
+      st.ty = ev.clientY - st.dy;
+      if (Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) > 4) st.moved = true;
+      this.board.querySelectorAll(".acr-lane").forEach((l) => {
+        const lr = l.getBoundingClientRect();
+        l.toggleClass("is-over", ev.clientX >= lr.left && ev.clientX <= lr.right);
+      });
+    };
+    const tick = () => {
+      if (this.drag !== st) return;
+      const nx = st.x + (st.tx - st.x) * 0.35;
+      const ny = st.y + (st.ty - st.y) * 0.35;
+      st.vx = st.vx * 0.7 + (nx - st.x) * 0.3;
+      st.x = nx;
+      st.y = ny;
+      st.rot = Math.max(-14, Math.min(14, st.vx * 0.9));
+      ghost.style.transform = `translate(${st.x}px, ${st.y}px) rotate(${st.rot}deg) scale(1.04)`;
+      requestAnimationFrame(tick);
+    };
+    tick();
+    const up = async (ev) => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      this.drag = null;
+      const lane = Array.from(this.board.querySelectorAll(".acr-lane")).find((l) => {
+        const lr = l.getBoundingClientRect();
+        return ev.clientX >= lr.left && ev.clientX <= lr.right;
+      });
+      this.board.querySelectorAll(".acr-lane").forEach((l) => l.removeClass("is-over"));
+      if (!st.moved) {
+        ghost.remove();
+        el.removeClass("is-lifted");
+        return;
+      }
+      const target = lane ? lane.dataset.lane : t.lane;
+      let changed = false;
+      if (target !== t.lane) changed = await this.setLane(t, target);
+      if (changed) {
+        await this.parse();
+        this.render();
+      }
+      // the slip flies home on a spring
+      const home = this.cards.get(t.key);
+      const hr = home ? home.el.getBoundingClientRect() : el.getBoundingClientRect();
+      if (home) home.el.addClass("is-lifted");
+      ghost.addClass("is-landing");
+      ghost.style.transform = `translate(${hr.left}px, ${hr.top}px) rotate(0deg) scale(1)`;
+      setTimeout(() => {
+        ghost.remove();
+        if (home) {
+          home.el.removeClass("is-lifted");
+          home.el.addClass(changed ? "is-landed" : "is-wobble");
+        }
+        // strings tied to it get a kick
+        this.ropes.forEach((rp) => {
+          if (rp.a === t.key || rp.b === t.key) rp.p.forEach((p, i) => (p.ox -= Math.sin((i / rp.n) * Math.PI) * (changed ? 18 : 8)));
+        });
+        if (changed && target === "done") this.plugin.playTactileMicroFeedback && this.plugin.playTactileMicroFeedback("mine");
+      }, 360);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  }
+
+  // ---------- tying a red thread from the knot to another card ----------
+  startTie(e, t, el) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.pointer = { x: e.clientX - this.origin.left, y: e.clientY - this.origin.top };
+    const rp = new AcrRope(t.key, "@pointer", "thread", 18);
+    const a = this.anchor(t.key, "@pointer");
+    if (!a) return;
+    rp.init(a.ax, a.ay, a.bx, a.by);
+    this.ropes.set("@tie", rp);
+    const move = (ev) => {
+      this.pointer = { x: ev.clientX - this.origin.left, y: ev.clientY - this.origin.top };
+      this.board.querySelectorAll(".acr-card").forEach((c) => c.removeClass("is-target"));
+      const over = document.elementFromPoint(ev.clientX, ev.clientY);
+      const card = over && over.closest(".acr-card");
+      if (card && card !== el) card.addClass("is-target");
+    };
+    const up = async (ev) => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      this.board.querySelectorAll(".acr-card").forEach((c) => c.removeClass("is-target"));
+      const over = document.elementFromPoint(ev.clientX, ev.clientY);
+      const card = over && over.closest(".acr-card");
+      const hit = card && Array.from(this.cards.values()).find((x) => x.el === card);
+      const tie = this.ropes.get("@tie");
+      this.ropes.delete("@tie");
+      if (hit && hit.t.key !== t.key) {
+        const L = this.links();
+        if (!L.some(([x, y]) => (x === t.key && y === hit.t.key) || (y === t.key && x === hit.t.key))) {
+          L.push([t.key, hit.t.key]);
+          await this.plugin.saveSettings();
+        }
+        // the new thread keeps the shape it was pulled in, so it lands with a swing
+        const id = "thread:" + t.key + "|" + hit.t.key;
+        const nr = new AcrRope(t.key, hit.t.key, "thread", 18);
+        nr.p = tie.p;
+        this.ropes.set(id, nr);
+        this.syncRopes();
+      }
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  }
+
+  // ---------- grabbing a string anywhere: pull it, let go, it swings back ----------
+  bindRopeGrab() {
+    const near = (x, y) => {
+      let best = null;
+      this.ropes.forEach((rp, id) => {
+        if (id === "@tie") return;
+        rp.p.forEach((p, i) => {
+          if (i === 0 || i === rp.n - 1) return;
+          const d = Math.hypot(p.x - x, p.y - y);
+          if (d < 12 && (!best || d < best.d)) best = { id, rp, i, d };
+        });
+      });
+      return best;
+    };
+    this.stage.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.button !== 0 || e.target.closest(".acr-card") || !this.origin) return;
+        const x = e.clientX - this.origin.left;
+        const y = e.clientY - this.origin.top;
+        const hit = near(x, y);
+        if (!hit) return;
+        e.preventDefault();
+        this.grab = { rp: hit.rp, i: hit.i, x, y };
+        this.stage.addClass("is-pulling");
+        const move = (ev) => {
+          this.grab.x = ev.clientX - this.origin.left;
+          this.grab.y = ev.clientY - this.origin.top;
+        };
+        const up = () => {
+          document.removeEventListener("pointermove", move);
+          document.removeEventListener("pointerup", up);
+          this.grab = null;
+          this.stage.removeClass("is-pulling");
+        };
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", up);
+      },
+      true
+    );
+    this.stage.addEventListener("dblclick", async (e) => {
+      if (!this.origin) return;
+      const hit = near(e.clientX - this.origin.left, e.clientY - this.origin.top);
+      if (!hit || hit.rp.kind !== "thread") return;
+      const L = this.links();
+      const k = L.findIndex(([x, y]) => (x === hit.rp.a && y === hit.rp.b) || (x === hit.rp.b && y === hit.rp.a));
+      if (k >= 0) L.splice(k, 1);
+      await this.plugin.saveSettings();
+      // cut: the two halves fall and fade
+      hit.rp.cut = hit.i;
+      hit.rp.dying = true;
+      this.ropes.delete(hit.id);
+      this.ropes.set("@cut" + Date.now(), hit.rp);
+    });
+    this.stage.addEventListener("pointermove", (e) => {
+      if (this.grab || !this.origin || e.buttons) return;
+      const hit = near(e.clientX - this.origin.left, e.clientY - this.origin.top);
+      this.stage.toggleClass("is-rope-hover", !!hit);
+    });
+  }
+
+  // the two ends of a string: bottom of the upper card, top of the lower one (or the sides when side by side)
+  anchor(ka, kb) {
+    const o = this.origin;
+    const pt = (key, toward) => {
+      if (key === "@pointer") return { x: this.pointer ? this.pointer.x : 0, y: this.pointer ? this.pointer.y : 0 };
+      const c = this.cards.get(key);
+      if (!c) return null;
+      const el = this.drag && this.drag.t.key === key ? this.drag.ghost : c.el;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2 - o.left;
+      const cy = r.top + r.height / 2 - o.top;
+      if (!toward) return { x: cx, y: cy, r };
+      const dx = toward.x - cx;
+      const dy = toward.y - cy;
+      if (Math.abs(dx) > r.width * 0.6) return { x: cx + Math.sign(dx) * (r.width / 2 + 3), y: cy - r.height * 0.18 };
+      return { x: cx + Math.max(-r.width * 0.3, Math.min(r.width * 0.3, dx * 0.2)), y: cy + Math.sign(dy || 1) * (r.height / 2 + 2) };
+    };
+    const ca = pt(ka);
+    const cb = pt(kb);
+    if (!ca || !cb) return null;
+    const a = pt(ka, cb);
+    const b = kb === "@pointer" ? cb : pt(kb, ca);
+    return { ax: a.x, ay: a.y, bx: b.x, by: b.y };
+  }
+
+  syncRopes() {
+    if (!this.origin) return;
+    const want = new Map();
+    this.tasks.forEach((t) => {
+      if (t.parent && this.cards.has(t.parent.key) && this.cards.has(t.key)) want.set("twine:" + t.parent.key + "|" + t.key, [t.parent.key, t.key, "twine"]);
+    });
+    this.links().forEach(([a, b]) => {
+      if (this.cards.has(a) && this.cards.has(b)) want.set("thread:" + a + "|" + b, [a, b, "thread"]);
+    });
+    Array.from(this.ropes.keys()).forEach((id) => {
+      if (id[0] !== "@" && !want.has(id)) this.ropes.delete(id);
+    });
+    want.forEach(([a, b, kind], id) => {
+      if (this.ropes.has(id)) return;
+      const rp = new AcrRope(a, b, kind, kind === "thread" ? 18 : 14);
+      const an = this.anchor(a, b);
+      if (!an) return;
+      rp.init(an.ax, an.ay, an.bx, an.by);
+      // a fresh string drops in from a little higher, so it settles with a swing
+      rp.p.forEach((p, i) => (p.oy = p.y - Math.sin((i / (rp.n - 1)) * Math.PI) * 10));
+      this.ropes.set(id, rp);
+    });
+  }
+
+  // verlet: inertia + gravity, then keep each link close to its rest length; the ends sit on the cards
+  step() {
+    if (!this.origin) return;
+    const G = 0.42;
+    this.ropes.forEach((rp, id) => {
+      if (rp.dying) {
+        rp.alpha -= 0.025;
+        if (rp.alpha <= 0) this.ropes.delete(id);
+      }
+      const an = rp.dying ? null : this.anchor(rp.a, rp.b);
+      if (!rp.dying && !an) return;
+      if (!rp.p.length) rp.init(an.ax, an.ay, an.bx, an.by);
+      const span = an ? Math.hypot(an.bx - an.ax, an.by - an.ay) : 0;
+      // a short string sags a little more, a long one never hangs to the floor
+      const extra = Math.min(span * (rp.kind === "thread" ? 0.14 : 0.2), rp.kind === "thread" ? 46 : 60);
+      const rest = an ? Math.max(6, (span + extra) / (rp.n - 1)) : rp.rest || 10;
+      rp.rest = rest;
+      rp.p.forEach((p) => {
+        const vx = (p.x - p.ox) * 0.985;
+        const vy = (p.y - p.oy) * 0.985;
+        p.ox = p.x;
+        p.oy = p.y;
+        p.x += vx;
+        p.y += vy + G;
+      });
+      for (let it = 0; it < 10; it++) {
+        if (an) {
+          rp.p[0].x = an.ax;
+          rp.p[0].y = an.ay;
+          rp.p[rp.n - 1].x = an.bx;
+          rp.p[rp.n - 1].y = an.by;
+        }
+        if (this.grab && this.grab.rp === rp) {
+          rp.p[this.grab.i].x = this.grab.x;
+          rp.p[this.grab.i].y = this.grab.y;
+        }
+        for (let i = 0; i < rp.n - 1; i++) {
+          if (rp.cut === i) continue;
+          const p1 = rp.p[i];
+          const p2 = rp.p[i + 1];
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const d = Math.hypot(dx, dy) || 0.001;
+          const diff = (d - rest) / d;
+          // a little give: the string stretches a bit before it pulls
+          const k = d > rest ? 0.5 : 0.35;
+          const fixed1 = !rp.dying && i === 0;
+          const fixed2 = !rp.dying && i + 1 === rp.n - 1;
+          if (!fixed1 && !fixed2) {
+            p1.x += dx * diff * k;
+            p1.y += dy * diff * k;
+            p2.x -= dx * diff * k;
+            p2.y -= dy * diff * k;
+          } else if (fixed1 && !fixed2) {
+            p2.x -= dx * diff * k * 2;
+            p2.y -= dy * diff * k * 2;
+          } else if (fixed2 && !fixed1) {
+            p1.x += dx * diff * k * 2;
+            p1.y += dy * diff * k * 2;
+          }
+        }
+      }
+      // how tight it is, for the drawing
+      let len = 0;
+      for (let i = 0; i < rp.n - 1; i++) len += Math.hypot(rp.p[i + 1].x - rp.p[i].x, rp.p[i + 1].y - rp.p[i].y);
+      rp.tension = an ? Math.max(0, Math.min(1, (len / (rest * (rp.n - 1)) - 1) * 6)) : 0;
+    });
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    if (!this.origin) return;
+    ctx.clearRect(0, 0, this.origin.width, this.origin.height);
+    const path = (rp, from, to) => {
+      ctx.beginPath();
+      ctx.moveTo(rp.p[from].x, rp.p[from].y);
+      for (let i = from + 1; i < to; i++) {
+        const mx = (rp.p[i].x + rp.p[i + 1].x) / 2;
+        const my = (rp.p[i].y + rp.p[i + 1].y) / 2;
+        ctx.quadraticCurveTo(rp.p[i].x, rp.p[i].y, mx, my);
+      }
+      ctx.lineTo(rp.p[to].x, rp.p[to].y);
+    };
+    this.ropes.forEach((rp) => {
+      if (rp.p.length < 2) return;
+      const thread = rp.kind === "thread";
+      const w = thread ? 2.2 - rp.tension * 0.6 : 3.4 - rp.tension * 0.9;
+      const parts = rp.cut != null ? [[0, rp.cut], [rp.cut + 1, rp.n - 1]] : [[0, rp.n - 1]];
+      ctx.save();
+      ctx.globalAlpha = rp.alpha;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      parts.forEach(([f, t]) => {
+        if (t - f < 1) return;
+        // shadow on the cork
+        ctx.save();
+        ctx.translate(2, 4);
+        path(rp, f, t);
+        ctx.strokeStyle = "rgba(40, 25, 10, 0.18)";
+        ctx.lineWidth = w + 1;
+        ctx.stroke();
+        ctx.restore();
+        // the string
+        path(rp, f, t);
+        ctx.strokeStyle = thread ? (rp.tension > 0.6 ? "#E0353B" : "#C9262C") : "#A8814F";
+        ctx.lineWidth = w;
+        ctx.stroke();
+        // twist: short light strokes along it
+        path(rp, f, t);
+        ctx.setLineDash(thread ? [2, 5] : [3, 4]);
+        ctx.strokeStyle = thread ? "rgba(255, 190, 190, 0.55)" : "rgba(240, 215, 170, 0.75)";
+        ctx.lineWidth = Math.max(0.8, w * 0.38);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+      // knots at the ends
+      if (!rp.dying)
+        [rp.p[0], rp.p[rp.n - 1]].forEach((p, k) => {
+          if (k === 1 && rp.b === "@pointer") return;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, thread ? 3.2 : 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = thread ? "#9E1B20" : "#7C5A30";
+          ctx.fill();
+        });
+      ctx.restore();
+    });
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  openRopeBoard() {
+    const obsidian = require("obsidian");
+    const v = this.app.workspace.getActiveViewOfType(obsidian.MarkdownView);
+    const f = (v && v.file) || this.app.workspace.getActiveFile();
+    if (!f || f.extension !== "md") {
+      new Notice(this.isRuUi() ? "Откройте заметку с задачами" : "Open a note with tasks");
+      return;
+    }
+    new AcrBoardModal(this.app, this, f).open();
   },
 });
 

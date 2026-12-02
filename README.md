@@ -2,7 +2,14 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.16.0. MIT License.
+Version 5.17.0. MIT License.
+
+## What's new in 5.17.0
+
+- **Rope board, a task board that feels alive.** The Kanban button opens the tasks of the note as paper slips pinned to a cork board, in four lanes: To do `[ ]`, Doing `[/]`, Later `[>]`, Done `[x]`. A slip follows the mouse on a spring, leans with its speed and lands with a bounce; the new state is written into the note.
+- **Living strings.** Sub-tasks hang from their parent on jute twine. Pull the red knot of any card to another card to tie a red thread. Strings are real ropes: they sag, swing when cards move, stretch when pulled; grab any string with the mouse, double-click a thread to cut it.
+- **Paper grain works in Flow mode.** The grain now lies over the cards and is clearly visible from 35% up.
+- **Fix:** the command "Open Note Kanban Studio" did nothing.
 
 ## What's new in 5.16.0
 
