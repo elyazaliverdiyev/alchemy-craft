@@ -4,6 +4,12 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.22.0
+
+- **Labels that work like Trello.** Every card has a 🏷 button (and "Labels…" on right-click): a label window opens next to the card. A click puts a label on or takes it off at once, 🎨 opens ten colours to pick from, and typing a new name creates a label in the colour you pick. The card slip uses the same window and shows its labels as coloured bars. Labels on cards are bigger and pop in when added.
+- **A calmer board.** After an edit only new cards drop in; the others stay still.
+- **A bookshelf with weight.** Drag a book off the shelf: it hangs from your hand and swings, the neighbours lean into the gap like a tent, a gap opens where it will go. Put it down: it drops in, the knock runs down the row like dominoes. A flick of the cursor rocks the spines. The shelf remembers your order; a click still opens a book.
+
 ## What's new in 5.21.0
 
 - **Your own lists.** A board note's `## ` headings are its lists, the same format as the Kanban plugin, so its boards open as they are. Add a list, rename it with a double-click, change its pin colour with a click, drag it to a new place, delete it (its cards go to the archive). Notes with `board: true` or `kanban-plugin` open with lists; the "By status / Lists" switch works for any note.

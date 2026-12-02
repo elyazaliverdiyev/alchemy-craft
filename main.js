@@ -26829,6 +26829,15 @@ Object.assign(AcrBoardModal.prototype, {
     const { Menu } = require("obsidian");
     const m = new Menu();
     m.addItem((i) => i.setTitle(this.L("Открыть карточку", "Open the card")).setIcon("square-pen").onClick(() => this.openCard(t)));
+    m.addItem((i) =>
+      i
+        .setTitle(this.L("Метки…", "Labels…"))
+        .setIcon("tag")
+        .onClick(() => {
+          const c = this.cards.get(t.key);
+          this.openLabelPop(c ? c.el.querySelector(".acr-tagbtn") || c.el : document.body, this.cardLabelCtx(t));
+        })
+    );
     const cur = this.laneOf(t);
     const others = (this.lanes || []).filter((l) => l.id !== cur && !l.virtual);
     if (others.length) m.addSeparator();
@@ -27392,42 +27401,29 @@ Object.assign(AcrBoardModal.prototype, {
     const lh = createDiv({ cls: "acr-detail-sub", text: this.L("Метки", "Labels") });
     const box = createDiv({ cls: "acr-detail-labels" });
     row.after(lh, box);
-    const all = new Map();
-    this.tasks.forEach((x) => x.tags.forEach((g) => all.set(g.toLowerCase(), g)));
-    labels.forEach((g, k) => all.set(k, g));
+    // labels apply at once, like on the board; the slip shows them as Trello-style bars
     const paint = () => {
       box.empty();
-      all.forEach((g, k) => {
-        const c = box.createEl("button", { cls: "acr-lchip" + (labels.has(k) ? " is-on" : "") });
+      labels.forEach((g, k) => {
+        const c = box.createEl("button", { cls: "acr-lchip is-on", text: g.slice(1) });
         c.style.setProperty("--acr-lc", this.labelColor(k));
-        const dot = c.createSpan({ cls: "acr-ldot" });
-        dot.setAttr("aria-label", this.L("Другой цвет", "Another colour"));
-        c.createSpan({ text: g.slice(1) });
-        dot.onclick = async (e) => {
-          e.stopPropagation();
-          const map = this.plugin.settings.boardLabels || (this.plugin.settings.boardLabels = {});
-          const cur = ACR_LABEL_COLORS.indexOf(this.labelColor(k));
-          map[k] = (cur + 1) % ACR_LABEL_COLORS.length;
-          await this.plugin.saveSettings();
-          paint();
-          this.cards.forEach(({ el }) => el.querySelectorAll(".acr-label").forEach((s) => s.textContent.toLowerCase() === k.slice(1) && s.style.setProperty("--acr-lc", this.labelColor(k))));
-        };
-        c.onclick = () => {
-          labels.has(k) ? labels.delete(k) : labels.set(k, g);
-          c.toggleClass("is-on", labels.has(k));
-          c.addClass("is-pop");
-          setTimeout(() => c.removeClass("is-pop"), 300);
-        };
+        c.onclick = () => this.openLabelPop(c, ctx);
       });
-      const inp = box.createEl("input", { type: "text", cls: "acr-detail-add acr-label-add", placeholder: "+ " + this.L("метка", "label") });
-      inp.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || !inp.value.trim()) return;
-        const g = "#" + inp.value.trim().replace(/^#+/, "").replace(/\s+/g, "-");
-        all.set(g.toLowerCase(), g);
-        labels.set(g.toLowerCase(), g);
+      const plus = box.createEl("button", { cls: "acr-lchip is-plus", text: labels.size ? "+" : "+ " + this.L("Добавить метку", "Add a label") });
+      plus.onclick = () => this.openLabelPop(plus, ctx);
+    };
+    const ctx = {
+      has: (k) => labels.has(k),
+      extra: () => Array.from(labels.values()),
+      toggle: async (k, g) => {
+        const on = !labels.has(k);
+        if (await this.stale()) return;
+        await this.toggleCardLabel(t, g, on);
+        on ? labels.set(k, g) : labels.delete(k);
+        await this.refresh();
         paint();
-        setTimeout(() => box.querySelector(".acr-label-add").focus(), 20);
-      });
+      },
+      repaint: () => paint(),
     };
     paint();
     const dh = createDiv({ cls: "acr-detail-sub", text: this.L("Описание", "Description") });
@@ -28120,6 +28116,489 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.addCommand({ id: "make-book", name: "Make a book from notes (a folder or the links of a note)", callback: () => this.openMakeBook() });
   };
 }
+
+// =========================================================================
+// 5.22.0: LABELS THAT WORK LIKE TRELLO, A SHELF WITH WEIGHT
+// Every card has a 🏷 button: a label window opens right there, labels go on and off at once, any of
+// ten colours is one click, a new label is typed and coloured in the same window. Re-renders after an
+// edit no longer replay the entrance of every card. The bookshelf gets physics: books are carried
+// off the shelf hanging from the hand, the gap they leave makes the neighbours lean in, a book put
+// back pushes the others apart and the knock runs down the row like dominoes; a flick of the cursor
+// rocks the spines.
+// =========================================================================
+const ACR_LABEL_NAMES = {
+  ru: ["зелёный", "жёлтый", "оранжевый", "красный", "фиолетовый", "синий", "голубой", "лайм", "розовый", "серый"],
+  en: ["green", "yellow", "orange", "red", "purple", "blue", "sky", "lime", "pink", "grey"],
+};
+
+Object.assign(AcrBoardModal.prototype, {
+  async toggleCardLabel(t, g, on) {
+    const bare = g.replace(/^#/, "");
+    if (this.isFolder()) {
+      await this.app.fileManager.processFrontMatter(t.file, (fm) => {
+        let tags = [].concat(fm.tags || []).map((x) => String(x).replace(/^#/, ""));
+        tags = tags.filter((x) => x.toLowerCase() !== bare.toLowerCase());
+        if (on) tags.push(bare);
+        fm.tags = tags;
+      });
+      await new Promise((r) => setTimeout(r, 160));
+      return;
+    }
+    await this.editLines((lines) => {
+      let ln = lines[t.line];
+      if (!ln || !ACR_TASK_RE.test(ln)) return;
+      const esc = bare.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+      ln = ln.replace(new RegExp("\\s*#" + esc + "(?![\\p{L}\\p{N}_/-])", "giu"), "");
+      if (on) ln = ACR_DUE_RE.test(ln) ? ln.replace(ACR_DUE_RE, (m) => " #" + bare + m) : ln.replace(/\s*$/, "") + " #" + bare;
+      lines[t.line] = ln;
+    });
+  },
+  knownLabels(extra) {
+    const m = new Map();
+    Object.keys(this.plugin.settings.boardLabels || {}).forEach((k) => m.set(k, k));
+    (this.tasks || []).forEach((t) => t.tags.forEach((g) => m.set(g.toLowerCase(), g)));
+    (extra || []).forEach((g) => m.set(g.toLowerCase(), g));
+    return m;
+  },
+  repaintLabelColors() {
+    (this.cards || new Map()).forEach(({ el }) =>
+      el.querySelectorAll(".acr-label").forEach((s) => s.style.setProperty("--acr-lc", this.labelColor("#" + s.textContent.toLowerCase())))
+    );
+    if (this.filterEl) this.filterEl.querySelectorAll(".acr-fchip:not(.is-plain):not(.is-clear)").forEach((c) => c.style.setProperty("--acr-lc", this.labelColor("#" + c.textContent.toLowerCase())));
+    if (this.detailEl) this.detailEl.querySelectorAll(".acr-lchip.is-on").forEach((c) => c.style.setProperty("--acr-lc", this.labelColor("#" + c.textContent.toLowerCase())));
+  },
+  closeLabelPop() {
+    if (!this.labelPop) return;
+    this.labelPop.remove();
+    this.labelPop = null;
+    document.removeEventListener("pointerdown", this._popAway, true);
+    document.removeEventListener("keydown", this._popKeys, true);
+  },
+  // the label window: toggle, recolour, create
+  openLabelPop(anchor, ctx) {
+    this.closeLabelPop();
+    const ru = this.plugin.isRuUi();
+    const pop = (this.labelPop = document.body.createDiv({ cls: "acr-pop" }));
+    const head = pop.createDiv({ cls: "acr-pop-head" });
+    head.createSpan({ text: this.L("Метки", "Labels") });
+    const x = head.createEl("button", { cls: "acr-pop-x", text: "×" });
+    x.onclick = () => this.closeLabelPop();
+    const inp = pop.createEl("input", { type: "text", cls: "acr-pop-search", placeholder: this.L("Найти или создать метку…", "Find or create a label…") });
+    const list = pop.createDiv({ cls: "acr-pop-list" });
+    let editing = null;
+    const setColor = async (k, i) => {
+      const map = this.plugin.settings.boardLabels || (this.plugin.settings.boardLabels = {});
+      map[k] = i;
+      await this.plugin.saveSettings();
+      this.repaintLabelColors();
+    };
+    const palette = (parent, k, onPick) => {
+      const pal = parent.createDiv({ cls: "acr-pop-pal" });
+      const cur = k ? this.labelColor(k) : null;
+      ACR_LABEL_COLORS.forEach((c, i) => {
+        const sw = pal.createEl("button", { cls: "acr-pop-sw" + (c === cur ? " is-on" : "") });
+        sw.style.setProperty("--acr-lc", c);
+        sw.setAttr("aria-label", (ru ? ACR_LABEL_NAMES.ru : ACR_LABEL_NAMES.en)[i]);
+        sw.onclick = (e) => {
+          e.stopPropagation();
+          onPick(i);
+        };
+      });
+      return pal;
+    };
+    const norm = (v) => "#" + v.trim().replace(/^#+/, "").replace(/\s+/g, "-").replace(/[^\p{L}\p{N}_/-]/gu, "");
+    const paint = () => {
+      list.empty();
+      const q = inp.value.trim().replace(/^#+/, "").toLowerCase();
+      const all = Array.from(this.knownLabels(ctx.extra ? ctx.extra() : []).entries()).filter(([k]) => !q || k.slice(1).includes(q));
+      if (!all.length && !q) list.createDiv({ cls: "acr-pop-empty", text: this.L("Меток пока нет. Напишите название сверху.", "No labels yet. Type a name above.") });
+      all.forEach(([k, g]) => {
+        const row = list.createDiv({ cls: "acr-pop-row" });
+        const box = row.createSpan({ cls: "acr-pop-box" + (ctx.has(k) ? " is-on" : "") });
+        const bar = row.createDiv({ cls: "acr-pop-bar", text: g.slice(1) });
+        bar.style.setProperty("--acr-lc", this.labelColor(k));
+        const ed = row.createEl("button", { cls: "acr-pop-ed", text: "🎨" });
+        ed.setAttr("aria-label", this.L("Цвет", "Colour"));
+        const toggle = async () => {
+          bar.addClass("is-pop");
+          box.toggleClass("is-on", !ctx.has(k));
+          await ctx.toggle(k, g);
+          paint();
+        };
+        box.onclick = toggle;
+        bar.onclick = toggle;
+        ed.onclick = () => {
+          editing = editing === k ? null : k;
+          paint();
+        };
+        if (editing === k)
+          palette(list, k, async (i) => {
+            await setColor(k, i);
+            editing = null;
+            paint();
+            if (ctx.repaint) ctx.repaint();
+          });
+      });
+      const exact = q && this.knownLabels(ctx.extra ? ctx.extra() : []).has(norm(q).toLowerCase());
+      if (q && !exact) {
+        const g = norm(inp.value);
+        const mk = list.createDiv({ cls: "acr-pop-new" });
+        mk.createDiv({ cls: "acr-pop-new-t", text: this.L("Создать метку", "Create a label") + " «" + g.slice(1) + "» — " + this.L("выберите цвет:", "pick a colour:") });
+        palette(mk, null, async (i) => {
+          await setColor(g.toLowerCase(), i);
+          inp.value = "";
+          await ctx.toggle(g.toLowerCase(), g);
+          paint();
+          inp.focus();
+        });
+      }
+    };
+    inp.oninput = () => paint();
+    inp.addEventListener("keydown", async (e) => {
+      if (e.key !== "Enter" || !inp.value.trim()) return;
+      e.preventDefault();
+      const g = norm(inp.value);
+      const k = g.toLowerCase();
+      const known = this.knownLabels(ctx.extra ? ctx.extra() : []);
+      if (!known.has(k)) await setColor(k, acbHash(k) % ACR_LABEL_COLORS.length);
+      inp.value = "";
+      if (!ctx.has(k)) await ctx.toggle(k, known.get(k) || g);
+      paint();
+    });
+    paint();
+    // place it next to what opened it
+    const r = anchor.getBoundingClientRect();
+    const W = 300;
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - W - 8, r.left)) + "px";
+    const below = r.bottom + 8;
+    if (below + 360 > window.innerHeight) pop.style.bottom = window.innerHeight - r.top + 8 + "px";
+    else pop.style.top = below + "px";
+    this._popAway = (e) => {
+      if (!pop.contains(e.target) && e.target !== anchor) this.closeLabelPop();
+    };
+    this._popKeys = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeLabelPop();
+      }
+    };
+    setTimeout(() => {
+      document.addEventListener("pointerdown", this._popAway, true);
+      document.addEventListener("keydown", this._popKeys, true);
+      inp.focus();
+    }, 0);
+  },
+  cardLabelCtx(t) {
+    let cur = t;
+    return {
+      has: (k) => cur.tags.some((g) => g.toLowerCase() === k),
+      toggle: async (k, g) => {
+        const on = !cur.tags.some((x) => x.toLowerCase() === k);
+        if (!this.isFolder() && (await this.stale())) return;
+        await this.toggleCardLabel(cur, g, on);
+        await this.refresh();
+        cur = this.tasks.find((x) => x.key === cur.key) || cur;
+        const c = this.cards.get(cur.key);
+        if (c) {
+          this.kick(c.el, on ? 3 : -2);
+          const lb = c.el.querySelector(".acr-labels");
+          if (lb && on) lb.lastElementChild && lb.lastElementChild.addClass("is-new");
+        }
+      },
+    };
+  },
+});
+
+{
+  const P = AcrBoardModal.prototype;
+  // every card gets a 🏷 button
+  const _card = P.card;
+  P.card = function (list, t, i) {
+    const el = _card.call(this, list, t, i);
+    if (this._seen && !this._seen.has(t.key)) el.addClass("is-new");
+    const meta = el.querySelector(".acr-card-meta");
+    const btn = createSpan({ cls: "acr-tagbtn", text: "🏷" });
+    btn.setAttr("aria-label", this.L("Метки", "Labels"));
+    btn.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const c = this.cards.get(t.key);
+      this.openLabelPop(btn, this.cardLabelCtx(c ? c.t : t));
+    });
+    meta.insertBefore(btn, meta.querySelector(".acr-line"));
+    return el;
+  };
+  // after the first render, a re-render keeps the cards still; only new cards drop in
+  const _render = P.render;
+  P.render = function () {
+    _render.call(this);
+    this.board.toggleClass("is-calm", !!this._seen);
+    this._seen = new Set((this.tasks || []).map((t) => t.key));
+  };
+  const _switch = P.switchBoard;
+  P.switchBoard = async function (spec) {
+    this._seen = null;
+    return _switch.call(this, spec);
+  };
+  const _close = P.onClose;
+  P.onClose = function () {
+    this.closeLabelPop();
+    return _close.call(this);
+  };
+}
+
+// ---------- the shelf with weight ----------
+{
+  const S = AcbShelfModal.prototype;
+  const _books = S.books;
+  S.books = function () {
+    const list = _books.call(this);
+    const ord = this.plugin.settings.shelfOrder || [];
+    if (!ord.length) return list;
+    const at = new Map(ord.map((p, i) => [p, i]));
+    return list
+      .map((b, i) => ({ b, i, k: at.has(b.file.path) ? at.get(b.file.path) : ord.length + i }))
+      .sort((x, y) => x.k - y.k)
+      .map((x) => x.b);
+  };
+  const _render = S.render;
+  S.render = function () {
+    _render.call(this);
+    const list = this.books();
+    const els = Array.from(this.wall.querySelectorAll(".acb-spine"));
+    this.items = els.map((el, i) => ({ el, b: list[i], th: 0, om: 0, rest: 0 }));
+    this.items.forEach((it) => {
+      it.el.onclick = null;
+      it.el.addEventListener("pointerdown", (e) => this.spineDown(e, it));
+    });
+    if (!this._flick) {
+      // a flick of the cursor rocks the spines it passes
+      let lx = null;
+      this._flick = (e) => {
+        const dx = lx == null ? 0 : e.clientX - lx;
+        lx = e.clientX;
+        if (this.carry || e.buttons || !dx) return;
+        const sp = e.target.closest && e.target.closest(".acb-spine");
+        const it = sp && this.items.find((x) => x.el === sp);
+        if (!it) return;
+        it.om += Math.max(-1.4, Math.min(1.4, dx * 0.05));
+        this.physStart();
+      };
+      this.wall.addEventListener("pointermove", this._flick);
+      this.wall.addEventListener("pointerleave", () => (lx = null));
+    }
+  };
+  S.physStart = function () {
+    if (this.raf) return;
+    const loop = () => {
+      const moving = this.physStep();
+      this.raf = moving || this.carry ? requestAnimationFrame(loop) : 0;
+    };
+    this.raf = requestAnimationFrame(loop);
+  };
+  // each book is a stiff spring standing on its bottom corner; a leaning book pushes its neighbour
+  S.physStep = function () {
+    let moving = false;
+    const rows = Array.from(this.wall.querySelectorAll(".acb-books"));
+    rows.forEach((row) => {
+      const arr = Array.from(row.children)
+        .map((el) => this.items.find((x) => x.el === el))
+        .filter((it) => it && !it.el.hasClass("is-out"));
+      arr.forEach((it) => {
+        it.om += (it.rest - it.th) * 0.09;
+        it.om *= 0.88;
+        it.th = Math.max(-28, Math.min(28, it.th + it.om));
+      });
+      for (let pass = 0; pass < 3; pass++)
+        for (let i = 0; i < arr.length - 1; i++) {
+          const a = arr[i];
+          const b = arr[i + 1];
+          const gap = b.el.offsetLeft - (a.el.offsetLeft + a.el.offsetWidth);
+          const c = (Math.max(2, gap) / Math.min(a.el.offsetHeight, b.el.offsetHeight)) * 57.3;
+          const over = a.th - b.th - c;
+          if (over > 0) {
+            const v = (a.om + b.om) / 2;
+            a.om = v;
+            b.om = v;
+            a.th -= over / 2;
+            b.th += over / 2;
+          }
+        }
+      arr.forEach((it) => {
+        if (Math.abs(it.th - it.rest) > 0.03 || Math.abs(it.om) > 0.03) moving = true;
+        const th = Math.abs(it.th) < 0.02 ? 0 : it.th;
+        it.el.style.transformOrigin = th >= 0 ? "100% 100%" : "0% 100%";
+        it.el.style.rotate = th ? th.toFixed(2) + "deg" : "";
+      });
+    });
+    const st = this.carry;
+    if (st && st.ghost) {
+      // the carried book hangs from the hand and swings
+      const vx = st.px - st.lx;
+      st.lx = st.px;
+      const ax = vx - st.vx;
+      st.vx = vx;
+      st.om += -0.05 * Math.sin(st.th) - ax * 0.01;
+      st.om *= 0.92;
+      st.th = Math.max(-0.7, Math.min(0.7, st.th + st.om));
+      st.ghost.style.transform = `translate(${st.px - st.ox}px, ${st.py - st.oy}px) rotate(${st.th}rad)`;
+    }
+    return moving;
+  };
+  S.spineDown = function (e, it) {
+    if (e.button !== 0 || this.pulling) return;
+    e.preventDefault();
+    const r = it.el.getBoundingClientRect();
+    const st = { it, ox: e.clientX - r.left, oy: e.clientY - r.top, px: e.clientX, py: e.clientY, lx: e.clientX, vx: 0, th: 0, om: 0, moved: false, ghost: null, gapEl: null, gapEnd: null, row: null, before: null, leaners: [] };
+    const neighbours = () => {
+      const row = Array.from(it.el.parentElement.children);
+      const k = row.indexOf(it.el);
+      return [this.items.find((x) => x.el === row[k - 1]), this.items.find((x) => x.el === row[k + 1])];
+    };
+    const lift = () => {
+      const g = it.el.cloneNode(true);
+      g.addClass("acb-ghost");
+      g.style.width = r.width + "px";
+      g.style.height = r.height + "px";
+      g.style.transformOrigin = st.ox + "px " + st.oy + "px";
+      g.style.rotate = "";
+      document.body.appendChild(g);
+      st.ghost = g;
+      it.el.addClass("is-out");
+      this.carry = st;
+      // the gap: the neighbours lean into it and meet like a tent
+      const [a, b] = neighbours();
+      const lean = Math.min(16, ((r.width + 12) / r.height) * 57.3);
+      if (a) {
+        a.rest = lean;
+        a.om += 2.5;
+      }
+      if (b) {
+        b.rest = -lean;
+        b.om -= 2.5;
+      }
+      st.leaners = [a, b];
+      this.physStart();
+    };
+    const clearGap = (instant) => {
+      [st.gapEl, st.gapEnd].forEach((x) => {
+        if (!x) return;
+        if (instant) x.style.transition = "none";
+        x.removeClass("is-gap", "is-gap-end");
+        if (instant) {
+          void x.offsetWidth;
+          x.style.transition = "";
+        }
+      });
+      st.gapEl = st.gapEnd = null;
+    };
+    const place = (ev) => {
+      const rows = Array.from(this.wall.querySelectorAll(".acb-row"));
+      const row = rows.find((rw) => {
+        const rr = rw.getBoundingClientRect();
+        return ev.clientY >= rr.top - 20 && ev.clientY <= rr.bottom + 20;
+      });
+      if (!row) return;
+      const books = row.querySelector(".acb-books");
+      const spines = Array.from(books.children).filter((x) => x !== it.el);
+      const before = spines.find((x) => {
+        const xr = x.getBoundingClientRect();
+        return ev.clientX < xr.left + xr.width / 2 - (x === st.gapEl ? r.width : 0);
+      });
+      if (before === st.before && books === st.row) return;
+      clearGap(false);
+      st.row = books;
+      st.before = before || null;
+      books.style.setProperty("--acb-gap", r.width + 12 + "px");
+      if (before && before !== it.el.nextElementSibling) {
+        before.addClass("is-gap");
+        st.gapEl = before;
+      } else if (!before && books.lastElementChild !== it.el) {
+        books.addClass("is-gap-end");
+        st.gapEnd = books;
+      }
+    };
+    const move = (ev) => {
+      st.px = ev.clientX;
+      st.py = ev.clientY;
+      if (!st.moved && Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) > 6) {
+        st.moved = true;
+        lift();
+      }
+      if (st.moved) place(ev);
+    };
+    const up = () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      if (!st.moved) return this.pull(it.el, it.b);
+      const g = st.ghost;
+      // where it lands
+      let tx;
+      let ty;
+      if (st.gapEl) {
+        const br = st.gapEl.getBoundingClientRect();
+        tx = br.left - r.width - 6;
+        ty = br.bottom - r.height;
+      } else if (st.gapEnd) {
+        const last = Array.from(st.gapEnd.children).filter((x) => x !== it.el).pop();
+        const lr = last.getBoundingClientRect();
+        tx = lr.right + 6;
+        ty = lr.bottom - r.height;
+      } else {
+        const hr = it.el.getBoundingClientRect();
+        tx = hr.left;
+        ty = hr.top;
+      }
+      g.addClass("is-landing");
+      g.style.transform = `translate(${tx}px, ${ty}px) rotate(0rad)`;
+      st.ghost = null;
+      setTimeout(async () => {
+        st.leaners.forEach((x) => x && (x.rest = 0));
+        const moved = st.gapEl || st.gapEnd;
+        if (st.gapEl) st.gapEl.parentElement.insertBefore(it.el, st.gapEl);
+        else if (st.gapEnd) st.gapEnd.appendChild(it.el);
+        clearGap(true);
+        g.remove();
+        it.el.removeClass("is-out");
+        this.carry = null;
+        it.el.removeClass("is-drop");
+        void it.el.offsetWidth;
+        it.el.addClass("is-drop");
+        // the knock runs down the row both ways
+        const [a, b] = neighbours();
+        if (a) a.om -= 3.2;
+        if (b) b.om += 3.2;
+        this.physStart();
+        if (moved) {
+          this.plugin.settings.shelfOrder = Array.from(this.wall.querySelectorAll(".acb-spine"))
+            .map((el) => (this.items.find((x) => x.el === el) || {}).b)
+            .filter(Boolean)
+            .map((b) => b.file.path);
+          await this.plugin.saveSettings();
+          // when a row got too long, the shelf quietly lays itself out again once the books are still
+          setTimeout(() => {
+            if (this.carry || !this.wall || !this.wall.isConnected) return;
+            if (!Array.from(this.wall.querySelectorAll(".acb-books")).some((x) => x.scrollWidth > x.clientWidth + 2)) return;
+            this.wall.addClass("is-calm");
+            this.render();
+          }, 1500);
+        }
+      }, 320);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  };
+  const _close = S.onClose;
+  S.onClose = function () {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.carry = null;
+    document.querySelectorAll(".acb-ghost").forEach((g) => g.remove());
+    return _close.call(this);
+  };
+}
+
 
 module.exports = AlchemyFlowPlugin;
 
