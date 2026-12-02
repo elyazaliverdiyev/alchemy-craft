@@ -4,6 +4,14 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.23.0
+
+- **Card limits for any list.** Click the counter in a list's head (or ⋯ → "Set a card limit"). The head shows how full the list is as a row of cells: green, amber when nearly full, red when full. A full list throws an extra card back with a shake and says so; its "Add a card" turns into "The list is full · 3/3". Done cards don't take a place (except in a Done list).
+- **Covers.** Right-click → "Cover…", or the swatches in the card slip: a colour band on top of the card. A picture in the card or its description (`![[photo.png]]`) becomes the cover by itself.
+- **Repeating cards.** "Repeat" in the card slip: every day, on weekdays, every week, month or year (stored as `🔁 every week`, the Tasks plugin format). Tick a repeating card, or drop it in Done, and the next one appears with the next date.
+- **Templates.** Right-click → "Save as a template" keeps the card with its sub-tasks and description. 📋 in the "Add a card" box adds it again.
+- **Drop a card inside another.** Hold a card over the right part of another card: it is outlined in blue, and the dragged card goes in as its sub-task.
+
 ## What's new in 5.22.0
 
 - **Labels that work like Trello.** Every card has a 🏷 button (and "Labels…" on right-click): a label window opens next to the card. A click puts a label on or takes it off at once, 🎨 opens ten colours to pick from, and typing a new name creates a label in the colour you pick. The card slip uses the same window and shows its labels as coloured bars. Labels on cards are bigger and pop in when added.

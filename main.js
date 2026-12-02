@@ -25043,7 +25043,7 @@ const ACR_LANES = [
   { id: "done", ch: "x", ru: "Готово", en: "Done", pin: "#17A08A" },
 ];
 const ACR_TASK_RE = /^(\s*)([-*+]\s+\[)(.)(\]\s+)(.*)$/;
-const acrKey = (t) => t.replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/g, "").replace(/[#^][\p{L}\p{N}_/-]+/gu, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 120);
+const acrKey = (t) => t.replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/g, "").replace(/\s*🔁\s*every\s+\w+/giu, "").replace(/[#^][\p{L}\p{N}_/-]+/gu, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 120);
 const acrPlain = (t) =>
   t
     .replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, "$2")
@@ -26604,7 +26604,7 @@ Object.assign(AcrBoardModal.prototype, {
           this.startLaneDrag(e, lane, col);
         });
       }
-      if ((lists && !lane.virtual) || (!this.isFolder() && items.some((t) => t.lane === "done" && !t.parent))) {
+      if (!lane.virtual) {
         const more = lh.createEl("button", { cls: "acr-lane-more", text: "⋯" });
         more.onclick = (e) => this.laneMenu(e, lane, nm);
       }
@@ -26717,6 +26717,7 @@ Object.assign(AcrBoardModal.prototype, {
     const row = box.createDiv({ cls: "acr-adder-row" });
     const ok = row.createEl("button", { cls: "mod-cta", text: this.L("Добавить", "Add") });
     const x = row.createEl("button", { cls: "acr-adder-x", text: "×" });
+    if (this.adderExtras) this.adderExtras(row, lane, ta);
     const go = async () => {
       const v = ta.value.replace(/\s*\n\s*/g, " ").trim();
       if (!v) return;
@@ -26820,6 +26821,7 @@ Object.assign(AcrBoardModal.prototype, {
           })
       );
     }
+    if (this.extraLaneMenu) this.extraLaneMenu(m, lane);
     m.showAtMouseEvent(e);
   },
 
@@ -26838,6 +26840,7 @@ Object.assign(AcrBoardModal.prototype, {
           this.openLabelPop(c ? c.el.querySelector(".acr-tagbtn") || c.el : document.body, this.cardLabelCtx(t));
         })
     );
+    if (this.extraCardMenu) this.extraCardMenu(m, t);
     const cur = this.laneOf(t);
     const others = (this.lanes || []).filter((l) => l.id !== cur && !l.virtual);
     if (others.length) m.addSeparator();
@@ -27116,6 +27119,30 @@ Object.assign(AcrBoardModal.prototype, {
       tick();
     };
     const place = (ev) => {
+      // over the right part of another card: the card goes inside it as a sub-task
+      const over = document.elementFromPoint(ev.clientX, ev.clientY);
+      const oc = over && over.closest ? over.closest(".acr-card") : null;
+      let nest = null;
+      if (oc && oc !== el && !this.isFolder() && !oc.hasClass("acr-ghost")) {
+        const ot = (Array.from(this.cards.values()).find((c) => c.el === oc) || {}).t;
+        let inside = false;
+        for (let p = ot && ot.parent; p; p = p.parent) if (p === t) inside = true;
+        const orr = oc.getBoundingClientRect();
+        if (ot && !inside && ev.clientX > orr.left + orr.width * 0.62) nest = oc;
+      }
+      if (st.nestEl !== nest) {
+        if (st.nestEl) st.nestEl.removeClass("is-nest");
+        if (nest) {
+          nest.dataset.nest = this.L("сюда подзадачей", "inside as a sub-task");
+          nest.addClass("is-nest");
+        }
+        st.nestEl = nest;
+      }
+      if (nest) {
+        if (st.slot) st.slot.remove();
+        this.board.querySelectorAll(".acr-lane").forEach((l) => l.removeClass("is-over"));
+        return;
+      }
       const laneEl = Array.from(this.board.querySelectorAll(".acr-lane[data-lane]")).find((l) => {
         const lr = l.getBoundingClientRect();
         return ev.clientX >= lr.left && ev.clientX <= lr.right;
@@ -27164,7 +27191,11 @@ Object.assign(AcrBoardModal.prototype, {
       const before = st.beforeEl ? (Array.from(this.cards.values()).find((c) => c.el === st.beforeEl) || {}).t : null;
       let changed = false;
       try {
-        changed = await this.moveCard(t, target, before || null);
+        if (st.nestEl) {
+          st.nestEl.removeClass("is-nest");
+          const host = (Array.from(this.cards.values()).find((c) => c.el === st.nestEl) || {}).t;
+          changed = host ? await this.nestCard(t, host) : false;
+        } else changed = await this.moveCard(t, target, before || null);
       } catch (err) {
         console.error(err);
       }
@@ -27430,6 +27461,7 @@ Object.assign(AcrBoardModal.prototype, {
     const dta = createEl("textarea", { cls: "acr-detail-desc", placeholder: this.L("Подробности, ссылки, мысли…", "Details, links, thoughts…") });
     dta.value = t.desc || "";
     box.after(dh, dta);
+    const rep = this.slipExtras ? this.slipExtras(t, d, ta) : null;
     const save = d.querySelector(".acr-detail-acts .mod-cta");
     const date = d.querySelector('input[type="date"]');
     save.onclick = async () => {
@@ -27440,7 +27472,7 @@ Object.assign(AcrBoardModal.prototype, {
       await this.editLines((lines) => {
         const m = lines[t.line] && lines[t.line].match(ACR_TASK_RE);
         if (!m) return;
-        lines[t.line] = m[1] + m[2] + m[3] + m[4] + txt + tags + (date.value ? " 📅 " + date.value : "");
+        lines[t.line] = m[1] + m[2] + m[3] + m[4] + txt + tags + (rep && rep.value() ? " 🔁 every " + rep.value() : "") + (date.value ? " 📅 " + date.value : "");
         const ind = m[1] + "    ";
         const nd = dta.value
           .split("\n")
@@ -27452,6 +27484,7 @@ Object.assign(AcrBoardModal.prototype, {
       const nk = acrKey(txt);
       if (nk !== t.key) {
         this.links().forEach((pair) => pair.forEach((k, i) => k === t.key && (pair[i] = nk)));
+        if (this.renameKeyStores) this.renameKeyStores(t.key, nk);
         await this.plugin.saveSettings();
       }
       this.closeDetail();
@@ -28596,6 +28629,448 @@ Object.assign(AcrBoardModal.prototype, {
     this.carry = null;
     document.querySelectorAll(".acb-ghost").forEach((g) => g.remove());
     return _close.call(this);
+  };
+}
+
+
+// =========================================================================
+// 5.23.0: LIMITS, COVERS, REPEATS, TEMPLATES, NESTING
+// Any list can have a card limit: its head shows how full it is as a row of cells, and a full list
+// throws an extra card back. Cards get covers: a colour, or the first picture of the card. A card can
+// repeat (Tasks format 🔁 every week): ticking it brings the next one with the next date. Cards are saved
+// as templates and added from the adder. A card dropped on the right part of another card goes inside it
+// as a sub-task.
+// =========================================================================
+const ACR_REPEAT_RE = /\s*🔁\s*every\s+(day|weekday|week|month|year)\b/iu;
+const ACR_IMG_RE = /!\[\[([^\]|]+\.(?:png|jpe?g|gif|webp|svg|avif))(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\(([^)\s]+\.(?:png|jpe?g|gif|webp|svg|avif))[^)]*\)/i;
+const ACR_REPEAT_NAMES = {
+  day: ["каждый день", "every day"],
+  weekday: ["по будням", "on weekdays"],
+  week: ["каждую неделю", "every week"],
+  month: ["каждый месяц", "every month"],
+  year: ["каждый год", "every year"],
+};
+
+Object.assign(AcrBoardModal.prototype, {
+  boardKey() {
+    return this.isFolder() ? "folder:" + this.spec.path : this.file.path;
+  },
+  store(name) {
+    const all = this.plugin.settings[name] || (this.plugin.settings[name] = {});
+    const k = this.boardKey();
+    return all[k] || (all[k] = {});
+  },
+  renameKeyStores(a, b) {
+    const c = this.store("boardCovers");
+    if (c[a]) {
+      c[b] = c[a];
+      delete c[a];
+    }
+  },
+
+  // ---------- limits ----------
+  limitOf(lane) {
+    const v = this.store("boardLimits")[this.listMode() ? lane.name : lane.id];
+    return v > 0 ? v : 0;
+  },
+  // done cards don't take a place under the limit (except in a Done list)
+  laneCount(id) {
+    const lane = (this.lanes || []).find((l) => l.id === id);
+    const doneList = lane && (lane.done || lane.id === "done");
+    return this.tasks.filter((x) => !x.parent && this.laneOf(x) === id && (doneList || x.lane !== "done")).length;
+  },
+  isFull(laneId) {
+    const lane = (this.lanes || []).find((l) => l.id === laneId);
+    const lim = lane ? this.limitOf(lane) : 0;
+    return !!lim && this.laneCount(laneId) >= lim;
+  },
+  flashFull(laneId) {
+    const col = this.board.querySelector('.acr-lane[data-lane="' + laneId + '"]');
+    const lane = (this.lanes || []).find((l) => l.id === laneId);
+    if (col) {
+      col.removeClass("is-reject");
+      void col.offsetWidth;
+      col.addClass("is-reject");
+      col.querySelectorAll(".acr-card").forEach((c, k) => setTimeout(() => this.kick(c, k % 2 ? -3 : 3), k * 25));
+    }
+    if (lane) new Notice(this.L("«" + this.laneName(lane) + "» полон: " + this.limitOf(lane) + " из " + this.limitOf(lane) + ". Сначала закончите что-то.", "“" + this.laneName(lane) + "” is full: " + this.limitOf(lane) + " of " + this.limitOf(lane) + ". Finish something first."));
+  },
+  setLimitDialog(lane) {
+    const cur = this.limitOf(lane);
+    new AcrNameModal(
+      this.app,
+      this.L("Лимит карточек: ", "Card limit: ") + this.laneName(lane),
+      this.L("Число, например 3. 0 — без лимита", "A number, e.g. 3. 0 means no limit") + (cur ? " · " + this.L("сейчас ", "now ") + cur : ""),
+      async (v) => {
+        const n = Math.max(0, Math.min(99, parseInt(v, 10) || 0));
+        const st = this.store("boardLimits");
+        const k = this.listMode() ? lane.name : lane.id;
+        if (n) st[k] = n;
+        else delete st[k];
+        await this.plugin.saveSettings();
+        this.render();
+      }
+    ).open();
+  },
+  decorateLanes() {
+    (this.lanes || []).forEach((lane) => {
+      const col = this.board.querySelector('.acr-lane[data-lane="' + lane.id + '"]');
+      if (!col) return;
+      const lim = this.limitOf(lane);
+      const n = this.laneCount(lane.id);
+      const badge = col.querySelector(".acr-lane-n");
+      if (badge) {
+        badge.setAttr("aria-label", this.L("Лимит карточек", "Card limit"));
+        badge.addClass("is-click");
+        badge.onclick = (e) => {
+          e.stopPropagation();
+          this.setLimitDialog(lane);
+        };
+        if (lim) badge.setText(n + "/" + lim);
+      }
+      if (!lim) return;
+      const full = n >= lim;
+      const over = n > lim;
+      col.toggleClass("is-full", full);
+      badge && badge.toggleClass("is-full", full);
+      // the head shows how full the list is
+      const wip = createDiv({ cls: "acr-wip" + (over ? " is-over" : full ? " is-full" : n / lim >= 0.75 ? " is-warn" : "") });
+      if (lim <= 12) {
+        for (let i = 0; i < Math.max(lim, n); i++) {
+          const cell = wip.createSpan({ cls: "acr-wip-cell" + (i < n ? " is-on" : "") + (i >= lim ? " is-extra" : "") });
+          cell.style.animationDelay = i * 40 + "ms";
+        }
+      } else {
+        const bar = wip.createDiv({ cls: "acr-wip-bar" });
+        bar.createDiv({ cls: "acr-wip-fill" }).style.width = Math.min(100, Math.round((n / lim) * 100)) + "%";
+      }
+      col.querySelector(".acr-lane-head").after(wip);
+      const add = col.querySelector(".acr-add-card");
+      if (add && full) {
+        add.addClass("is-full");
+        add.setText("⛔ " + this.L("Список полон", "The list is full") + " · " + n + "/" + lim);
+        add.onclick = () => this.flashFull(lane.id);
+      }
+    });
+  },
+  extraLaneMenu(m, lane) {
+    const lim = this.limitOf(lane);
+    m.addItem((i) =>
+      i
+        .setTitle(lim ? this.L("Лимит карточек: ", "Card limit: ") + lim : this.L("Поставить лимит карточек", "Set a card limit"))
+        .setIcon("gauge")
+        .onClick(() => this.setLimitDialog(lane))
+    );
+  },
+
+  // ---------- nesting ----------
+  async nestCard(t, host) {
+    if (host === t || (await this.stale())) return false;
+    const cur = this.lines;
+    const end = this.blockEnd(cur, t.line);
+    if (host.line >= t.line && host.line < end) return false;
+    const hEnd = this.blockEnd(cur, host.line);
+    const indent = cur[host.line].match(/^\s*/)[0] + "    ";
+    await this.editLines((lines) => {
+      const block = this.reblock(lines.splice(t.line, end - t.line), indent, null);
+      const at = hEnd > t.line ? hEnd - (end - t.line) : hEnd;
+      lines.splice(at, 0, ...block);
+    });
+    return true;
+  },
+
+  // ---------- repeats ----------
+  repeatOf(t) {
+    const m = (t.raw || "").match(ACR_REPEAT_RE);
+    return m ? m[1].toLowerCase() : "";
+  },
+  nextDue(t) {
+    const r = this.repeatOf(t);
+    const due = (t.raw.match(ACR_DUE_RE) || [])[1];
+    const d = due ? window.moment(due, "YYYY-MM-DD") : window.moment();
+    if (r === "day") d.add(1, "day");
+    else if (r === "week") d.add(1, "week");
+    else if (r === "month") d.add(1, "month");
+    else if (r === "year") d.add(1, "year");
+    else if (r === "weekday") {
+      d.add(1, "day");
+      while (d.day() === 0 || d.day() === 6) d.add(1, "day");
+    }
+    return d.format("YYYY-MM-DD");
+  },
+  async spawnNext(t, laneId) {
+    const next = this.nextDue(t);
+    const text = t.raw.replace(ACR_DUE_RE, "").trim() + " 📅 " + next;
+    await this.parse();
+    const lane = (this.lanes || []).find((l) => l.id === laneId && !l.done && l.id !== "done") || (this.lanes || []).find((l) => !l.done && !l.virtual && l.id !== "done");
+    if (!lane) return;
+    await this.addCardTo(lane, text, true);
+    new Notice("🔁 " + this.L("Следующая: ", "Next one: ") + window.moment(next, "YYYY-MM-DD").format("D MMM"));
+  },
+
+  // ---------- covers ----------
+  coverOf(t) {
+    return this.store("boardCovers")[t.key] || "";
+  },
+  imageOf(t) {
+    const m = ((t.raw || "") + "\n" + (t.desc || "")).match(ACR_IMG_RE);
+    if (!m) return "";
+    if (m[2]) return /^https?:/.test(m[2]) ? m[2] : "";
+    const f = this.app.metadataCache.getFirstLinkpathDest(m[1].trim(), this.file ? this.file.path : "");
+    return f ? this.app.vault.getResourcePath(f) : "";
+  },
+  async setCover(t, color) {
+    const c = this.store("boardCovers");
+    if (color) c[t.key] = color;
+    else delete c[t.key];
+    await this.plugin.saveSettings();
+    const card = this.cards.get(t.key);
+    if (card) {
+      const old = card.el.querySelector(".acr-cover");
+      if (old) old.remove();
+      card.el.removeClass("has-cover");
+      this.paintCover(card.el, t, true);
+      this.kick(card.el, 3);
+    }
+  },
+  paintCover(el, t, fresh) {
+    const img = this.imageOf(t);
+    const color = this.coverOf(t);
+    if (!img && !color) return;
+    const cov = createDiv({ cls: "acr-cover" + (img ? " is-img" : "") + (fresh ? " is-new" : "") });
+    if (img) cov.style.backgroundImage = 'url("' + img.replace(/"/g, "%22") + '")';
+    if (color) cov.style.setProperty("--acr-cc", color);
+    el.insertBefore(cov, el.querySelector(".acr-labels, .acr-card-text"));
+    el.addClass("has-cover");
+  },
+  openCoverPop(anchor, t) {
+    this.closeLabelPop();
+    const pop = (this.labelPop = document.body.createDiv({ cls: "acr-pop is-cover" }));
+    const head = pop.createDiv({ cls: "acr-pop-head" });
+    head.createSpan({ text: this.L("Обложка", "Cover") });
+    const x = head.createEl("button", { cls: "acr-pop-x", text: "×" });
+    x.onclick = () => this.closeLabelPop();
+    const pal = pop.createDiv({ cls: "acr-pop-pal is-cover" });
+    const cur = this.coverOf(t);
+    ACR_LABEL_COLORS.forEach((c) => {
+      const sw = pal.createEl("button", { cls: "acr-pop-sw" + (c === cur ? " is-on" : "") });
+      sw.style.setProperty("--acr-lc", c);
+      sw.onclick = async () => {
+        await this.setCover(t, c);
+        this.closeLabelPop();
+      };
+    });
+    if (cur) {
+      const rm = pop.createEl("button", { cls: "acr-pop-rm", text: this.L("Убрать обложку", "Remove the cover") });
+      rm.onclick = async () => {
+        await this.setCover(t, "");
+        this.closeLabelPop();
+      };
+    }
+    pop.createDiv({ cls: "acr-pop-empty", text: this.L("Картинка в карточке (![[фото.png]]) сама становится обложкой.", "A picture in the card (![[photo.png]]) becomes its cover by itself.") });
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - 308, r.left)) + "px";
+    pop.style.top = Math.min(window.innerHeight - 240, r.bottom + 8) + "px";
+    this._popAway = (e) => {
+      if (!pop.contains(e.target)) this.closeLabelPop();
+    };
+    this._popKeys = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeLabelPop();
+      }
+    };
+    setTimeout(() => {
+      document.addEventListener("pointerdown", this._popAway, true);
+      document.addEventListener("keydown", this._popKeys, true);
+    }, 0);
+  },
+
+  // ---------- templates ----------
+  templates() {
+    return this.plugin.settings.boardTemplates || (this.plugin.settings.boardTemplates = []);
+  },
+  async saveTemplate(t) {
+    const cur = this.lines;
+    const end = this.blockEnd(cur, t.line);
+    const block = this.reblock(cur.slice(t.line, end), "", null).map((l) => l.replace(ACR_TASK_RE, (_, a, b, c, d, e) => a + b + " " + d + e).replace(ACR_DUE_RE, ""));
+    const first = block[0].replace(ACR_TASK_RE, (_, a, b, c, d, e) => e);
+    const name = acrPlain(first.replace(ACR_TAG_RE, "").replace(ACR_REPEAT_RE, "")).slice(0, 48) || "Template";
+    const list = this.templates().filter((x) => x.name !== name);
+    list.unshift({ name, first, rest: block.slice(1) });
+    this.plugin.settings.boardTemplates = list.slice(0, 30);
+    await this.plugin.saveSettings();
+    new Notice("📋 " + this.L("Шаблон сохранён: ", "Template saved: ") + name);
+  },
+  adderExtras(row, lane, ta) {
+    if (this.isFolder()) return;
+    const b = row.createEl("button", { cls: "acr-adder-tpl", text: "📋" });
+    b.setAttr("aria-label", this.L("Из шаблона", "From a template"));
+    b.onclick = (e) => {
+      const { Menu } = require("obsidian");
+      const m = new Menu();
+      const list = this.templates();
+      if (!list.length)
+        m.addItem((i) => i.setTitle(this.L("Шаблонов пока нет: правый клик по карточке → «Сохранить как шаблон»", "No templates yet: right-click a card → “Save as a template”")).setDisabled(true));
+      list.forEach((tp) =>
+        m.addItem((i) =>
+          i
+            .setTitle(tp.name + (tp.rest.length ? "  · " + tp.rest.filter((l) => ACR_TASK_RE.test(l)).length + " ☑" : ""))
+            .setIcon("copy")
+            .onClick(async () => {
+              if (await this.stale()) return;
+              const ok = await this.addCardTo(lane, [tp.first].concat(tp.rest));
+              if (ok === false) return;
+              this.reopenAdder = lane.id;
+              await this.refresh();
+            })
+        )
+      );
+      if (list.length) {
+        m.addSeparator();
+        list.forEach((tp) =>
+          m.addItem((i) =>
+            i
+              .setTitle(this.L("Удалить шаблон: ", "Delete template: ") + tp.name)
+              .setIcon("trash-2")
+              .onClick(async () => {
+                this.plugin.settings.boardTemplates = this.templates().filter((x) => x !== tp);
+                await this.plugin.saveSettings();
+              })
+          )
+        );
+      }
+      m.showAtMouseEvent(e);
+    };
+  },
+  extraCardMenu(m, t) {
+    if (this.isFolder()) return;
+    m.addItem((i) =>
+      i
+        .setTitle(this.L("Обложка…", "Cover…"))
+        .setIcon("image")
+        .onClick(() => {
+          const c = this.cards.get(t.key);
+          this.openCoverPop(c ? c.el : document.body, t);
+        })
+    );
+    m.addItem((i) =>
+      i
+        .setTitle(this.L("Сохранить как шаблон", "Save as a template"))
+        .setIcon("copy-plus")
+        .onClick(() => this.saveTemplate(t))
+    );
+  },
+
+  // ---------- the slip: repeat and cover ----------
+  slipExtras(t, d, ta) {
+    const rep0 = this.repeatOf(t);
+    ta.value = ta.value.replace(ACR_REPEAT_RE, "").replace(/\s{2,}/g, " ").trim();
+    const dateRow = d.querySelector(".acr-detail-row");
+    const rr = createDiv({ cls: "acr-detail-row" });
+    rr.createSpan({ text: this.L("Повтор", "Repeat") });
+    const sel = rr.createEl("select", { cls: "dropdown acr-repeat" });
+    [["", this.L("нет", "none")]].concat(Object.keys(ACR_REPEAT_NAMES).map((k) => [k, this.L(ACR_REPEAT_NAMES[k][0], ACR_REPEAT_NAMES[k][1])])).forEach(([v, n]) => {
+      const o = sel.createEl("option", { text: (v ? "🔁 " : "") + n });
+      o.value = v;
+      if (v === rep0) o.selected = true;
+    });
+    const cr = createDiv({ cls: "acr-detail-row acr-cover-row" });
+    cr.createSpan({ text: this.L("Обложка", "Cover") });
+    const sw = cr.createDiv({ cls: "acr-cover-sw" });
+    const paint = () => {
+      sw.empty();
+      const cur = this.coverOf(t);
+      ["", ...ACR_LABEL_COLORS].forEach((c) => {
+        const b = sw.createEl("button", { cls: "acr-csw" + (c === cur ? " is-on" : "") + (c ? "" : " is-none") });
+        if (c) b.style.setProperty("--acr-lc", c);
+        b.setAttr("aria-label", c ? this.L("Обложка", "Cover") : this.L("Без обложки", "No cover"));
+        b.onclick = async () => {
+          await this.setCover(t, c);
+          paint();
+        };
+      });
+    };
+    paint();
+    dateRow.after(rr, cr);
+    return { value: () => sel.value };
+  },
+});
+
+{
+  const P = AcrBoardModal.prototype;
+  const _move = P.moveCard;
+  P.moveCard = async function (t, laneId, before) {
+    const from = this.laneOf(t);
+    if (laneId !== from && this.isFull(laneId)) {
+      this.flashFull(laneId);
+      return false;
+    }
+    const wasDone = t.lane === "done";
+    const rep = !this.isFolder() && this.repeatOf(t);
+    const lane = (this.lanes || []).find((l) => l.id === laneId);
+    const ok = await _move.call(this, t, laneId, before);
+    const nowDone = lane && (this.listMode() ? lane.done : lane.id === "done");
+    if (ok && rep && !wasDone && nowDone) await this.spawnNext(t, from);
+    return ok;
+  };
+  const _done = P.setDone;
+  P.setDone = async function (t, done) {
+    await _done.call(this, t, done);
+    if (done && t.lane !== "done" && this.repeatOf(t)) await this.spawnNext(t, this.laneOf(t));
+  };
+  const _add = P.addCardTo;
+  P.addCardTo = async function (lane, text, force) {
+    if (!force && this.isFull(lane.id)) {
+      this.flashFull(lane.id);
+      return false;
+    }
+    if (!Array.isArray(text)) {
+      await _add.call(this, lane, text);
+      return true;
+    }
+    // a template: the first line is the card, the rest hang under it
+    const [first, ...rest] = text;
+    await _add.call(this, lane, first);
+    if (!rest.length || this.isFolder()) return true;
+    await this.parse();
+    const made = this.tasks.filter((x) => !x.parent && this.laneOf(x) === lane.id && x.raw.trim() === first.trim()).pop();
+    if (made) {
+      await this.editLines((lines) => {
+        const ind = lines[made.line].match(/^\s*/)[0];
+        lines.splice(made.line + 1, 0, ...rest.map((l) => ind + l));
+      });
+    }
+    return true;
+  };
+  const _card = P.card;
+  P.card = function (list, t, i) {
+    const el = _card.call(this, list, t, i);
+    if (this.isFolder()) return el;
+    this.paintCover(el, t);
+    const tx = el.querySelector(".acr-card-text");
+    if (tx && !tx.querySelector(".acr-author")) {
+      const clean = (t.text || t.raw)
+        .replace(/!?\S*\.(png|jpe?g|gif|webp|svg|avif)\)?/gi, "")
+        .replace(/🔁\s*every\s+\w+/giu, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+      if (clean !== tx.textContent) tx.setText(clean || "🖼");
+    }
+    const rep = this.repeatOf(t);
+    if (rep) {
+      const meta = el.querySelector(".acr-card-meta");
+      const chip = createSpan({ cls: "acr-rep", text: "↻ " + this.L(["день", "будни", "неделя", "месяц", "год"][["day", "weekday", "week", "month", "year"].indexOf(rep)], rep) });
+      chip.setAttr("aria-label", this.L(ACR_REPEAT_NAMES[rep][0], ACR_REPEAT_NAMES[rep][1]));
+      meta.prepend(chip);
+    }
+    return el;
+  };
+  const _render = P.render;
+  P.render = function () {
+    _render.call(this);
+    this.decorateLanes();
   };
 }
 
