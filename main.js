@@ -20112,7 +20112,10 @@ class AcViewModal extends Modal {
   }
   onOpen() {
     this.modalEl.addClass("artcraft-view-modal");
+    // sections rise in once when the panel opens; later re-renders (every click) stay still
+    this.modalEl.addClass("is-entering");
     this.render();
+    window.setTimeout(() => this.modalEl.removeClass("is-entering"), 700);
   }
   onClose() {
     this.contentEl.empty();
@@ -20197,8 +20200,9 @@ class AcViewModal extends Modal {
       await p.setViewOption("bookSpreadMode", !s.bookSpreadMode);
       this.render();
     };
+    const srow = sec4.createDiv({ cls: "acv-page-row" });
     AC_SURFACE_TILES.forEach((t) => {
-      const b = prow.createEl("button", { cls: "acv-chip acv-surface" + (t.id === surface ? " is-on" : "") });
+      const b = srow.createEl("button", { cls: "acv-chip acv-surface" + (t.id === surface ? " is-on" : "") });
       const sw = b.createSpan({ cls: "acv-swatch" });
       sw.style.background = t.color;
       b.createSpan({ text: L(t.ru, t.en) });
@@ -21462,7 +21466,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const lat = (text.match(/[a-z]/gi) || []).length;
     const want = cyr > lat ? "ru" : "en";
     const saved = this.settings.readAloudVoice && this.settings.readAloudVoice[want];
-    return voices.find((v) => v.name === saved) || voices.find((v) => v.lang.toLowerCase().startsWith(want)) || null;
+    return voices.find((v) => v.name === saved) || acBestVoice(voices, want) || null;
   },
 
   raSpeak(block) {
@@ -21938,7 +21942,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         }
       });
       const stale = files.filter((f) => !idx[f.path] || idx[f.path].m !== f.stat.mtime);
-      const re = /==([^=\n]{12,320}?)==/g;
+      const re = /==([^=\n]{12,320}?)==|<mark class="acm[^"]*">([^<\n]{12,320}?)<\/mark>/g;
       for (let i = 0; i < stale.length; i += 32) {
         const batch = stale.slice(i, i + 32);
         const texts = await Promise.all(batch.map((f) => this.app.vault.cachedRead(f).catch(() => "")));
@@ -21947,7 +21951,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
           if (txt && txt.indexOf("==") >= 0) {
             re.lastIndex = 0;
             let m;
-            while ((m = re.exec(txt))) h.push(m[1].trim());
+            while ((m = re.exec(txt))) h.push((m[1] || m[2]).trim());
           }
           idx[batch[k].path] = h.length ? { m: batch[k].stat.mtime, h } : { m: batch[k].stat.mtime };
           changed = true;
@@ -23097,7 +23101,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const ru = this.isRuUi();
     const L = (a, b) => (ru ? a : b);
     const el = modal.contentEl;
-    const sec = el.createDiv({ cls: "acv-section" });
+    const sec = el.createDiv({ cls: "acv-section acv-section-elements" });
+    // sit right after the text settings (size, style, width), not at the very bottom
+    const anchor = el.querySelectorAll(":scope > .acv-section")[3];
+    if (anchor) el.insertBefore(sec, anchor);
     sec.createDiv({ cls: "acv-label", text: L("Элементы заметок", "Note elements") });
     const row = sec.createDiv({ cls: "acv-page-row" });
     const cur = this.elementsStyle();
@@ -23143,6 +23150,12 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 
     if (cur !== "off") {
       const demo = sec.createDiv({ cls: "acv-el-demo markdown-rendered" });
+      const dh = demo.createEl("h2");
+      dh.createSpan({ cls: "ace-hnum", text: "2" });
+      dh.appendText(L("Раздел заметки", "A section"));
+      const lp = demo.createEl("p");
+      lp.createEl("strong", { cls: "ace-label", text: L("Суть:", "Point:") });
+      lp.appendText(L(" глаз цепляется за метку и заголовок.", " the eye lands on the label and the heading."));
       const ul = demo.createEl("ul", { cls: "contains-task-list" });
       [
         ["x", "Прочитать главу", "Read the chapter"],
@@ -23172,12 +23185,1312 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     sec.createDiv({
       cls: "acv-hint",
       text: L(
-        "Галочки, списки, цитаты, callout, выделение, код, таблицы, ссылки, теги и сноски в одном спокойном стиле. Выразительные заголовки дают разделам воздух и чёткие ступени, а жирные метки в начале строки окрашиваются, чтобы глазу было за что зацепиться. Правый клик по галочке открывает 24 состояния: в процессе, важно, вопрос, звезда, идея и другие. Новые callout: idea, goal, book, event, key, heart, step, fox.",
-        "Checkboxes, lists, quotes, callouts, highlights, code, tables, links, tags and footnotes in one calm style. Expressive headings give sections air and clear steps, and bold labels at the start of a line take the accent colour, so the eye always has a place to land. Right click a checkbox for 24 states: in progress, important, question, star, idea and more. New callouts: idea, goal, book, event, key, heart, step, fox."
+        "Один спокойный стиль для галочек, списков, цитат, кода и таблиц. Выразительные заголовки отделяют разделы. Правый клик по галочке: 24 состояния.",
+        "One calm style for checkboxes, lists, quotes, code and tables. Expressive headings set sections apart. Right click a checkbox: 24 states."
       ),
     });
   },
 });
+
+// 5.10.0: free natural voices. Windows 11 neural voices (Svetlana, Dmitry, Ava, Andrew...) show up as
+// "... Online (Natural)" or "... Natural" once the free NaturalVoiceSAPIAdapter is installed; they beat
+// the old robotic SAPI voices, so they are picked first.
+function acVoiceScore(v) {
+  const n = v.name || "";
+  let s = 0;
+  if (/natural|neural/i.test(n)) s += 10;
+  if (/online/i.test(n)) s += 3;
+  if (/google/i.test(n)) s += 2;
+  if (v.localService === false) s += 1;
+  return s;
+}
+function acBestVoice(voices, lang) {
+  const list = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(lang));
+  list.sort((a, b) => acVoiceScore(b) - acVoiceScore(a));
+  return list[0] || null;
+}
+
+// =========================================================================
+// 5.10.0: FLOW, A READING MODE
+// One system for the whole page instead of many decorations: a calm column, steps between headings
+// made with size and air (no boxes), one accent colour, numbers and code that sit quietly in the line.
+// The eye moves down the page without hitting a new badge every line.
+// =========================================================================
+{
+  const proto = AlchemyFlowPlugin.prototype;
+  const _apply = proto.applyBodyClasses;
+  proto.applyBodyClasses = function () {
+    _apply.apply(this, arguments);
+    this.applyFlowClass();
+  };
+  const _setup = proto.setupElements;
+  proto.setupElements = function () {
+    _setup.apply(this, arguments);
+    this.applyFlowClass();
+    this.register(() => document.body.classList.remove("ac-flow"));
+    // every block learns which section (H2 / H3) it belongs to, so a whole card can wear one colour
+    let memoText = null;
+    let memoHeads = [];
+    this.registerMarkdownPostProcessor((el, ctx) => {
+      const info = ctx && ctx.getSectionInfo ? ctx.getSectionInfo(el) : null;
+      if (!info || typeof info.text !== "string") return;
+      if (info.text !== memoText) {
+        memoText = info.text;
+        memoHeads = [];
+        let fence = false;
+        info.text.split("\n").forEach((l, i) => {
+          if (/^\s*(```|~~~)/.test(l)) fence = !fence;
+          else if (!fence && /^#{2,3}\s/.test(l)) memoHeads.push(i);
+        });
+      }
+      let n = -1;
+      for (let i = 0; i < memoHeads.length && memoHeads[i] <= info.lineStart; i++) n = i;
+      el.dataset.acfHue = String(Math.max(0, n) % 6);
+      el._acfCtx = ctx;
+      try {
+        this.acmDecorate(el, info);
+      } catch (e) {
+        console.error("Alchemy Craft: highlights", e);
+      }
+    });
+    this.addCommand({
+      id: "toggle-reading-flow",
+      name: "Flow reading mode: on / off",
+      callback: () => this.setFlow(this.settings.readingFlow !== true),
+    });
+    this.addCommand({
+      id: "flow-next-wallpaper",
+      name: "Flow: next background",
+      callback: async () => {
+        const ids = [""].concat(await this.listWallpapers());
+        const i = ids.indexOf(this.wallName());
+        if (this.settings.readingFlow !== true) await this.setFlow(true);
+        await this.setWallpaper(ids[(i + 1) % ids.length]);
+      },
+    });
+    this.addCommand({
+      id: "flow-toggle-rails",
+      name: "Flow: side panels on / off",
+      callback: async () => {
+        this.settings.flowRails = this.settings.flowRails === false;
+        if (this.settings.flowRails) Object.values(this.settings.flowRailState || {}).forEach((st) => (st.hidden = false));
+        await this.saveSettings();
+        this.refreshRails(true);
+      },
+    });
+    // side panels: a map of the note on the left, margin notes on the right
+    const refresh = () => this.refreshRails();
+    this.registerEvent(this.app.workspace.on("active-leaf-change", refresh));
+    this.registerEvent(this.app.workspace.on("layout-change", refresh));
+    this.registerEvent(this.app.workspace.on("file-open", refresh));
+    this.registerEvent(this.app.workspace.on("resize", () => this.layoutRails()));
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (f) => {
+        if (this.acRails && this.acRails.file === f) {
+          this.renderRailMap();
+          this.renderRailNotes();
+        }
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("rename", (f, old) => {
+        const m = this.settings.flowMargins;
+        if (m && m[old] !== undefined) {
+          m[f.path] = m[old];
+          delete m[old];
+          this.saveSettings();
+        }
+      })
+    );
+    this.register(() => this.removeRails());
+    this.setupMarks();
+    this.app.workspace.onLayoutReady(refresh);
+  };
+  const _render = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    _render.apply(this, arguments);
+    try {
+      this.plugin.renderFlowCard(this);
+    } catch (e) {
+      console.error("Alchemy Craft: flow card", e);
+    }
+    this.plugin.renderVoiceSection(this).catch((e) => console.error("Alchemy Craft: voice section", e));
+  };
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  applyFlowClass() {
+    const on = this.settings.readingFlow === true;
+    const b = document.body;
+    b.classList.toggle("ac-flow", on);
+    const wall = on ? this.wallName() : "";
+    if (wall) {
+      b.dataset.acfWall = "img";
+      b.style.setProperty("--acf-wall-img", 'url("' + this.wallUrl(wall) + '")');
+    } else {
+      delete b.dataset.acfWall;
+      b.style.removeProperty("--acf-wall-img");
+    }
+    if (this.acRailsReady) this.refreshRails();
+  },
+
+  // ---------- wallpaper library: every picture in <plugin>/wallpapers ----------
+  wallDir() {
+    return this.manifest.dir + "/wallpapers";
+  },
+
+  // the chosen picture's file name, "" for the plain warm desk (old gradient ids fall back to the desk)
+  wallName() {
+    let w = this.settings.flowWallpaper || "";
+    if (w === "custom") w = (this.settings.flowWallpaperImage || "").split("/").pop() || "";
+    return /\.(jpe?g|png|webp|gif|avif)$/i.test(w) ? w : "";
+  },
+
+  wallUrl(name) {
+    return this.app.vault.adapter.getResourcePath(this.wallDir() + "/" + name);
+  },
+
+  async listWallpapers() {
+    const ad = this.app.vault.adapter;
+    const dir = this.wallDir();
+    if (!(await ad.exists(dir))) return [];
+    const { files } = await ad.list(dir);
+    return files
+      .map((p) => p.split("/").pop())
+      .filter((n) => /\.(jpe?g|png|webp|gif|avif)$/i.test(n))
+      .sort((a, b) => a.localeCompare(b));
+  },
+
+  thumbPath(name) {
+    return this.wallDir() + "/.thumbs/" + name.replace(/\.[^.]+$/, "") + ".jpg";
+  },
+
+  // a small preview, made once with a canvas so the gallery does not decode 30 full size photos
+  async wallThumb(name) {
+    const ad = this.app.vault.adapter;
+    const t = this.thumbPath(name);
+    if (await ad.exists(t)) return ad.getResourcePath(t);
+    try {
+      const img = new Image();
+      img.src = this.wallUrl(name);
+      await img.decode();
+      const s = 240 / Math.max(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * s));
+      c.height = Math.max(1, Math.round(img.naturalHeight * s));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+      const td = this.wallDir() + "/.thumbs";
+      if (!(await ad.exists(td))) await ad.mkdir(td);
+      await ad.writeBinary(t, await blob.arrayBuffer());
+      return ad.getResourcePath(t);
+    } catch (e) {
+      return this.wallUrl(name);
+    }
+  },
+
+  async setWallpaper(name) {
+    this.settings.flowWallpaper = name;
+    await this.saveSettings();
+    this.applyFlowClass();
+  },
+
+  addWallpapers(done) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.multiple = true;
+    input.onchange = async () => {
+      const list = Array.from(input.files || []);
+      if (!list.length) return;
+      const ad = this.app.vault.adapter;
+      const dir = this.wallDir();
+      if (!(await ad.exists(dir))) await ad.mkdir(dir);
+      let last = "";
+      for (const f of list) {
+        const ext = ((f.name.match(/\.([a-z0-9]+)$/i) || [])[1] || "jpg").toLowerCase();
+        const stem = f.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "wallpaper";
+        let name = stem + "." + ext;
+        for (let k = 2; await ad.exists(dir + "/" + name); k++) name = stem + "-" + k + "." + ext;
+        await ad.writeBinary(dir + "/" + name, await f.arrayBuffer());
+        last = name;
+      }
+      if (this.settings.readingFlow !== true) await this.setFlow(true);
+      await this.setWallpaper(last);
+      if (done) done();
+    };
+    input.click();
+  },
+
+  async deleteWallpaper(name) {
+    const ad = this.app.vault.adapter;
+    for (const p of [this.wallDir() + "/" + name, this.thumbPath(name)]) {
+      if (await ad.exists(p)) await ad.remove(p);
+    }
+    if (this.wallName() === name) await this.setWallpaper("");
+  },
+
+  // ---------- side panels ----------
+  removeRails() {
+    const r = this.acRails;
+    if (!r) return;
+    this.acRails = null;
+    if (r.ro) r.ro.disconnect();
+    if (r.unscroll) r.unscroll();
+    if (r.saveTimer) {
+      clearTimeout(r.saveTimer);
+      this.saveSettings();
+    }
+    r.left.remove();
+    r.right.remove();
+    r.host.removeClass("acf-has-rails", "acf-rails-hidden");
+  },
+
+  refreshRails(force) {
+    this.acRailsReady = true;
+    const { MarkdownView } = require("obsidian");
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    const want = view && view.file && this.settings.readingFlow === true && this.settings.flowRails !== false;
+    const r = this.acRails;
+    if (!want) {
+      this.removeRails();
+      return;
+    }
+    if (!force && r && r.view === view && r.file === view.file && r.host.isConnected) {
+      this.layoutRails();
+      return;
+    }
+    this.removeRails();
+    this.buildRails(view);
+  },
+
+  buildRails(view) {
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const host = view.contentEl;
+    const file = view.file;
+    host.addClass("acf-has-rails");
+    const left = host.createDiv({ cls: "acf-rail acf-rail-left" });
+    const right = host.createDiv({ cls: "acf-rail acf-rail-right" });
+    const r = (this.acRails = { view, file, host, left, right });
+
+    // left: map of the note
+    const mapExtra = this.railHead(r, left, "left", L("Карта заметки", "Note map"));
+    r.pct = mapExtra.createSpan({ cls: "acf-rail-pct", text: "0%" });
+    const bar = left.createDiv({ cls: "acf-rail-bar" });
+    r.barFill = bar.createDiv({ cls: "acf-rail-bar-fill" });
+    r.list = left.createDiv({ cls: "acf-map" });
+    this.renderRailMap();
+
+    // right: margin notes for this note
+    this.railHead(r, right, "right", L("На полях", "In the margin"));
+    r.filterRow = right.createDiv({ cls: "acm-filters" });
+    r.noteList = right.createDiv({ cls: "acm-list" });
+    const sum = right.createEl("button", { cls: "acf-rail-btn acm-export", text: L("📒 Собрать конспект", "📒 Build a summary") });
+    sum.onclick = () => this.acmExport(file);
+    right.createDiv({ cls: "acm-sub", text: L("Общая заметка", "General note") });
+    const ta = right.createEl("textarea", { cls: "acf-margin" });
+    ta.placeholder = L(
+      "Мысли, вопросы, что сделать после чтения. Сохраняется для этой заметки.",
+      "Thoughts, questions, what to do after reading. Saved for this note."
+    );
+    ta.value = (this.settings.flowMargins || {})[file.path] || "";
+    ta.addEventListener("input", () => {
+      const m = (this.settings.flowMargins = this.settings.flowMargins || {});
+      if (ta.value.trim()) m[file.path] = ta.value;
+      else delete m[file.path];
+      clearTimeout(r.saveTimer);
+      r.saveTimer = setTimeout(() => {
+        r.saveTimer = null;
+        this.saveSettings();
+      }, 600);
+    });
+    const acts = right.createDiv({ cls: "acf-rail-acts" });
+    const listen = acts.createEl("button", { cls: "acf-rail-btn", text: L("▶ Слушать", "▶ Listen") });
+    listen.onclick = () => {
+      if (typeof this.toggleReadAloud === "function") this.toggleReadAloud();
+    };
+    const up = acts.createEl("button", { cls: "acf-rail-btn", text: L("↑ Наверх", "↑ Top") });
+    up.onclick = () => this.railScrollTo(0);
+    this.renderRailNotes();
+
+    // follow the reading position
+    let raf = 0;
+    const onScroll = (e) => {
+      const t = e && e.target;
+      if (t && t.nodeType === 1 && (t.matches(".markdown-preview-view, .cm-scroller") || t === host)) r.scroller = t;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        this.updateRailPosition();
+      });
+    };
+    host.addEventListener("scroll", onScroll, true);
+    r.unscroll = () => host.removeEventListener("scroll", onScroll, true);
+    if (window.ResizeObserver) {
+      r.ro = new ResizeObserver(() => this.layoutRails());
+      r.ro.observe(host);
+    }
+    this.layoutRails();
+    this.updateRailPosition();
+  },
+
+  renderRailMap() {
+    const r = this.acRails;
+    if (!r) return;
+    const ru = this.isRuUi();
+    const cache = this.app.metadataCache.getFileCache(r.file);
+    const heads = ((cache && cache.headings) || []).filter((h) => h.level <= 3);
+    r.list.empty();
+    r.items = [];
+    const hues = ["#E8603C", "#E39B1F", "#17A08A", "#3B7DD8", "#8A5CD0", "#D9487A"];
+    let n = -1;
+    heads.forEach((h) => {
+      if (h.level >= 2) n++;
+      const line = h.position.start.line;
+      const it = r.list.createDiv({ cls: "acf-map-item acf-map-l" + h.level });
+      it.style.setProperty("--acf-mh", h.level === 1 ? "var(--acf-ink, #26231F)" : hues[Math.max(0, n) % 6]);
+      it.createSpan({ cls: "acf-map-dot" });
+      it.createSpan({ cls: "acf-map-text", text: h.heading.replace(/[*_`=]/g, "") });
+      it.onclick = () => this.railScrollTo(line);
+      r.items.push({ line, el: it });
+    });
+    if (!heads.length) r.list.createDiv({ cls: "acf-map-empty", text: ru ? "В заметке нет заголовков." : "No headings in this note." });
+    this.railMapCounts();
+    this.updateRailPosition();
+  },
+
+  railScrollTo(line) {
+    const r = this.acRails;
+    if (!r) return;
+    try {
+      r.view.currentMode.applyScroll(line);
+    } catch (e) {
+      r.view.setEphemeralState({ line });
+    }
+  },
+
+  updateRailPosition() {
+    const r = this.acRails;
+    if (!r || !r.items) return;
+    const sc = r.scroller && r.scroller.isConnected ? r.scroller : r.host.querySelector(r.view.getMode() === "preview" ? ".markdown-preview-view" : ".cm-scroller");
+    let pct = 0;
+    if (sc) {
+      const max = sc.scrollHeight - sc.clientHeight;
+      pct = max > 0 ? Math.round((sc.scrollTop / max) * 100) : 100;
+    }
+    r.pct.setText(pct + "%");
+    r.barFill.style.width = pct + "%";
+    let top = 0;
+    try {
+      top = r.view.currentMode.getScroll() || 0;
+    } catch (e) {}
+    let cur = -1;
+    r.items.forEach((it, i) => {
+      if (it.line <= top + 2) cur = i;
+    });
+    if (pct >= 99 && r.items.length) cur = r.items.length - 1;
+    r.items.forEach((it, i) => it.el.toggleClass("is-current", i === cur));
+    r.items.forEach((it, i) => it.el.toggleClass("is-read", i < cur));
+    if (cur >= 0 && cur !== r.cur) {
+      r.cur = cur;
+      const el = r.items[cur].el;
+      const box = r.list;
+      if (el.offsetTop < box.scrollTop || el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) {
+        box.scrollTo({ top: el.offsetTop - box.clientHeight / 3, behavior: "smooth" });
+      }
+    }
+  },
+
+  // the panels take the free space on both sides of the text column, and hide when there is none
+  // the page sheet: the text column, widened to any visible page (book page, paper) drawn around it
+  railSheet(r) {
+    const host = r.host;
+    const hr = host.getBoundingClientRect();
+    const preview = r.view.getMode() === "preview";
+    const sizer = host.querySelector(preview ? ".markdown-preview-sizer" : ".cm-sizer");
+    if (!sizer) return null;
+    let { left, right } = sizer.getBoundingClientRect();
+    let el = sizer;
+    for (let i = 0; i < 3 && el && el !== host; i++, el = el.parentElement) {
+      const b = el.getBoundingClientRect();
+      if (b.width >= hr.width * 0.92) continue;
+      const cs = getComputedStyle(el);
+      const bg = cs.backgroundImage !== "none" || !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/.test(cs.backgroundColor);
+      if (bg || cs.boxShadow !== "none") {
+        left = Math.min(left, b.left);
+        right = Math.max(right, b.right);
+      }
+    }
+    return { left: left - hr.left, right: hr.right - right, hr };
+  },
+
+  railState(side) {
+    const all = (this.settings.flowRailState = this.settings.flowRailState || {});
+    return (all[side] = all[side] || {});
+  },
+
+  // docked panels take the free space beside the page; a panel that was dragged stays where it was put
+  layoutRails() {
+    const r = this.acRails;
+    if (!r) return;
+    const host = r.host;
+    const sheet = this.railSheet(r);
+    const hw = host.clientWidth;
+    const hh = host.clientHeight;
+    const GAP = 36;
+    const sideL = sheet ? sheet.left : (hw - 760) / 2;
+    const sideR = sheet ? sheet.right - 14 : (hw - 760) / 2 - 14;
+    const w = Math.min(300, Math.floor(Math.min(sideL, sideR) - GAP - 16));
+    host.style.setProperty("--acf-rail-w", Math.max(200, w) + "px");
+    [
+      ["left", r.left, sideL],
+      ["right", r.right, sideR],
+    ].forEach(([side, el, room]) => {
+      const st = this.railState(side);
+      el.toggleClass("is-collapsed", !!st.collapsed);
+      el.toggleClass("is-closed", !!st.hidden);
+      if (st.free) {
+        const ew = el.offsetWidth || 260;
+        el.addClass("is-free");
+        el.style.left = Math.round(Math.max(0, Math.min(hw - ew, st.x * hw))) + "px";
+        el.style.top = Math.round(Math.max(0, Math.min(hh - 44, st.y * hh))) + "px";
+        el.style.right = "auto";
+        el.toggleClass("is-squeezed", false);
+      } else {
+        el.removeClass("is-free");
+        el.style.left = el.style.top = el.style.right = "";
+        const off = Math.max(12, Math.floor(room - Math.max(200, w) - GAP));
+        el.style.setProperty("--acf-rail-off", off + "px");
+        el.toggleClass("is-squeezed", w < 200);
+      }
+    });
+  },
+
+  // a panel header: drag it anywhere, double click or the pin docks it back, – folds it, × closes it
+  railHead(r, el, side, title) {
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const { setIcon } = require("obsidian");
+    const head = el.createDiv({ cls: "acf-rail-head" });
+    head.createSpan({ cls: "acf-rail-title", text: title });
+    const extra = head.createSpan({ cls: "acf-rail-extra" });
+    const tools = head.createSpan({ cls: "acf-rail-tools" });
+    const tool = (icon, tip, fn, cls) => {
+      const b = tools.createEl("button", { cls: "acf-rail-tool " + (cls || "") });
+      setIcon(b, icon);
+      b.setAttr("aria-label", tip);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        fn();
+      };
+      return b;
+    };
+    const save = () => {
+      this.saveSettings();
+      this.layoutRails();
+    };
+    tool("pin", L("Вернуть на место рядом с заметкой", "Dock back beside the note"), () => {
+      this.railState(side).free = false;
+      save();
+    }, "is-dock");
+    tool("minus", L("Свернуть / развернуть", "Fold / unfold"), () => {
+      const st = this.railState(side);
+      st.collapsed = !st.collapsed;
+      save();
+    });
+    tool("x", L("Скрыть панель (вернуть: Боковые панели в «Как выглядят заметки»)", "Hide panel (bring back: Side panels in How notes look)"), () => {
+      this.railState(side).hidden = true;
+      save();
+    });
+    head.addEventListener("dblclick", () => {
+      this.railState(side).free = false;
+      save();
+    });
+    head.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      const hr = r.host.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      const dx = e.clientX - er.left;
+      const dy = e.clientY - er.top;
+      let moved = false;
+      head.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+        moved = true;
+        el.addClass("is-free", "is-dragging");
+        let x = ev.clientX - hr.left - dx;
+        let y = ev.clientY - hr.top - dy;
+        x = Math.max(0, Math.min(hr.width - er.width, x));
+        y = Math.max(0, Math.min(hr.height - 44, y));
+        // snap to the window edges
+        if (x < 16) x = 8;
+        if (hr.width - er.width - x < 16) x = hr.width - er.width - 8;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        el.style.right = "auto";
+      };
+      const up = () => {
+        head.removeEventListener("pointermove", move);
+        head.removeEventListener("pointerup", up);
+        head.removeEventListener("pointercancel", up);
+        el.removeClass("is-dragging");
+        if (!moved) return;
+        const st = this.railState(side);
+        st.free = true;
+        st.x = parseFloat(el.style.left) / hr.width;
+        st.y = parseFloat(el.style.top) / hr.height;
+        this.saveSettings();
+      };
+      head.addEventListener("pointermove", move);
+      head.addEventListener("pointerup", up);
+      head.addEventListener("pointercancel", up);
+    });
+    return extra;
+  },
+
+  async setFlow(on) {
+    this.settings.readingFlow = !!on;
+    await this.saveSettings();
+    this.applyFlowClass();
+    const ru = this.isRuUi();
+    new (require("obsidian").Notice)(on ? (ru ? "Поток: включён" : "Flow: on") : (ru ? "Поток: выключен" : "Flow: off"));
+  },
+
+  async renderVoiceSection(modal) {
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const el = modal.contentEl;
+    const sec = el.createDiv({ cls: "acv-section acv-voice" });
+    sec.createDiv({ cls: "acv-label", text: L("Голос для чтения вслух", "Read aloud voice") });
+    const box = sec.createDiv();
+    const voices = await this.raVoices();
+    if (!sec.isConnected) return;
+    const saved = this.settings.readAloudVoice || {};
+    [["ru", "Русский", "Russian"], ["en", "Английский", "English"]].forEach(([lang, a, b]) => {
+      const list = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(lang));
+      if (!list.length) return;
+      list.sort((x, y) => acVoiceScore(y) - acVoiceScore(x));
+      const cur = saved[lang] && list.some((v) => v.name === saved[lang]) ? saved[lang] : list[0].name;
+      box.createDiv({ cls: "acv-voice-lang", text: L(a, b) });
+      const row = box.createDiv({ cls: "acv-page-row" });
+      list.slice(0, 8).forEach((v) => {
+        const short = v.name.replace(/^Microsoft\s+/, "").replace(/\s*-\s*.*$/, "");
+        const live = acVoiceScore(v) >= 10;
+        const btn = row.createEl("button", { cls: "acv-chip" + (v.name === cur ? " is-on" : ""), text: (live ? "★ " : "") + short });
+        btn.title = v.name;
+        btn.onclick = async () => {
+          this.settings.readAloudVoice = Object.assign({}, this.settings.readAloudVoice, { [lang]: v.name });
+          await this.saveSettings();
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(lang === "ru" ? "Привет! Так звучит этот голос." : "Hello! This is how this voice sounds.");
+          u.voice = v;
+          u.lang = v.lang;
+          speechSynthesis.speak(u);
+          modal.render();
+        };
+      });
+    });
+    const hasLive = voices.some((v) => acVoiceScore(v) >= 10);
+    const hint = sec.createDiv({ cls: "acv-hint" });
+    if (hasLive) {
+      hint.setText(L("★ живой нейронный голос. Нажмите на голос, чтобы послушать.", "★ a natural neural voice. Click a voice to hear it."));
+    } else {
+      hint.appendText(L(
+        "Сейчас доступны только старые голоса Windows, поэтому звучит как робот. Бесплатно и без ключей: установите NaturalVoiceSAPIAdapter, перезапустите Obsidian, и здесь появятся живые голоса Microsoft (Светлана, Дмитрий и другие). ",
+        "Only the old Windows voices are available, so it sounds robotic. Free, no keys: install NaturalVoiceSAPIAdapter, restart Obsidian, and Microsoft's natural voices appear here. "
+      ));
+      hint.createEl("a", { text: L("Скачать", "Download"), href: "https://github.com/gexgd0419/NaturalVoiceSAPIAdapter/releases" });
+    }
+  },
+
+  renderFlowCard(modal) {
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const on = this.settings.readingFlow === true;
+    const el = modal.contentEl;
+    const card = createDiv({ cls: "acv-flow-card" + (on ? " is-on" : "") });
+    const head = el.querySelector(":scope > .acv-head");
+    if (head && head.nextSibling) el.insertBefore(card, head.nextSibling);
+    else el.appendChild(card);
+    const text = card.createDiv({ cls: "acv-flow-text" });
+    text.createDiv({ cls: "acv-flow-title", text: L("Поток: режим чтения", "Flow: reading mode") });
+    text.createDiv({
+      cls: "acv-flow-desc",
+      text: L(
+        "Каждый раздел заметки на своей карточке, на тёплом фоне. Тёмный чёткий текст, главы над карточками, без цветных плашек и рамок.",
+        "Every section of the note on its own card on a warm desk. Dark, crisp text, chapters above the cards, no coloured pills or boxes."
+      ),
+    });
+    const btn = card.createEl("button", { cls: "acv-flow-btn", text: on ? L("Включён", "On") : L("Включить", "Turn on") });
+    btn.onclick = async () => {
+      await this.setFlow(!on);
+      modal.render();
+    };
+    // side panels on / off
+    const railsOn = this.settings.flowRails !== false;
+    const railRow = card.createDiv({ cls: "acv-walls" });
+    const railBtn = railRow.createEl("button", {
+      cls: "acv-chip" + (railsOn ? " is-on" : ""),
+      text: !railsOn
+        ? L("Боковые панели: выкл", "Side panels: off")
+        : Object.values(this.settings.flowRailState || {}).some((x) => x.hidden)
+        ? L("Вернуть скрытую панель", "Bring back the hidden panel")
+        : L("Боковые панели: вкл", "Side panels: on"),
+    });
+    railBtn.title = L("Слева карта заметки, справа заметки на полях", "Note map on the left, margin notes on the right");
+    railBtn.onclick = async () => {
+      const st = this.settings.flowRailState || {};
+      const closed = Object.values(st).some((x) => x.hidden);
+      // a closed panel comes back with this button; otherwise it switches both panels on / off
+      if (railsOn && closed) Object.values(st).forEach((x) => (x.hidden = false));
+      else this.settings.flowRails = !railsOn;
+      await this.saveSettings();
+      this.refreshRails(true);
+      modal.render();
+    };
+    // wallpaper gallery
+    const walls = card.createDiv({ cls: "acv-walls" });
+    walls.createDiv({ cls: "acv-walls-label", text: L("Фон за карточками", "Background behind the cards") });
+    const grid = walls.createDiv({ cls: "acv-wall-grid" });
+    const cur = this.wallName();
+    const pick = async (name) => {
+      if (!on) await this.setFlow(true);
+      await this.setWallpaper(name);
+      modal.render();
+    };
+    const desk = grid.createEl("button", { cls: "acv-wall-tile is-desk" + (cur === "" ? " is-on" : ""), text: L("Тёплый стол", "Warm desk") });
+    desk.onclick = () => pick("");
+    const add = grid.createEl("button", { cls: "acv-wall-tile is-add", text: L("+ Добавить", "+ Add") });
+    add.title = L("Можно выбрать сразу несколько картинок", "You can pick several pictures at once");
+    add.onclick = () => this.addWallpapers(() => modal.render());
+    this.listWallpapers().then((names) => {
+      if (!grid.isConnected) return;
+      names.forEach((name) => {
+        const tile = createDiv({ cls: "acv-wall-tile" + (name === cur ? " is-on" : "") });
+        grid.insertBefore(tile, add);
+        tile.title = name.replace(/\.[^.]+$/, "");
+        tile.setAttr("role", "button");
+        tile.onclick = () => pick(name);
+        this.wallThumb(name).then((u) => (tile.style.backgroundImage = 'url("' + u + '")'));
+        const del = tile.createEl("button", { cls: "acv-wall-del", text: "×" });
+        del.title = L("Удалить этот фон", "Delete this background");
+        del.onclick = async (e) => {
+          e.stopPropagation();
+          await this.deleteWallpaper(name);
+          tile.remove();
+          if (name === cur) modal.render();
+        };
+      });
+    });
+    walls.createDiv({
+      cls: "acv-walls-hint",
+      text: L(
+        "Нажмите на фон, чтобы поставить его. × удаляет фон. «+ Добавить» принимает сразу несколько картинок.",
+        "Click a background to use it. × deletes it. \"+ Add\" takes several pictures at once."
+      ),
+    });
+  },
+});
+
+// =========================================================================
+// 5.15.0: HIGHLIGHTS AND MARGIN NOTES (a Kindle-like reading layer)
+// Everything is written into the note itself, as plain Obsidian markdown, so nothing is lost without the plugin:
+//   yellow  ==text==
+//   others  <mark class="acm acm-green">text</mark>
+//   a note  %%💬 the note%% right after the highlight (a hidden comment)
+// =========================================================================
+const ACM_COLORS = [
+  ["yellow", "Важно", "Important", "🟨"],
+  ["green", "Мысль", "Idea", "🟩"],
+  ["blue", "Вопрос", "Question", "🟦"],
+  ["purple", "Сделать", "To do", "🟪"],
+];
+const acmRe = () => /(?:==(?!=)([^=\n]+?)==|<mark class="acm acm-(yellow|green|blue|purple)">(.*?)<\/mark>)(?:%%💬 ?(.*?)%%)?/g;
+
+function acmBuild(color, inner, note) {
+  const w = color === "yellow" ? "==" + inner + "==" : '<mark class="acm acm-' + color + '">' + inner + "</mark>";
+  const n = (note || "").replace(/%%/g, "%").replace(/\s*\n\s*/g, " ").trim();
+  return w + (n ? "%%💬 " + n + "%%" : "");
+}
+
+function acmParseLine(line) {
+  const out = [];
+  const re = acmRe();
+  let m;
+  while ((m = re.exec(line))) {
+    out.push({ start: m.index, end: m.index + m[0].length, color: m[2] || "yellow", inner: m[1] != null ? m[1] : m[3], note: m[4] || "" });
+  }
+  return out;
+}
+
+// the text a reader sees for a piece of markdown
+function acmPlain(s) {
+  return String(s || "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// where a piece of rendered text sits in the markdown of its block (markup may sit between the letters)
+function acmFind(seg, text) {
+  const t = String(text).replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  const i = seg.indexOf(t);
+  if (i >= 0) return { start: i, end: i + t.length };
+  const gap = "(?:[*_~`=]|<[^>\\n]+>|%%[^%\\n]*%%|\\[\\[[^\\]|\\n]*\\||\\]\\]|\\[|\\]\\([^)\\n]*\\))*";
+  const ws = "\\s+(?:(?:[-*+]|\\d+[.)]|>)\\s+)*(?:\\[.\\]\\s+)?";
+  const parts = Array.from(t).map((c) => (/\s/.test(c) ? ws : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  try {
+    const m = new RegExp(parts.join(gap), "u").exec(seg);
+    if (m) return { start: m.index, end: m.index + m[0].length };
+  } catch (e) {}
+  return null;
+}
+
+// grow a range so it never cuts a link, bold, strike or code span in half
+function acmBalance(t, s, e) {
+  for (let pass = 0; pass < 6; pass++) {
+    let changed = false;
+    const mid = t.slice(s, e);
+    const oi = mid.indexOf("[[");
+    const ci = mid.indexOf("]]");
+    if (ci >= 0 && (oi < 0 || ci < oi)) {
+      const b = t.lastIndexOf("[[", s);
+      if (b >= 0) {
+        s = b;
+        changed = true;
+      }
+    } else if (mid.lastIndexOf("[[") > mid.lastIndexOf("]]")) {
+      const c = t.indexOf("]]", e);
+      if (c >= 0) {
+        e = c + 2;
+        changed = true;
+      }
+    }
+    if (!changed) {
+      const ls = t.lastIndexOf("\n", s - 1) + 1;
+      let le = t.indexOf("\n", e);
+      if (le < 0) le = t.length;
+      for (const tok of ["**", "__", "~~", "`"]) {
+        if ((t.slice(s, e).split(tok).length - 1) % 2 === 0) continue;
+        if ((t.slice(ls, s).split(tok).length - 1) % 2) {
+          const b = t.lastIndexOf(tok, s - tok.length);
+          if (b >= ls) {
+            s = b;
+            changed = true;
+          }
+        } else {
+          const c = t.indexOf(tok, e);
+          if (c >= 0 && c < le) {
+            e = c + tok.length;
+            changed = true;
+          }
+        }
+        break;
+      }
+    }
+    if (!changed) break;
+  }
+  return [s, e];
+}
+
+// wrap a stretch of markdown, one highlight per line (a highlight cannot cross a line), list markers stay outside
+function acmWrap(mid, color, note) {
+  const clean = mid.replace(/<mark class="acm[^"]*">|<\/mark>|%%💬[^%\n]*%%/g, "").replace(/==/g, "");
+  const pieces = clean.split("\n");
+  let last = -1;
+  pieces.forEach((p, i) => {
+    if (p.trim()) last = i;
+  });
+  return pieces
+    .map((p, i) => {
+      const lead = (p.match(/^\s*(?:(?:[-*+]|\d+[.)])\s+|>\s*)*(?:\[.\]\s+)?/) || [""])[0];
+      const core = p.slice(lead.length);
+      const tail = (core.match(/\s*$/) || [""])[0];
+      const body = core.slice(0, core.length - tail.length);
+      if (!body) return p;
+      return lead + acmBuild(color, body, i === last ? note : "") + tail;
+    })
+    .join("\n");
+}
+
+class AcmNoteModal extends Modal {
+  constructor(app, plugin, value, done) {
+    super(app);
+    this.plugin = plugin;
+    this.value = value || "";
+    this.done = done;
+  }
+  onOpen() {
+    const ru = this.plugin.isRuUi();
+    this.modalEl.addClass("acm-modal");
+    this.titleEl.setText(ru ? "Заметка на полях" : "Margin note");
+    const ta = this.contentEl.createEl("textarea", { cls: "acm-note-input" });
+    ta.value = this.value;
+    ta.placeholder = ru ? "Ваша мысль к этому месту…" : "Your thought on this passage…";
+    const row = this.contentEl.createDiv({ cls: "acm-note-row" });
+    const save = row.createEl("button", { cls: "mod-cta", text: ru ? "Сохранить" : "Save" });
+    const go = () => {
+      this.done(ta.value.trim());
+      this.close();
+    };
+    save.onclick = go;
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        go();
+      }
+    });
+    setTimeout(() => ta.focus(), 30);
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  setupMarks() {
+    const later = (e) => setTimeout(() => this.acmMaybeShow(e), 10);
+    this.registerDomEvent(document, "mouseup", later);
+    this.registerDomEvent(document, "keyup", (e) => {
+      if (e.key === "Escape") this.acmHide();
+      else if (e.shiftKey && e.key.startsWith("Arrow")) later(e);
+    });
+    this.registerDomEvent(
+      document,
+      "mousedown",
+      (e) => {
+        if (this.acmBar && !this.acmBar.contains(e.target)) this.acmHide();
+      },
+      true
+    );
+    this.registerDomEvent(
+      document,
+      "scroll",
+      () => {
+        if (this.acmBar && !this.acmBar.hasClass("is-editing")) this.acmHide();
+      },
+      true
+    );
+    this.register(() => this.acmHide());
+
+    // the same in the editor, through commands (give them hotkeys)
+    ACM_COLORS.forEach(([c, ru, en]) =>
+      this.addCommand({
+        id: "mark-" + c,
+        name: "Highlight: " + en.toLowerCase() + " (" + ru + ")",
+        editorCallback: (editor) => {
+          const s = editor.getSelection();
+          if (s.trim()) editor.replaceSelection(acmWrap(s, c, ""));
+        },
+      })
+    );
+    this.addCommand({
+      id: "mark-note",
+      name: "Highlight with a margin note",
+      editorCallback: (editor) => {
+        const s = editor.getSelection();
+        if (!s.trim()) return;
+        const from = editor.getCursor("from");
+        const to = editor.getCursor("to");
+        new AcmNoteModal(this.app, this, "", (v) => editor.replaceRange(acmWrap(s, "yellow", v), from, to)).open();
+      },
+    });
+    this.addCommand({
+      id: "mark-bar-toggle",
+      name: "Highlight bar on text selection: on / off",
+      callback: async () => {
+        this.settings.flowHighlights = this.settings.flowHighlights === false;
+        await this.saveSettings();
+        const ru = this.isRuUi();
+        new (require("obsidian").Notice)(
+          this.settings.flowHighlights ? (ru ? "Панель выделения: включена" : "Highlight bar: on") : ru ? "Панель выделения: выключена" : "Highlight bar: off"
+        );
+      },
+    });
+    this.addCommand({
+      id: "mark-export",
+      name: "Collect highlights and notes into a summary note",
+      checkCallback: (checking) => {
+        const f = this.app.workspace.getActiveFile();
+        if (!f || f.extension !== "md") return false;
+        if (!checking) this.acmExport(f);
+        return true;
+      },
+    });
+  },
+
+  // reading view: remember where each highlight lives and pin its note
+  acmDecorate(el, info) {
+    const marks = Array.from(el.querySelectorAll("mark")).filter((m) => !m.closest("code") && !m.classList.contains("artcraft-key-mark"));
+    if (!marks.length) return;
+    const found = [];
+    info.text
+      .split("\n")
+      .slice(info.lineStart, info.lineEnd + 1)
+      .forEach((ln, rel) => acmParseLine(ln).forEach((m, k) => found.push({ rel, k, m })));
+    let j = 0;
+    marks.forEach((mk) => {
+      const txt = acmPlain(mk.textContent);
+      for (let q = j; q < found.length; q++) {
+        if (acmPlain(found[q].m.inner) !== txt) continue;
+        j = q + 1;
+        const f = found[q];
+        mk.dataset.acmRel = String(f.rel);
+        mk.dataset.acmK = String(f.k);
+        mk.dataset.acmColor = f.m.color;
+        if (f.m.note) {
+          mk.addClass("acm-has-note");
+          const pin = createSpan({ cls: "acm-pin", text: "💬" });
+          pin.setAttr("aria-label", f.m.note);
+          pin.dataset.note = f.m.note;
+          mk.after(pin);
+        }
+        break;
+      }
+    });
+  },
+
+  acmMaybeShow(e) {
+    if (this.settings.flowHighlights === false) return;
+    const t = e && e.target && e.target.nodeType === 1 ? e.target : null;
+    if (this.acmBar && t && this.acmBar.contains(t)) return;
+    const ru = this.isRuUi();
+    const sel = window.getSelection();
+    const blockOf = (n) => {
+      const x = n && (n.nodeType === 1 ? n : n.parentElement);
+      return x ? x.closest(".markdown-preview-view .markdown-preview-sizer > div") : null;
+    };
+    if (sel && !sel.isCollapsed && sel.rangeCount) {
+      const range = sel.getRangeAt(0);
+      const b0 = blockOf(range.startContainer);
+      const b1 = blockOf(range.endContainer);
+      if (!b0) return;
+      const text = sel.toString();
+      if (text.trim().length < 2) return;
+      const rect = range.getBoundingClientRect();
+      if (b0 !== b1) {
+        this.acmShow(rect, { error: ru ? "Выделяйте в пределах одного абзаца" : "Select within one paragraph" });
+        return;
+      }
+      this.acmShow(rect, { kind: "new", block: b0, text });
+      return;
+    }
+    if (!t) return;
+    const pin = t.closest(".markdown-preview-view .acm-pin");
+    const mk = pin ? pin.previousElementSibling : t.closest(".markdown-preview-view mark[data-acm-k]");
+    if (!mk || !mk.matches("mark[data-acm-k]")) return;
+    this.acmShow(mk.getBoundingClientRect(), { kind: "old", mark: mk, block: blockOf(mk), note: !!pin });
+  },
+
+  acmHide() {
+    if (this.acmBar) this.acmBar.remove();
+    this.acmBar = null;
+  },
+
+  acmPlace(rect) {
+    const bar = this.acmBar;
+    if (!bar) return;
+    const bw = bar.offsetWidth;
+    const bh = bar.offsetHeight;
+    let x = rect.left + rect.width / 2 - bw / 2;
+    x = Math.max(8, Math.min(window.innerWidth - bw - 8, x));
+    let y = rect.top - bh - 10;
+    if (y < 8) y = Math.min(window.innerHeight - bh - 8, rect.bottom + 10);
+    bar.style.left = Math.round(x) + "px";
+    bar.style.top = Math.round(y) + "px";
+  },
+
+  acmShow(rect, st) {
+    this.acmHide();
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const bar = (this.acmBar = document.body.createDiv({ cls: "acm-bar" }));
+    bar.addEventListener("mousedown", (e) => {
+      if (!e.target.closest("textarea")) e.preventDefault();
+    });
+    st.rect = rect;
+    if (st.error) {
+      bar.createSpan({ cls: "acm-bar-msg", text: st.error });
+    } else {
+      const curColor = st.kind === "old" ? st.mark.dataset.acmColor : "";
+      ACM_COLORS.forEach(([c, a, b]) => {
+        const btn = bar.createEl("button", { cls: "acm-dot acm-dot-" + c + (c === curColor ? " is-on" : "") });
+        btn.setAttr("aria-label", L(a, b));
+        btn.onclick = () => this.acmDo(st, c);
+      });
+      bar.createSpan({ cls: "acm-bar-sep" });
+      const nb = bar.createEl("button", { cls: "acm-bar-btn", text: "💬" });
+      nb.setAttr("aria-label", L("Заметка на полях", "Margin note"));
+      nb.onclick = () => this.acmNoteEditor(st);
+      if (st.kind === "old") {
+        const rm = bar.createEl("button", { cls: "acm-bar-btn", text: "⌫" });
+        rm.setAttr("aria-label", L("Убрать выделение", "Remove highlight"));
+        rm.onclick = () => this.acmDo(st, null);
+      }
+    }
+    this.acmPlace(rect);
+    if (st.note) this.acmNoteEditor(st);
+    if (st.error) setTimeout(() => this.acmBar === bar && this.acmHide(), 2200);
+  },
+
+  acmNoteEditor(st) {
+    const ru = this.isRuUi();
+    const bar = this.acmBar;
+    if (!bar) return;
+    const pin = st.kind === "old" && st.mark.nextElementSibling && st.mark.nextElementSibling.matches(".acm-pin") ? st.mark.nextElementSibling : null;
+    const old = pin ? pin.dataset.note || "" : "";
+    bar.empty();
+    bar.addClass("is-editing");
+    const ta = bar.createEl("textarea", { cls: "acm-note-input" });
+    ta.value = old;
+    ta.placeholder = ru ? "Ваша мысль к этому месту…" : "Your thought on this passage…";
+    const row = bar.createDiv({ cls: "acm-note-row" });
+    if (old) {
+      const del = row.createEl("button", { cls: "acm-bar-text", text: ru ? "Удалить заметку" : "Delete note" });
+      del.onclick = () => this.acmDo(st, undefined, "");
+    }
+    row.createSpan({ cls: "acm-note-hint", text: ru ? "Enter — сохранить" : "Enter to save" });
+    const save = row.createEl("button", { cls: "acm-bar-save", text: ru ? "Сохранить" : "Save" });
+    const go = () => this.acmDo(st, undefined, ta.value.trim());
+    save.onclick = go;
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        go();
+      } else if (e.key === "Escape") this.acmHide();
+    });
+    this.acmPlace(st.rect);
+    setTimeout(() => ta.focus(), 20);
+  },
+
+  acmCtx(st) {
+    const ru = this.isRuUi();
+    const leaf = st.block && this.app.workspace.getLeavesOfType("markdown").find((l) => l.view.contentEl.contains(st.block));
+    const info = st.block && st.block._acfCtx && st.block._acfCtx.getSectionInfo(st.block);
+    if (!leaf || !leaf.view.file || !info) {
+      new (require("obsidian").Notice)(ru ? "Не получилось: откройте заметку заново и попробуйте ещё раз." : "Could not do it: reopen the note and try again.");
+      return null;
+    }
+    return { file: leaf.view.file, l0: info.lineStart, l1: info.lineEnd };
+  },
+
+  // color: a colour to (re)paint, null to remove, undefined to keep; note: a new note, "" to delete, undefined to keep
+  async acmDo(st, color, note) {
+    const ctx = this.acmCtx(st);
+    this.acmHide();
+    if (!ctx) return;
+    const ru = this.isRuUi();
+    if (st.kind === "new") {
+      const ok = await this.acmApplySelection(ctx.file, ctx.l0, ctx.l1, st.text, color || "yellow", note || "");
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      if (!ok)
+        new (require("obsidian").Notice)(
+          ru
+            ? "Не нашёл этот текст в заметке. Выделите кусок без ссылок или сделайте это в режиме редактирования командой «Highlight»."
+            : "Could not find this text in the note. Select a piece without links, or use the Highlight commands in the editor."
+        );
+      return;
+    }
+    const line = ctx.l0 + Number(st.mark.dataset.acmRel);
+    const k = Number(st.mark.dataset.acmK);
+    await this.acmEdit(ctx.file, line, k, (m) => (color === null ? m.inner : acmBuild(color || m.color, m.inner, note === undefined ? m.note : note)));
+  },
+
+  async acmApplySelection(file, l0, l1, text, color, note) {
+    let ok = false;
+    await this.app.vault.process(file, (data) => {
+      const lines = data.split("\n");
+      const off = [];
+      let o = 0;
+      lines.forEach((ln) => {
+        off.push(o);
+        o += ln.length + 1;
+      });
+      if (l0 >= lines.length) return data;
+      const segStart = off[l0];
+      const segEnd = l1 + 1 < lines.length ? off[l1 + 1] - 1 : data.length;
+      const f = acmFind(data.slice(segStart, segEnd), text);
+      if (!f) return data;
+      let [s, e] = acmBalance(data, segStart + f.start, segStart + f.end);
+      // a selection that touches existing highlights takes them in, with their notes
+      const notes = note ? [note] : [];
+      for (let li = l0; li <= Math.min(l1, lines.length - 1); li++) {
+        acmParseLine(lines[li]).forEach((m) => {
+          const ms = off[li] + m.start;
+          const me = off[li] + m.end;
+          if (ms < e && me > s) {
+            s = Math.min(s, ms);
+            e = Math.max(e, me);
+            if (m.note && notes.indexOf(m.note) < 0) notes.push(m.note);
+          }
+        });
+      }
+      ok = true;
+      return data.slice(0, s) + acmWrap(data.slice(s, e), color, notes.join(" · ")) + data.slice(e);
+    });
+    return ok;
+  },
+
+  async acmEdit(file, line, k, fn) {
+    await this.app.vault.process(file, (data) => {
+      const lines = data.split("\n");
+      const m = acmParseLine(lines[line] || "")[k];
+      if (!m) return data;
+      const rep = fn(m);
+      if (rep == null) return data;
+      lines[line] = lines[line].slice(0, m.start) + rep + lines[line].slice(m.end);
+      return lines.join("\n");
+    });
+  },
+
+  // ---------- the margin panel lists every highlight of the note ----------
+  async renderRailNotes() {
+    const r = this.acRails;
+    if (!r || !r.noteList) return;
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const data = await this.app.vault.cachedRead(r.file);
+    if (this.acRails !== r) return;
+    const items = [];
+    data.split("\n").forEach((ln, i) => acmParseLine(ln).forEach((m, k) => items.push(Object.assign({ line: i, k }, m))));
+    r.marks = items;
+    // filter chips
+    r.filterRow.empty();
+    const flt = r.acmFilter || "";
+    const chip = (id, label, n, cls) => {
+      const b = r.filterRow.createEl("button", { cls: "acm-chip " + (cls || "") + (flt === id ? " is-on" : ""), text: label + (n ? " " + n : "") });
+      b.onclick = () => {
+        r.acmFilter = flt === id ? "" : id;
+        this.renderRailNotes();
+      };
+      if (!n && id) b.addClass("is-empty");
+    };
+    chip("", L("Все", "All"), items.length);
+    ACM_COLORS.forEach(([c, a, b]) => {
+      const n = items.filter((x) => x.color === c).length;
+      if (n) chip(c, "", n, "acm-chip-c acm-dot-" + c);
+    });
+    const nn = items.filter((x) => x.note).length;
+    if (nn) chip("note", "💬", nn);
+    // list
+    r.noteList.empty();
+    const shown = items.filter((x) => !flt || (flt === "note" ? x.note : x.color === flt));
+    if (!items.length) {
+      r.noteList.createDiv({
+        cls: "acm-empty",
+        text: L(
+          "Выделите текст мышкой в режиме чтения: появятся цвета и 💬. Всё выделенное соберётся здесь.",
+          "Select text in reading view: colours and 💬 appear. Everything you mark gathers here."
+        ),
+      });
+    }
+    shown.forEach((it) => {
+      const card = r.noteList.createDiv({ cls: "acm-item acm-c-" + it.color });
+      card.createDiv({ cls: "acm-item-q", text: acmPlain(it.inner) });
+      const noteEl = it.note ? card.createDiv({ cls: "acm-item-n", text: it.note }) : null;
+      const tools = card.createDiv({ cls: "acm-item-tools" });
+      const edit = tools.createEl("button", { cls: "acf-rail-tool", text: "✎" });
+      edit.setAttr("aria-label", it.note ? L("Изменить заметку", "Edit note") : L("Добавить заметку", "Add a note"));
+      edit.onclick = (e) => {
+        e.stopPropagation();
+        card.addClass("is-editing");
+        if (noteEl) noteEl.remove();
+        const ta = card.createEl("textarea", { cls: "acm-item-input" });
+        ta.value = it.note;
+        ta.placeholder = L("Ваша мысль…", "Your thought…");
+        ta.onclick = (ev) => ev.stopPropagation();
+        const save = () => this.acmEdit(r.file, it.line, it.k, (m) => acmBuild(m.color, m.inner, ta.value.trim()));
+        ta.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" && !ev.shiftKey) {
+            ev.preventDefault();
+            save();
+          } else if (ev.key === "Escape") this.renderRailNotes();
+        });
+        ta.addEventListener("blur", () => setTimeout(() => card.isConnected && save(), 120));
+        ta.focus();
+      };
+      const del = tools.createEl("button", { cls: "acf-rail-tool", text: "×" });
+      del.setAttr("aria-label", L("Убрать выделение", "Remove highlight"));
+      del.onclick = (e) => {
+        e.stopPropagation();
+        this.acmEdit(r.file, it.line, it.k, (m) => m.inner);
+      };
+      card.onclick = () => this.railScrollTo(Math.max(0, it.line - 2));
+    });
+    this.railMapCounts();
+  },
+
+  // the map shows how many highlights each section holds
+  railMapCounts() {
+    const r = this.acRails;
+    if (!r || !r.items) return;
+    const marks = r.marks || [];
+    r.items.forEach((it, i) => {
+      const old = it.el.querySelector(".acf-map-n");
+      if (old) old.remove();
+      const end = i + 1 < r.items.length ? r.items[i + 1].line : Infinity;
+      const n = marks.filter((m) => m.line >= it.line && m.line < end).length;
+      if (n) it.el.createSpan({ cls: "acf-map-n", text: String(n) });
+    });
+  },
+
+  // a summary note: every highlight under its section, with the notes, linked back to the place
+  async acmExport(file) {
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const { Notice } = require("obsidian");
+    const data = await this.app.vault.read(file);
+    const items = [];
+    data.split("\n").forEach((ln, i) => acmParseLine(ln).forEach((m) => items.push(Object.assign({ line: i }, m))));
+    if (!items.length) {
+      new Notice(L("В этой заметке пока нет выделений.", "This note has no highlights yet."));
+      return;
+    }
+    const cache = this.app.metadataCache.getFileCache(file);
+    const heads = ((cache && cache.headings) || []).filter((h) => h.level <= 3);
+    const groups = [];
+    items.forEach((it) => {
+      let h = null;
+      heads.forEach((x) => {
+        if (x.position.start.line <= it.line) h = x;
+      });
+      const key = h ? h.heading : "";
+      let g = groups.find((x) => x.key === key);
+      if (!g) groups.push((g = { key, list: [] }));
+      g.list.push(it);
+    });
+    const emoji = {};
+    ACM_COLORS.forEach(([c, a, b, e]) => (emoji[c] = e));
+    let out = "# " + L("Конспект", "Summary") + ": [[" + file.basename + "]]\n\n";
+    out += ACM_COLORS.map(([c, a, b, e]) => e + " " + L(a, b)).join(" · ") + "\n\n";
+    groups.forEach((g) => {
+      const link = "[[" + file.basename + (g.key ? "#" + g.key.replace(/[#|\[\]^]/g, " ").trim() : "") + "|↗]]";
+      out += "## " + (g.key ? acmPlain(g.key) : L("Начало", "Opening")) + " " + link + "\n\n";
+      g.list.forEach((it) => {
+        out += "- " + emoji[it.color] + " " + acmPlain(it.inner) + "\n";
+        if (it.note) out += "    - 💬 " + it.note + "\n";
+      });
+      out += "\n";
+    });
+    const dir = file.parent && file.parent.path !== "/" ? file.parent.path + "/" : "";
+    const path = dir + file.basename + " — " + L("конспект", "summary") + ".md";
+    const ex = this.app.vault.getAbstractFileByPath(path);
+    let f;
+    if (ex) {
+      await this.app.vault.modify(ex, out);
+      f = ex;
+    } else f = await this.app.vault.create(path, out);
+    await this.app.workspace.getLeaf("tab").openFile(f);
+    new Notice(L("Конспект готов: ", "Summary ready: ") + items.length);
+  },
+});
+
 
 module.exports = AlchemyFlowPlugin;
 
