@@ -2,7 +2,16 @@
 
 A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
 
-Version 5.15.0. MIT License.
+Version 5.16.0. MIT License.
+
+## What's new in 5.16.0
+
+- **Highlights work in Live Preview too**, not only in Reading view: plain text, callouts and tables. A selection snaps to whole words. Click an existing highlight to recolour it, add a note or erase it.
+- **A new highlight bar**: four colours with names on hover, Note, Card, eraser.
+- **Quote cards.** Turn a highlighted passage into a picture for social media: your wallpaper, paper or night background, 1:1, 9:16 or 16:9, copy to clipboard or save to the vault. Command "Quote card from the selected text".
+- **42 backgrounds in the gallery.** The open-source [Recordly](https://github.com/webadderallorg/Recordly) wallpaper set (AGPL-3.0 project) appears as previews; a background downloads only when you click it. × hides any of them, "Show hidden" brings them back. Your own pictures stay as they are.
+- **The note toolbar stays readable** on bright wallpapers.
+- **Fix:** with many tabs open the highlight bar could fail silently (unloaded tabs).
 
 ## What's new in 5.8.0
 
@@ -104,6 +113,7 @@ The plugin works offline. It connects to the network only when you start the opt
 - `a.pool.opentimestamps.org`: only when you press "Anchor in Bitcoin" in the Quest Journal. Only the SHA-256 fingerprint of that one entry is sent, never its text.
 - `tsnnckbvxokjmbgfeqdj.supabase.co`: creating a @CryptoBot invoice, checking a paid invoice, redeeming a code.
 - `api.trongrid.io`, `bsc-dataseed.binance.org`, `api.mainnet-beta.solana.com`: looking up a transaction hash you paste.
+- `raw.githubusercontent.com`: background previews (this repository, `wallpapers/thumbs`) when you open the background gallery, and one background picture from the Recordly repository when you click it. Nothing is sent, only downloaded.
 
 Nothing from your notes is sent anywhere. Pro features are paid; the free part needs no account.
 
