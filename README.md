@@ -4,6 +4,16 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.24.0
+
+- **Quests become the Path.** The generic daily quests (words, minutes) are retired; the Path is built from your own cards:
+  - **Goals:** every card tagged `#goal` (or `#цель`) in any note, with a progress ring from its sub-tasks. A click opens its board.
+  - **Today:** every card due today or late, from all notes and boards; tick it right here (a repeating card brings the next one). "Soon" shows the next three days.
+  - **The week's review:** three questions; the answers become a note in `Path/Weekly reviews/` (the next week's main things as tasks), +50 XP once a week.
+  - **A jar of coins:** XP in the current level falls into a glass jar as coins with real physics (2 XP a coin, a full jar is a new level). A click shakes the jar; ticking a card drops coins in.
+  - A streak of days on which you closed something, the week's numbers, seven days of activity, a short journal. Bitcoin seals are hidden behind a quiet switch.
+- **A cleaner toolbar.** Studio and Flow are gone from the toolbar (their commands stay in the command palette); "Quests" is now "Path".
+
 ## What's new in 5.23.0
 
 - **Card limits for any list.** Click the counter in a list's head (or ⋯ → "Set a card limit"). The head shows how full the list is as a row of cells: green, amber when nearly full, red when full. A full list throws an extra card back with a shake and says so; its "Add a card" turns into "The list is full · 3/3". Done cards don't take a place (except in a Done list).
