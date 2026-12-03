@@ -4,6 +4,13 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.27.0
+
+- **Whiteboards, Miro-style.** A second drawer in the workshop: an endless board with stickies (7 colours), shapes (rectangle, rounded, ellipse, diamond, triangle), text, connectors with labels, frames, a pen and pictures from the vault. Double-click empty space for a sticky, double-click anything to edit it. Pull a connector from the dots on a card's sides to another card, or into empty space, where a new sticky grows. Select with a box, Shift-click to add, resize from the corner, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+V, Ctrl+D, Delete, arrows nudge. Wheel zooms, Space or the middle button moves the board. Keys: V H N S T L P F I. Stickies lean while carried and slap down; deleted things fall off the board.
+- **Your Obsidian canvases open there too.** A whiteboard is a normal `.canvas` file: Markdown cards are rendered, their colours and the arrows' sides are kept, and the file is only written when you change something.
+- **Algorithms: the chart no longer jumps and gets clipped.** The chart renderer's own zoom fought with the builder's; the builder now handles wheel and dragging alone and sizes the chart by its real extent, so long left-to-right charts fit.
+- **Algorithms: full screen** (⛶ in the builder, remembered), and a new algorithm opens with its first step selected.
+
 ## What's new in 5.26.0
 
 - **The algorithm workshop.** Every Mermaid flowchart in your notes hangs as a blueprint on a clothesline (they swing when the cursor passes). "+ New algorithm" makes a note with a fresh chart. Toolbar button "Algorithms", or the command "Algorithms: the workshop".
