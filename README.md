@@ -4,6 +4,14 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.26.0
+
+- **The algorithm workshop.** Every Mermaid flowchart in your notes hangs as a blueprint on a clothesline (they swing when the cursor passes). "+ New algorithm" makes a note with a fresh chart. Toolbar button "Algorithms", or the command "Algorithms: the workshop".
+- **A builder by clicking.** Click a step on the chart: edit its text, make it an action, a question or a start/result, give answers their labels and targets, add the next step (it goes in between on a straight line), a fork with two answers, an answer, a link to an existing step, delete a step (its neighbours join up). The chart stays plain Mermaid in the note and is saved as you go. Wheel zooms, dragging moves, ↓/→ turns the chart.
+- **Walk through.** The chart leads you one step at a time: questions come with their answers as buttons (keys 1/2/3), the current step glows, the path you took is outlined, the rest fades; Back goes a step back. Made for the moment when the situation is already happening.
+- **On every flowchart in a note** (reading view) "▶ Walk through" and "✎ Edit" appear on hover.
+- Charts with groups (subgraph) can be walked through; their structure is edited as text.
+
 ## What's new in 5.25.0
 
 - **Sizes are right again.** Obsidian 1.15 counts `rem` from 10px instead of 16px, so everything the plugin sized in `rem` had shrunk: file and folder names were 8px. They are back to their intended size and follow Obsidian's text scale.

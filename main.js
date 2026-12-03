@@ -7750,6 +7750,10 @@ class AlchemyFlowPlugin extends Plugin {
               ${sicraftIcon('columns')}
               <span>${i18n({ en: "Kanban", ru: "Канбан", zh: "看板", ja: "カンバン", es: "Kanban", de: "Kanban" }, this)}</span>
             </button>
+            <button class="artcraft-craft-mini-btn is-algorithms-btn" data-act="algorithms" title="${this.isRuUi() ? "Алгоритмы: схемы действий, конструктор и прохождение" : "Algorithms: action charts, a builder and walk-through"}">
+              ${sicraftIcon('chain')}
+              <span>${this.isRuUi() ? "Алгоритмы" : "Algorithms"}</span>
+            </button>
             <button class="artcraft-craft-mini-btn ${(this.settings.paperGrain || 0) > 0 ? "is-active" : ""}" data-act="grain-cycle" title="${
               i18n({
                 en: "Paper grain: off → 35% → 65% → 100%",
@@ -7832,6 +7836,10 @@ class AlchemyFlowPlugin extends Plugin {
     wrap.querySelector('[data-act="kanban-board"]')?.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openRopeBoard();
+    });
+    wrap.querySelector('[data-act="algorithms"]')?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.openAlgorithms();
     });
 
     wrap.querySelector('[data-act="grain-cycle"]')?.addEventListener("click", async (e) => {
@@ -29789,6 +29797,827 @@ Object.assign(AcrBoardModal.prototype, {
       card.el.style.removeProperty("--acr-cc");
     }
   };
+}
+
+
+// =========================================================================
+// 5.26.0: THE ALGORITHM WORKSHOP. Flowcharts of what to do, kept as Mermaid in your notes so they render
+// everywhere. All of them hang as blueprints on a clothesline. A builder edits a chart by clicking its
+// steps (next step, a question with answers, a link to an existing step), and "Walk through" takes you
+// along it one step at a time, asking the questions with buttons and lighting the path on the chart.
+// =========================================================================
+const ACG_SHAPES = {
+  rect: ["[", "]"],
+  diamond: ["{", "}"],
+  round: ["(", ")"],
+  stadium: ["([", "])"],
+  circle: ["((", "))"],
+  hex: ["{{", "}}"],
+  db: ["[(", ")]"],
+  sub: ["[[", "]]"],
+  flag: [">", "]"],
+};
+// longer openers first, so "([" wins over "("
+const ACG_OPENERS = [["([", "stadium"], ["((", "circle"], ["{{", "hex"], ["[(", "db"], ["[[", "sub"], ["[", "rect"], ["{", "diamond"], ["(", "round"], [">", "flag"]];
+
+function acgParse(code) {
+  const g = { dir: "TD", nodes: new Map(), order: [], edges: [], extra: [], complex: false };
+  let head = false;
+  const touch = (id) => {
+    if (!g.nodes.has(id)) {
+      g.nodes.set(id, { id, text: id, shape: "rect" });
+      g.order.push(id);
+    }
+    return g.nodes.get(id);
+  };
+  const readNode = (s, pos) => {
+    const m = s.slice(pos).match(/^[\p{L}\p{N}_]+/u);
+    if (!m) return null;
+    const id = m[0];
+    pos += id.length;
+    const n = touch(id);
+    for (const [open, shape] of ACG_OPENERS) {
+      if (!s.startsWith(open, pos)) continue;
+      const close = ACG_SHAPES[shape][1];
+      let k = pos + open.length;
+      let text;
+      if (s[k] === '"') {
+        const e = s.indexOf('"' + close, k + 1);
+        if (e < 0) return null;
+        text = s.slice(k + 1, e);
+        k = e + 1 + close.length;
+      } else {
+        const e = s.indexOf(close, k);
+        if (e < 0) return null;
+        text = s.slice(k, e);
+        k = e + close.length;
+      }
+      n.text = text.replace(/#quot;/g, '"').replace(/<br\s*\/?>/gi, "\n").trim();
+      n.shape = shape;
+      pos = k;
+      break;
+    }
+    const cl = s.slice(pos).match(/^:::([\w-]+)/);
+    if (cl) {
+      n.cls = cl[1];
+      pos += cl[0].length;
+    }
+    return { id, pos };
+  };
+  code.split("\n").forEach((raw) => {
+    const t = raw.trim();
+    if (!t) return;
+    if (!head) {
+      const h = t.match(/^(flowchart|graph)\s*(TD|TB|LR|RL|BT)?/i);
+      if (h) {
+        head = true;
+        g.dir = (h[2] || "TD").toUpperCase();
+        return;
+      }
+    }
+    if (/^%%/.test(t) || /^(classDef|class|style|linkStyle|click)\b/.test(t)) return g.extra.push(raw);
+    if (/^(subgraph|end\b|direction)/.test(t)) {
+      g.complex = true;
+      return g.extra.push(raw);
+    }
+    const s = t.replace(/;$/, "");
+    let r = readNode(s, 0);
+    if (!r) {
+      g.complex = true;
+      return g.extra.push(raw);
+    }
+    let pos = r.pos;
+    let from = r.id;
+    while (pos < s.length) {
+      const rest = s.slice(pos).replace(/^\s+/, "");
+      pos = s.length - rest.length;
+      if (!rest) break;
+      let m = rest.match(/^(-->|---|-\.->|==>|===|-\.-|--[ox])\s*(?:\|([^|]*)\|)?\s*/);
+      let label = "";
+      let op = "-->";
+      if (m) {
+        op = m[1];
+        label = (m[2] || "").trim();
+      } else {
+        m = rest.match(/^--\s*([^->][^>]*?)\s*-->\s*/) || rest.match(/^-\.\s*(.+?)\s*\.->\s*/);
+        if (!m) {
+          g.complex = true;
+          return g.extra.push(raw);
+        }
+        label = m[1].trim();
+      }
+      pos += m[0].length;
+      const r2 = readNode(s, pos);
+      if (!r2) {
+        g.complex = true;
+        return g.extra.push(raw);
+      }
+      g.edges.push({ from, to: r2.id, label: label.replace(/^"|"$/g, "").replace(/#quot;/g, '"'), op: op === "-.-" || op === "-.->" ? "-.->" : op === "==>" ? "==>" : "-->" });
+      from = r2.id;
+      pos = r2.pos;
+    }
+  });
+  return g;
+}
+
+function acgCode(g) {
+  const q = (s) => '"' + String(s).replace(/"/g, "#quot;").replace(/\n/g, "<br/>") + '"';
+  const out = ["flowchart " + g.dir];
+  g.order.forEach((id) => {
+    const n = g.nodes.get(id);
+    if (!n) return;
+    const [o, c] = ACG_SHAPES[n.shape] || ACG_SHAPES.rect;
+    out.push("    " + id + o + q(n.text) + c + (n.cls ? ":::" + n.cls : ""));
+  });
+  if (g.edges.length) out.push("");
+  g.edges.forEach((e) => out.push("    " + e.from + " " + (e.op || "-->") + (e.label ? "|" + q(e.label) + "|" : "") + " " + e.to));
+  if (g.extra.length) out.push("", ...g.extra);
+  return out.join("\n");
+}
+
+const acgStart = (g) => g.order.find((id) => !g.edges.some((e) => e.to === id)) || g.order[0];
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // every Mermaid flowchart in the vault
+  async findAlgorithms() {
+    const out = [];
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      const c = this.app.metadataCache.getFileCache(f);
+      if (!c || !c.sections || !c.sections.some((s) => s.type === "code")) continue;
+      let text = "";
+      try {
+        text = await this.app.vault.cachedRead(f);
+      } catch (_) {
+        continue;
+      }
+      if (!text.includes("```mermaid")) continue;
+      const lines = text.split("\n");
+      let heading = "";
+      for (let i = 0; i < lines.length; i++) {
+        const h = lines[i].match(/^#{1,6}\s+(.+)/);
+        if (h) heading = h[1].replace(/[*_`]/g, "").trim();
+        if (!/^\s*```mermaid\s*$/.test(lines[i])) continue;
+        let j = i + 1;
+        while (j < lines.length && !/^\s*```\s*$/.test(lines[j])) j++;
+        const code = lines.slice(i + 1, j).join("\n");
+        if (/^\s*(flowchart|graph)\b/i.test(code)) {
+          const g = acgParse(code);
+          out.push({
+            file: f,
+            code,
+            title: heading && heading !== f.basename ? heading : f.basename.replace(/^[\p{Extended_Pictographic}️‍\s]+/u, ""),
+            note: f.basename,
+            steps: g.order.length,
+            forks: g.order.filter((id) => g.edges.filter((e) => e.from === id).length > 1).length,
+            mtime: f.stat.mtime,
+          });
+        }
+        i = j;
+      }
+    }
+    out.sort((a, b) => b.mtime - a.mtime);
+    return out;
+  },
+  openAlgorithms() {
+    new AcgShelfModal(this.app, this).open();
+  },
+  openAlgorithm(file, code, title, walk) {
+    new AcgBuilderModal(this.app, this, file, code, title, walk).open();
+  },
+  async newAlgorithm(name) {
+    const dir = this.isRuUi() ? "Алгоритмы" : "Algorithms";
+    if (!this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir);
+    let path = dir + "/" + name.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + ".md";
+    for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.md$/, " " + k + ".md");
+    const code = 'flowchart TD\n    n1(["' + (this.isRuUi() ? "Начало: что случилось?" : "Start: what happened?") + '"])';
+    const NL = String.fromCharCode(10);
+    const f = await this.app.vault.create(path, ["---", "algorithm: true", "---", "", "# " + name, "", "```mermaid", code, "```", ""].join(NL));
+    this.openAlgorithm(f, code, name, false);
+  },
+  setupAlgorithms() {
+    this.addCommand({ id: "algorithms", name: "Algorithms: the workshop", callback: () => this.openAlgorithms() });
+    this.addCommand({
+      id: "algorithm-in-note",
+      name: "Algorithms: edit the flowchart in this note",
+      callback: async () => {
+        const f = this.app.workspace.getActiveFile();
+        if (!f) return;
+        const list = (await this.findAlgorithms()).filter((a) => a.file === f);
+        if (!list.length) return new Notice(this.isRuUi() ? "В этой заметке нет схемы Mermaid (flowchart)" : "This note has no Mermaid flowchart");
+        this.openAlgorithm(f, list[0].code, list[0].title, false);
+      },
+    });
+    // a small bar on every flowchart in reading view: walk through it, edit it
+    this.registerMarkdownPostProcessor((el, ctx) => {
+      const info = ctx.getSectionInfo && ctx.getSectionInfo(el);
+      if (!info) return;
+      const lines = info.text.split("\n");
+      if (!/^\s*```mermaid/.test(lines[info.lineStart] || "")) return;
+      const code = lines.slice(info.lineStart + 1, info.lineEnd).join("\n");
+      if (!/^\s*(flowchart|graph)\b/i.test(code)) return;
+      const f = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+      if (!f) return;
+      el.addClass("acg-host");
+      const bar = el.createDiv({ cls: "acg-bar" });
+      const ru = this.isRuUi();
+      const w = bar.createEl("button", { text: "▶ " + (ru ? "Пройти" : "Walk through") });
+      w.onclick = (e) => {
+        e.stopPropagation();
+        this.openAlgorithm(f, code, f.basename, true);
+      };
+      const ed = bar.createEl("button", { text: "✎ " + (ru ? "Править" : "Edit") });
+      ed.onclick = (e) => {
+        e.stopPropagation();
+        this.openAlgorithm(f, code, f.basename, false);
+      };
+    });
+  },
+});
+{
+  const _onload = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload.apply(this, arguments);
+    try {
+      this.setupAlgorithms();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
+// ---------- the builder ----------
+class AcgBuilderModal extends Modal {
+  constructor(app, plugin, file, code, title, walk) {
+    super(app);
+    this.plugin = plugin;
+    this.file = file;
+    this.saved = code;
+    this.g = acgParse(code);
+    this.title = title || (file && file.basename) || "";
+    this.walkFirst = walk;
+    this.sel = null;
+    this.view = { x: 0, y: 0, z: 1, fitted: false };
+    this.comp = new (require("obsidian").Component)();
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  onOpen() {
+    this.comp.load();
+    this.modalEl.addClass("acg-modal");
+    this.titleEl.empty();
+    const c = this.contentEl;
+    c.addClass("acg-root");
+    const head = c.createDiv({ cls: "acg-head" });
+    const t = head.createDiv({ cls: "acg-title" });
+    t.createSpan({ cls: "acg-kicker", text: this.L("Алгоритм", "Algorithm") });
+    t.createSpan({ cls: "acg-name", text: this.title });
+    this.status = head.createSpan({ cls: "acg-status" });
+    const dir = head.createEl("button", { cls: "acg-btn", text: this.g.dir === "LR" ? "→" : "↓" });
+    dir.setAttr("aria-label", this.L("Направление схемы", "Chart direction"));
+    dir.onclick = () => {
+      this.g.dir = this.g.dir === "LR" ? "TD" : "LR";
+      dir.setText(this.g.dir === "LR" ? "→" : "↓");
+      this.view.fitted = false;
+      this.changed();
+    };
+    this.walkBtn = head.createEl("button", { cls: "acg-btn is-walk", text: "▶ " + this.L("Пройти", "Walk through") });
+    this.walkBtn.onclick = () => (this.walking ? this.stopWalk() : this.startWalk());
+    const open = head.createEl("button", { cls: "acg-btn", text: this.L("В заметке ↗", "In the note ↗") });
+    open.onclick = () => {
+      this.close();
+      this.app.workspace.getLeaf(false).openFile(this.file);
+    };
+    const body = c.createDiv({ cls: "acg-body" });
+    this.viewEl = body.createDiv({ cls: "acg-view" });
+    this.stage = this.viewEl.createDiv({ cls: "acg-stage" });
+    const zoom = this.viewEl.createDiv({ cls: "acg-zoom" });
+    [["+", 1.2], ["−", 1 / 1.2], ["⤢", 0]].forEach(([s, k]) => {
+      const b = zoom.createEl("button", { text: s });
+      b.onclick = () => (k ? this.zoomBy(k) : this.fit());
+    });
+    this.panel = body.createDiv({ cls: "acg-panel" });
+    this.bindView();
+    this.draw();
+    this.paintPanel();
+    if (this.g.complex) this.status.setText(this.L("Сложная схема (subgraph): правка структуры здесь недоступна, пройти можно", "A complex chart (subgraph): walking works, structure editing is off"));
+    if (this.walkFirst) setTimeout(() => this.startWalk(), 300);
+  }
+  onClose() {
+    if (this.keys) document.removeEventListener("keydown", this.keys);
+    this.comp.unload();
+    clearTimeout(this.saveT);
+    if (this.dirty) this.save();
+    this.contentEl.empty();
+  }
+
+  // ---------- drawing ----------
+  async draw() {
+    const code = acgCode(this.g);
+    const holder = this.stage.createDiv({ cls: "acg-svg is-next" });
+    try {
+      await require("obsidian").MarkdownRenderer.render(this.app, "```mermaid\n" + code + "\n```", holder, this.file ? this.file.path : "", this.comp);
+    } catch (e) {
+      console.error(e);
+    }
+    // Mermaid draws asynchronously
+    for (let k = 0; k < 60 && !holder.querySelector(".mermaid svg"); k++) await new Promise((r) => setTimeout(r, 50));
+    Array.from(this.stage.children).forEach((ch) => ch !== holder && ch.remove());
+    holder.removeClass("is-next");
+    const svg = holder.querySelector(".mermaid svg");
+    if (svg) {
+      svg.style.maxWidth = "none";
+      this.idOf = new Map();
+      // Mermaid marks a step as g.node#flowchart-ID-n; some renderers use g.pele-node[data-id]
+      svg.querySelectorAll("g.node, g.pele-node").forEach((n) => {
+        const m = (n.id || "").match(/^flowchart-(.+)-\d+$/);
+        const id = n.getAttribute("data-id") || (m && m[1]);
+        if (id) {
+          this.idOf.set(n, id);
+          n.dataset.acg = id;
+          n.classList.add("acg-node");
+        }
+      });
+    }
+    this.mark();
+    if (!this.view.fitted) this.fit();
+    else this.applyView();
+  }
+  mark() {
+    this.stage.querySelectorAll("g.acg-node").forEach((n) => {
+      const id = n.dataset.acg;
+      n.classList.toggle("acg-sel", id === this.sel && !this.walking);
+      n.classList.toggle("acg-cur", !!this.walking && id === this.walk.cur);
+      n.classList.toggle("acg-past", !!this.walking && this.walk.trail.includes(id) && id !== this.walk.cur);
+    });
+  }
+  applyView() {
+    this.stage.style.transform = `translate(${this.view.x}px, ${this.view.y}px) scale(${this.view.z})`;
+  }
+  fit() {
+    const svg = this.stage.querySelector(".mermaid svg");
+    if (!svg) return;
+    const vr = this.viewEl.getBoundingClientRect();
+    const w = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal.width : svg.getBoundingClientRect().width;
+    const h = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.height ? svg.viewBox.baseVal.height : svg.getBoundingClientRect().height;
+    svg.setAttribute("width", w);
+    svg.setAttribute("height", h);
+    const z = Math.min(1.4, (vr.width - 60) / w, (vr.height - 60) / h);
+    this.view.z = Math.max(0.2, z);
+    this.view.x = (vr.width - w * this.view.z) / 2;
+    this.view.y = Math.max(24, (vr.height - h * this.view.z) / 2);
+    this.view.fitted = true;
+    this.applyView();
+  }
+  zoomBy(k, cx, cy) {
+    const vr = this.viewEl.getBoundingClientRect();
+    const px = cx == null ? vr.width / 2 : cx - vr.left;
+    const py = cy == null ? vr.height / 2 : cy - vr.top;
+    const z = Math.max(0.15, Math.min(3, this.view.z * k));
+    this.view.x = px - ((px - this.view.x) * z) / this.view.z;
+    this.view.y = py - ((py - this.view.y) * z) / this.view.z;
+    this.view.z = z;
+    this.applyView();
+  }
+  bindView() {
+    const v = this.viewEl;
+    v.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      this.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY);
+    });
+    v.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest(".acg-zoom")) return;
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const ox = this.view.x;
+      const oy = this.view.y;
+      let moved = false;
+      const move = (ev) => {
+        if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 4) moved = true;
+        if (!moved) return;
+        v.addClass("is-panning");
+        this.view.x = ox + ev.clientX - sx;
+        this.view.y = oy + ev.clientY - sy;
+        this.applyView();
+      };
+      const up = (ev) => {
+        document.removeEventListener("pointermove", move);
+        document.removeEventListener("pointerup", up);
+        v.removeClass("is-panning");
+        if (moved) return;
+        const n = ev.target.closest && ev.target.closest("g.acg-node");
+        if (this.walking) return;
+        this.select(n ? n.dataset.acg : null);
+      };
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", up);
+    });
+  }
+
+  // ---------- editing ----------
+  select(id) {
+    this.sel = id && this.g.nodes.has(id) ? id : null;
+    this.mark();
+    this.paintPanel();
+  }
+  newId() {
+    let k = this.g.order.length + 1;
+    while (this.g.nodes.has("n" + k)) k++;
+    return "n" + k;
+  }
+  addNode(text, shape, after) {
+    const id = this.newId();
+    this.g.nodes.set(id, { id, text, shape });
+    const at = after ? this.g.order.indexOf(after) + 1 : this.g.order.length;
+    this.g.order.splice(at > 0 ? at : this.g.order.length, 0, id);
+    return id;
+  }
+  changed(keepPanel) {
+    this.dirty = true;
+    this.status.setText(this.L("Сохраняю…", "Saving…"));
+    clearTimeout(this.drawT);
+    this.drawT = setTimeout(() => this.draw(), 180);
+    clearTimeout(this.saveT);
+    this.saveT = setTimeout(() => this.save(), 900);
+    if (!keepPanel) this.paintPanel();
+  }
+  async save() {
+    if (!this.dirty || !this.file) return;
+    const code = acgCode(this.g);
+    const old = this.saved;
+    let ok = false;
+    await this.app.vault.process(this.file, (text) => {
+      const norm = text.replace(/\r\n/g, "\n");
+      const a = "```mermaid\n" + old + "\n```";
+      const k = norm.indexOf(a);
+      if (k < 0) return text;
+      ok = true;
+      return norm.slice(0, k) + "```mermaid\n" + code + "\n```" + norm.slice(k + a.length);
+    });
+    if (ok) {
+      this.saved = code;
+      this.dirty = false;
+      this.status.setText("✓ " + this.L("сохранено в заметке", "saved in the note"));
+    } else {
+      this.status.setText(this.L("Схема в заметке изменилась снаружи — не сохранено", "The chart changed in the note — not saved"));
+    }
+  }
+  paintPanel() {
+    const p = this.panel;
+    p.empty();
+    if (this.walking) return this.paintWalk();
+    const g = this.g;
+    if (!g.order.length) {
+      const b = p.createEl("button", { cls: "mod-cta acg-wide", text: "+ " + this.L("Первый шаг", "First step") });
+      b.onclick = () => {
+        const id = this.addNode(this.L("Начало", "Start"), "stadium");
+        this.sel = id;
+        this.changed();
+      };
+      return;
+    }
+    if (!this.sel) {
+      p.createDiv({ cls: "acg-hint", text: this.L("Нажмите на шаг на схеме, чтобы изменить его, добавить следующий шаг или развилку. Колёсико — масштаб, перетаскивание — сдвиг.", "Click a step on the chart to edit it, add the next step or a fork. Wheel zooms, dragging moves.") });
+      p.createDiv({ cls: "acg-sub", text: this.L("Шаги", "Steps") + " · " + g.order.length });
+      const list = p.createDiv({ cls: "acg-steps" });
+      g.order.forEach((id) => {
+        const n = g.nodes.get(id);
+        const r = list.createDiv({ cls: "acg-step is-" + n.shape });
+        r.createSpan({ cls: "acg-step-ic", text: n.shape === "diamond" ? "◇" : n.shape === "stadium" || n.shape === "circle" || n.shape === "round" ? "◯" : "▭" });
+        r.createSpan({ text: n.text.split("\n")[0] });
+        r.onclick = () => this.select(id);
+      });
+      return;
+    }
+    const n = g.nodes.get(this.sel);
+    const ro = g.complex;
+    p.createDiv({ cls: "acg-sub", text: this.L("Шаг", "Step") });
+    const ta = p.createEl("textarea", { cls: "acg-text" });
+    ta.value = n.text;
+    ta.disabled = ro;
+    ta.oninput = () => {
+      n.text = ta.value;
+      this.changed(true);
+    };
+    const shapes = p.createDiv({ cls: "acg-shapes" });
+    [
+      ["rect", "▭ " + this.L("Действие", "Action")],
+      ["diamond", "◇ " + this.L("Вопрос", "Question")],
+      ["stadium", "◯ " + this.L("Начало / итог", "Start / result")],
+    ].forEach(([s, label]) => {
+      const b = shapes.createEl("button", { cls: n.shape === s ? "is-on" : "", text: label });
+      b.disabled = ro;
+      b.onclick = () => {
+        n.shape = s;
+        this.changed();
+      };
+    });
+    const outs = g.edges.filter((e) => e.from === n.id);
+    p.createDiv({ cls: "acg-sub", text: (n.shape === "diamond" ? this.L("Ответы — куда ведут", "Answers and where they lead") : this.L("Дальше", "Next")) + " · " + outs.length });
+    const ol = p.createDiv({ cls: "acg-outs" });
+    outs.forEach((e) => {
+      const r = ol.createDiv({ cls: "acg-out" });
+      const li = r.createEl("input", { type: "text", placeholder: n.shape === "diamond" ? this.L("ответ", "answer") : this.L("подпись (необязательно)", "label (optional)") });
+      li.value = e.label;
+      li.disabled = ro;
+      li.oninput = () => {
+        e.label = li.value;
+        this.changed(true);
+      };
+      const sel = r.createEl("select", { cls: "dropdown" });
+      sel.disabled = ro;
+      g.order.forEach((id) => {
+        if (id === n.id) return;
+        const o = sel.createEl("option", { text: "→ " + g.nodes.get(id).text.split("\n")[0].slice(0, 40) });
+        o.value = id;
+        if (id === e.to) o.selected = true;
+      });
+      sel.onchange = () => {
+        e.to = sel.value;
+        this.changed(true);
+      };
+      const go = r.createEl("button", { cls: "acg-mini", text: "↘" });
+      go.setAttr("aria-label", this.L("Перейти к шагу", "Go to the step"));
+      go.onclick = () => this.select(e.to);
+      const x = r.createEl("button", { cls: "acg-mini", text: "×" });
+      x.disabled = ro;
+      x.onclick = () => {
+        g.edges.splice(g.edges.indexOf(e), 1);
+        this.changed();
+      };
+    });
+    if (!ro) {
+      const acts = p.createDiv({ cls: "acg-acts" });
+      const next = acts.createEl("button", { cls: "mod-cta", text: "+ " + this.L("Следующий шаг", "Next step") });
+      next.onclick = () => {
+        const id = this.addNode(this.L("Новый шаг", "New step"), "rect", n.id);
+        // a step on a straight line goes in between, the line continues after it
+        if (outs.length === 1 && n.shape !== "diamond") {
+          g.edges.push({ from: id, to: outs[0].to, label: "", op: outs[0].op || "-->" });
+          outs[0].to = id;
+        } else g.edges.push({ from: n.id, to: id, label: "", op: "-->" });
+        this.sel = id;
+        this.changed();
+        setTimeout(() => this.panel.querySelector("textarea") && this.panel.querySelector("textarea").select(), 60);
+      };
+      const fork = acts.createEl("button", { text: "◇ " + this.L("Развилка", "Fork") });
+      fork.onclick = () => {
+        // a question after this step, with two answers
+        const q = this.addNode(this.L("Вопрос?", "Question?"), "diamond", n.id);
+        g.edges.push({ from: n.id, to: q, label: "", op: "-->" });
+        const a = this.addNode(this.L("Если да", "If yes"), "rect", q);
+        const b = this.addNode(this.L("Если нет", "If no"), "rect", a);
+        g.edges.push({ from: q, to: a, label: this.L("Да", "Yes"), op: "-->" }, { from: q, to: b, label: this.L("Нет", "No"), op: "-->" });
+        this.sel = q;
+        this.changed();
+      };
+      if (n.shape === "diamond") {
+        const ans = acts.createEl("button", { text: "+ " + this.L("Ответ", "Answer") });
+        ans.onclick = () => {
+          const id = this.addNode(this.L("Тогда…", "Then…"), "rect", n.id);
+          g.edges.push({ from: n.id, to: id, label: this.L("ответ", "answer"), op: "-->" });
+          this.changed();
+        };
+      }
+      const link = acts.createEl("select", { cls: "dropdown acg-link" });
+      link.createEl("option", { text: "↪ " + this.L("Соединить с…", "Link to…") }).value = "";
+      g.order.forEach((id) => {
+        if (id === n.id || outs.some((e) => e.to === id)) return;
+        link.createEl("option", { text: g.nodes.get(id).text.split("\n")[0].slice(0, 40) }).value = id;
+      });
+      link.onchange = () => {
+        if (!link.value) return;
+        g.edges.push({ from: n.id, to: link.value, label: "", op: "-->" });
+        this.changed();
+      };
+      const del = p.createEl("button", { cls: "acg-del", text: this.L("Удалить шаг", "Delete the step") });
+      del.onclick = () => {
+        const ins = g.edges.filter((e) => e.to === n.id);
+        const outsNow = g.edges.filter((e) => e.from === n.id);
+        // a step in the middle of a line: its neighbours join up
+        if (ins.length === 1 && outsNow.length === 1) g.edges.push({ from: ins[0].from, to: outsNow[0].to, label: ins[0].label, op: "-->" });
+        g.edges = g.edges.filter((e) => e.from !== n.id && e.to !== n.id);
+        g.nodes.delete(n.id);
+        g.order.splice(g.order.indexOf(n.id), 1);
+        this.sel = null;
+        this.changed();
+      };
+    }
+    const back = p.createEl("button", { cls: "acg-back", text: "← " + this.L("Все шаги", "All steps") });
+    back.onclick = () => this.select(null);
+  }
+
+  // ---------- walking through ----------
+  startWalk() {
+    const start = acgStart(this.g);
+    if (!start) return;
+    this.walking = true;
+    this.walk = { cur: start, trail: [start] };
+    this.walkBtn.setText("■ " + this.L("Выйти из прохождения", "Stop walking"));
+    this.modalEl.addClass("is-walking");
+    this.mark();
+    this.paintPanel();
+    this.focusNode(start);
+  }
+  stopWalk() {
+    this.walking = false;
+    this.walkBtn.setText("▶ " + this.L("Пройти", "Walk through"));
+    this.modalEl.removeClass("is-walking");
+    this.mark();
+    this.paintPanel();
+  }
+  focusNode(id) {
+    const n = this.stage.querySelector('g.acg-node[data-acg="' + CSS.escape(id) + '"]');
+    if (!n) return;
+    const vr = this.viewEl.getBoundingClientRect();
+    const nr = n.getBoundingClientRect();
+    this.view.x += vr.left + vr.width / 2 - (nr.left + nr.width / 2);
+    this.view.y += vr.top + vr.height / 2.4 - (nr.top + nr.height / 2);
+    this.stage.addClass("is-gliding");
+    this.applyView();
+    setTimeout(() => this.stage.removeClass("is-gliding"), 520);
+  }
+  paintWalk() {
+    const p = this.panel;
+    const g = this.g;
+    const n = g.nodes.get(this.walk.cur);
+    const outs = g.edges.filter((e) => e.from === n.id);
+    const card = p.createDiv({ cls: "acg-walk" + (n.shape === "diamond" ? " is-q" : "") });
+    card.createDiv({ cls: "acg-walk-k", text: this.L("Шаг ", "Step ") + this.walk.trail.length + (n.shape === "diamond" ? " · " + this.L("вопрос", "question") : "") });
+    card.createDiv({ cls: "acg-walk-t", text: n.text });
+    const btns = p.createDiv({ cls: "acg-walk-btns" });
+    if (!outs.length) {
+      card.addClass("is-end");
+      const again = btns.createEl("button", { cls: "mod-cta", text: "✨ " + this.L("Пройдено. Сначала", "Done. Start again") });
+      again.onclick = () => this.startWalk();
+    }
+    outs.forEach((e, k) => {
+      const to = g.nodes.get(e.to);
+      const b = btns.createEl("button", { cls: outs.length > 1 ? "acg-choice" : "mod-cta", text: e.label || (outs.length > 1 ? to.text.split("\n")[0] : this.L("Дальше →", "Next →")) });
+      b.createSpan({ cls: "acg-kbd", text: String(k + 1) });
+      b.onclick = () => this.stepTo(e.to);
+    });
+    if (this.walk.trail.length > 1) {
+      const back = p.createEl("button", { cls: "acg-back", text: "← " + this.L("Назад", "Back") });
+      back.onclick = () => {
+        this.walk.trail.pop();
+        this.walk.cur = this.walk.trail[this.walk.trail.length - 1];
+        this.mark();
+        this.paintPanel();
+        this.focusNode(this.walk.cur);
+      };
+    }
+    const trail = p.createDiv({ cls: "acg-trail" });
+    this.walk.trail.slice(0, -1).forEach((id) => trail.createDiv({ cls: "acg-trail-i", text: g.nodes.get(id).text.split("\n")[0] }));
+    this.keys = this.keys || ((ev) => {
+      if (!this.walking || !this.modalEl.isConnected) return;
+      const k = parseInt(ev.key, 10);
+      const o = this.g.edges.filter((x) => x.from === this.walk.cur);
+      if (k >= 1 && k <= o.length) this.stepTo(o[k - 1].to);
+      else if ((ev.key === "Enter" || ev.key === "ArrowRight") && o.length === 1) this.stepTo(o[0].to);
+    });
+    document.removeEventListener("keydown", this.keys);
+    document.addEventListener("keydown", this.keys);
+  }
+  stepTo(id) {
+    this.walk.cur = id;
+    this.walk.trail.push(id);
+    this.mark();
+    this.paintPanel();
+    this.focusNode(id);
+    const w = this.panel.querySelector(".acg-walk");
+    if (w) w.addClass("is-in");
+  }
+}
+
+// ---------- the workshop: blueprints on a clothesline ----------
+class AcgShelfModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+    this.comp = new (require("obsidian").Component)();
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  async onOpen() {
+    this.comp.load();
+    this.modalEl.addClass("acg-shelf-modal");
+    this.titleEl.empty();
+    const c = this.contentEl;
+    c.addClass("acg-shelf");
+    const head = c.createDiv({ cls: "acg-shelf-head" });
+    const t = head.createDiv();
+    t.createDiv({ cls: "acg-kicker", text: this.L("Мастерская", "Workshop") });
+    t.createDiv({ cls: "acg-shelf-name", text: this.L("Алгоритмы", "Algorithms") });
+    const add = head.createEl("button", { cls: "acg-new", text: "+ " + this.L("Новый алгоритм", "New algorithm") });
+    add.onclick = () =>
+      new AcrNameModal(this.app, this.L("Название алгоритма", "Algorithm name"), this.L("Например: Если поссорились", "For example: After a quarrel"), (name) => {
+        this.close();
+        this.plugin.newAlgorithm(name);
+      }).open();
+    this.wall = c.createDiv({ cls: "acg-wall" });
+    this.wall.createDiv({ cls: "acg-empty", text: this.L("Ищу схемы в заметках…", "Looking for charts in your notes…") });
+    const list = await this.plugin.findAlgorithms();
+    this.wall.empty();
+    if (!list.length) {
+      this.wall.createDiv({ cls: "acg-empty", text: this.L("Пока ни одной схемы. Нажмите «+ Новый алгоритм» — или добавьте в заметку блок ```mermaid с flowchart.", "No charts yet. Press “+ New algorithm”, or put a ```mermaid flowchart block into a note.") });
+      return;
+    }
+    const per = Math.max(2, Math.floor(((this.modalEl.clientWidth || 1200) - 80) / 300));
+    this.cards = [];
+    for (let i = 0; i < list.length; i += per) {
+      const row = this.wall.createDiv({ cls: "acg-line" });
+      const rope = row.createSvg("svg", { cls: "acg-rope", attr: { viewBox: "0 0 1000 60", preserveAspectRatio: "none" } });
+      rope.createSvg("path", { attr: { d: "M0 10 Q500 46 1000 10", fill: "none" } });
+      const cards = row.createDiv({ cls: "acg-cards" });
+      list.slice(i, i + per).forEach((a, k) => this.card(cards, a, k, per));
+    }
+    // the cursor passing by makes them swing on their pegs
+    let lx = null;
+    this.wall.addEventListener("pointermove", (e) => {
+      const dx = lx == null ? 0 : e.clientX - lx;
+      lx = e.clientX;
+      const c2 = e.target.closest && e.target.closest(".acg-card");
+      const it = c2 && this.cards.find((x) => x.el === c2);
+      if (it && dx) {
+        it.v += Math.max(-1.2, Math.min(1.2, dx * 0.04));
+        this.spin();
+      }
+    });
+    this.thumbs(list);
+  }
+  card(parent, a, k, per) {
+    const el = parent.createDiv({ cls: "acg-card" });
+    el.style.animationDelay = k * 60 + "ms";
+    // cards further from the middle of the rope hang a little higher
+    const mid = (per - 1) / 2;
+    el.style.marginTop = Math.round(26 - Math.pow((k - mid) / Math.max(1, mid), 2) * 20) + "px";
+    el.createDiv({ cls: "acg-peg" });
+    const th = el.createDiv({ cls: "acg-thumb" });
+    th.dataset.code = a.code;
+    el.createDiv({ cls: "acg-card-t", text: a.title });
+    el.createDiv({ cls: "acg-card-m", text: a.steps + " " + this.L("шагов", "steps") + (a.forks ? " · " + a.forks + " " + this.L("развилки", "forks") : "") + " · " + a.note });
+    const bar = el.createDiv({ cls: "acg-card-btns" });
+    const w = bar.createEl("button", { text: "▶ " + this.L("Пройти", "Walk") });
+    w.onclick = (e) => {
+      e.stopPropagation();
+      this.take(el, a, true);
+    };
+    const ed = bar.createEl("button", { text: "✎ " + this.L("Править", "Edit") });
+    ed.onclick = (e) => {
+      e.stopPropagation();
+      this.take(el, a, false);
+    };
+    el.onclick = () => this.take(el, a, false);
+    this.cards.push({ el, r: 0, v: 0 });
+  }
+  take(el, a, walk) {
+    el.addClass("is-taken");
+    setTimeout(() => {
+      this.close();
+      this.plugin.openAlgorithm(a.file, a.code, a.title, walk);
+    }, 380);
+  }
+  spin() {
+    if (this.raf) return;
+    const loop = () => {
+      let moving = false;
+      this.cards.forEach((c) => {
+        c.v += -c.r * 0.06;
+        c.v *= 0.92;
+        c.r = Math.max(-10, Math.min(10, c.r + c.v));
+        if (Math.abs(c.r) > 0.03 || Math.abs(c.v) > 0.03) moving = true;
+        c.el.style.rotate = Math.abs(c.r) < 0.03 ? "" : c.r.toFixed(2) + "deg";
+      });
+      this.raf = moving ? requestAnimationFrame(loop) : 0;
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  async thumbs() {
+    const { MarkdownRenderer } = require("obsidian");
+    for (const th of Array.from(this.wall.querySelectorAll(".acg-thumb"))) {
+      if (!this.wall.isConnected) return;
+      const holder = th.createDiv({ cls: "acg-thumb-in" });
+      try {
+        await MarkdownRenderer.render(this.app, "```mermaid\n" + th.dataset.code + "\n```", holder, "", this.comp);
+      } catch (_) {}
+      for (let k = 0; k < 60 && !holder.querySelector(".mermaid svg"); k++) await new Promise((r) => setTimeout(r, 50));
+      const svg = holder.querySelector(".mermaid svg");
+      if (svg) {
+        svg.removeAttribute("width");
+        svg.removeAttribute("height");
+        svg.style.maxWidth = "100%";
+        svg.style.maxHeight = "100%";
+        th.addClass("is-ready");
+      }
+    }
+  }
+  onClose() {
+    cancelAnimationFrame(this.raf);
+    this.comp.unload();
+    this.contentEl.empty();
+  }
 }
 
 
