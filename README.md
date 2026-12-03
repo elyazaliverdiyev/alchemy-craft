@@ -4,6 +4,15 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.25.0
+
+- **Sizes are right again.** Obsidian 1.15 counts `rem` from 10px instead of 16px, so everything the plugin sized in `rem` had shrunk: file and folder names were 8px. They are back to their intended size and follow Obsidian's text scale.
+- **The note's text size follows Settings → Appearance → Font size.** The plugin no longer holds it at a 16.5px minimum, so a smaller size really gives more text on the screen.
+- **Page width works.** The width modes were overridden by the base column and changed nothing; now 760 / 1080 / 1220 / Full apply, and Full really takes the whole width. In a tall narrow window (a monitor turned on its side) the text takes the whole width by itself.
+- **Board backgrounds.** "🖼 Background" on the board: cork, light linen, white, night, any Flow wallpaper or any picture from the vault, per board or for all boards. On light boards the ink turns dark; on photos the lists get a frosted panel.
+- **A cover over the whole card.** In the cover window: "Band" or "Whole card", a coloured tile with a big title, a header for a list.
+- AI·Brief is gone from the toolbar (the command stays in the palette).
+
 ## What's new in 5.24.0
 
 - **Quests become the Path.** The generic daily quests (words, minutes) are retired; the Path is built from your own cards:

@@ -1,3 +1,5 @@
+/* Obsidian 1.15 sets the root font to 10px; the plugin's sizes are written for 16px and scale with Obsidian's text size */
+body { --ac-rem: calc(16px * var(--preferred-text-scale, 1)); }
 /* ==========================================================================
    ArtCraft Studio & Pointer v3.0 for Obsidian (@StratAlchemy Edition)
    Full Live Preview (CM6) + Reading Mode Support:
@@ -39,7 +41,7 @@ body.artcraft-theme-active {
   /* the font chosen in Obsidian settings wins; Inter is only the fallback */
   --font-text: var(--font-text-override), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-monospace: "JetBrains Mono", "IBM Plex Mono", Consolas, monospace;
-  --line-width: 52rem;
+  --line-width: calc(52 * var(--ac-rem, 16px));
 }
 
 /* ==========================================================================
@@ -48,7 +50,7 @@ body.artcraft-theme-active {
    ========================================================================== */
 body.artcraft-theme-active .inline-title {
   font-family: "Inter", sans-serif;
-  font-size: 2.15rem;
+  font-size: calc(2.15 * var(--ac-rem, 16px));
   font-weight: 900;
   letter-spacing: -0.035em;
   line-height: 1.15;
@@ -69,7 +71,7 @@ body.artcraft-theme-active .inline-title::before {
   content: var(--artcraft-header-tag, "STRATALCHEMY // KNOWLEDGE BRIEF");
   display: var(--artcraft-header-tag-display, block);
   font-family: var(--font-monospace);
-  font-size: 0.68rem;
+  font-size: calc(0.68 * var(--ac-rem, 16px));
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #FFFFFF;
@@ -111,7 +113,7 @@ body.artcraft-theme-active .HyperMD-list-line .cm-formatting-list-ol {
   margin-right: 8px;
   border-radius: 6px;
   font-family: var(--font-monospace);
-  font-size: 0.85rem;
+  font-size: calc(0.85 * var(--ac-rem, 16px));
   font-weight: 800;
   color: #FFFFFF;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.14);
@@ -150,7 +152,7 @@ body.artcraft-theme-active .markdown-rendered ol > li::before {
   align-items: center;
   justify-content: center;
   font-family: var(--font-monospace);
-  font-size: 0.84rem;
+  font-size: calc(0.84 * var(--ac-rem, 16px));
   font-weight: 800;
   color: #FFFFFF;
   background-color: var(--artcraft-badge-blue);
@@ -180,7 +182,7 @@ body.artcraft-theme-active .markdown-rendered ol > li:nth-child(4n+4)::before {
   padding: 0 8px;
   border-radius: 7px;
   font-family: var(--font-monospace);
-  font-size: 0.88rem;
+  font-size: calc(0.88 * var(--ac-rem, 16px));
   font-weight: 800;
   color: #FFFFFF;
   margin-right: 7px;
@@ -242,7 +244,7 @@ body.artcraft-theme-active .nav-folder-title {
   align-items: center;
   gap: 6px;
   font-family: "Inter", sans-serif;
-  font-size: 0.84rem;
+  font-size: calc(0.84 * var(--ac-rem, 16px));
   font-weight: 700;
   color: #1F2937;
   padding: 5px 10px 5px 10px;
@@ -291,7 +293,7 @@ body.artcraft-theme-active .nav-file-title {
   align-items: center;
   gap: 6px;
   font-family: "Inter", sans-serif;
-  font-size: 0.83rem;
+  font-size: calc(0.83 * var(--ac-rem, 16px));
   font-weight: 500;
   color: #374151;
   padding: 5px 10px;
@@ -403,7 +405,7 @@ body.artcraft-theme-active li.task-list-item.is-checked {
   border-radius: 999px;
   padding: 1px 8px;
   font-family: var(--font-monospace);
-  font-size: 0.78rem;
+  font-size: calc(0.78 * var(--ac-rem, 16px));
   font-weight: 700;
   margin-left: 2px;
   vertical-align: middle;
@@ -419,7 +421,7 @@ body.artcraft-theme-active li.task-list-item.is-checked {
   padding: 8px 18px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   font-family: var(--font-monospace);
-  font-size: 0.8rem;
+  font-size: calc(0.8 * var(--ac-rem, 16px));
   font-weight: 700;
   z-index: 5;
   flex-shrink: 0;
@@ -429,7 +431,7 @@ body.is-phone .artcraft-task-progress-wrap,
 body.is-mobile .artcraft-task-progress-wrap {
   margin-top: calc(var(--header-height, 48px) + env(safe-area-inset-top, 0px));
   padding: 6px 12px;
-  font-size: 0.72rem;
+  font-size: calc(0.72 * var(--ac-rem, 16px));
   gap: 8px;
 }
 
@@ -437,7 +439,7 @@ body.is-mobile .artcraft-task-progress-wrap {
   .artcraft-task-progress-wrap {
     margin-top: calc(var(--header-height, 48px) + env(safe-area-inset-top, 0px));
     padding: 6px 12px;
-    font-size: 0.72rem;
+    font-size: calc(0.72 * var(--ac-rem, 16px));
     gap: 8px;
   }
 }
@@ -486,7 +488,7 @@ body.artcraft-theme-active .callout[data-callout="note"] .callout-title,
 body.artcraft-theme-active .callout[data-callout="info"] .callout-title {
   color: #1E3A8A;
   font-weight: 800;
-  font-size: 0.96rem;
+  font-size: calc(0.96 * var(--ac-rem, 16px));
   margin-bottom: 6px;
 }
 
@@ -6903,7 +6905,7 @@ body.artcraft-theme-active.artcraft-editorial-clean {
   --artcraft-ink-muted: #71717A;
   --artcraft-border-hairline: #E4E2DD;
   --artcraft-border-strong: #CBD5E1;
-  --line-width: 50rem;
+  --line-width: calc(50 * var(--ac-rem, 16px));
 }
 
 /* 2. WINDOWS 11 "NIGHT LIGHT" (НОЧНОЙ СВЕТ) COMPENSATION MODE
@@ -7932,7 +7934,7 @@ body.artcraft-theme-active.artcraft-surface-white:not(.artcraft-dark-craft) {
   --text-normal: #262626;
   --text-muted: #8E8E93;
   --text-faint: #B0B0B8;
-  --line-width: 48rem;
+  --line-width: calc(48 * var(--ac-rem, 16px));
 }
 
 body.artcraft-theme-active.artcraft-surface-book:not(.artcraft-dark-craft) {
@@ -9133,8 +9135,8 @@ body.theme-dark .artcraft-graph-hud {
   --table-border-color: #CBD5E1;
   --table-row-alt-background: #F4F8FF;
   --table-row-background-hover: #FEF3C7;
-  --p-spacing: 1.05rem;
-  --heading-spacing: 1.45rem;
+  --p-spacing: calc(1.05 * var(--ac-rem, 16px));
+  --heading-spacing: calc(1.45 * var(--ac-rem, 16px));
 }
 
 /* 2. PERFECT HORIZONTAL CENTERING FOR 760px / 1080px / FULL & BOOK PAGE */
@@ -9234,7 +9236,7 @@ body.theme-dark .artcraft-graph-hud {
   margin-bottom: 18px;
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
   color: #111827;
-  font-size: 2.05rem;
+  font-size: calc(2.05 * var(--ac-rem, 16px));
   font-weight: 850;
 }
 
@@ -9246,7 +9248,7 @@ body.theme-dark .artcraft-graph-hud {
   padding: 3px 9px;
   border-radius: 5px;
   font-family: var(--font-monospace);
-  font-size: 0.68rem;
+  font-size: calc(0.68 * var(--ac-rem, 16px));
   font-weight: 700;
   letter-spacing: 0.08em;
   width: fit-content;
@@ -9372,7 +9374,7 @@ body.theme-dark .artcraft-graph-hud {
   background: linear-gradient(180deg, #6EC424 0%, #58A618 100%);
   color: #FFFFFF;
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: calc(0.9 * var(--ac-rem, 16px));
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding: 11px 14px;
@@ -9385,7 +9387,7 @@ body.theme-dark .artcraft-graph-hud {
   border-bottom: 1px solid #E2E8F0;
   border-right: 1px solid #E2E8F0;
   color: #18181B;
-  font-size: 0.93rem;
+  font-size: calc(0.93 * var(--ac-rem, 16px));
 }
 
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .app-container :is(.markdown-rendered, .cm-embed-block, .markdown-preview-view) table tbody tr:nth-child(odd) td {
@@ -10946,19 +10948,19 @@ pre.artcraft-ide-code-window > button.copy-code-button {
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content.artcraft-narrow-pane .inline-title,
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content.artcraft-narrow-pane .cm-content .HyperMD-header-1,
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content.artcraft-narrow-pane .markdown-preview-view h1 {
-  font-size: 1.3rem;
+  font-size: calc(1.3 * var(--ac-rem, 16px));
   line-height: 1.25;
 }
 
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content.artcraft-narrow-pane .cm-content .HyperMD-header-2,
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content.artcraft-narrow-pane .markdown-preview-view h2 {
-  font-size: 1.16rem;
+  font-size: calc(1.16 * var(--ac-rem, 16px));
   line-height: 1.28;
 }
 
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content.artcraft-narrow-pane .cm-content :is(.HyperMD-header-3, .HyperMD-header-4),
 :is(html, body).artcraft-theme-active:not(.artcraft-dark-craft) .workspace-leaf-content.artcraft-narrow-pane .markdown-preview-view :is(h3, h4) {
-  font-size: 1.05rem;
+  font-size: calc(1.05 * var(--ac-rem, 16px));
   line-height: 1.3;
 }
 
@@ -17320,7 +17322,7 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow {
   --acf-accent: #E2553F;
   --acf-chip: #F4EFE6;
   --acf-rule: rgba(60, 45, 25, 0.10);
-  --acf-size: max(16.5px, var(--font-text-size, 16px));
+  --acf-size: var(--font-text-size, 16px);
   --acf-col: 40em;
 }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.theme-dark {
@@ -17787,10 +17789,16 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow .workspace-leaf-conten
 /* ---------- every mode: the same centred, readable column as Flow ---------- */
 html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] {
   --acr-col: 40em;
-  --acr-size: max(16.5px, var(--font-text-size, 16px));
+  /* the text size is Obsidian's own (Settings → Appearance → Font size), so making it smaller works */
+  --acr-size: var(--font-text-size, 16px);
 }
-html body.artcraft-theme-active.artcraft-width-wide .workspace-leaf-content[data-type="markdown"] { --acr-col: 44em; }
-html body.artcraft-theme-active:is(.artcraft-width-expanded, .artcraft-width-full) .workspace-leaf-content[data-type="markdown"] { --acr-col: 48em; }
+html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-width-wide .workspace-leaf-content[data-type="markdown"] { --acr-col: 44em; }
+html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-width-expanded .workspace-leaf-content[data-type="markdown"] { --acr-col: 48em; }
+html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-width-full .workspace-leaf-content[data-type="markdown"] { --acr-col: 100%; }
+/* a tall, narrow window (a monitor turned on its side): the text takes the whole width */
+@media (max-aspect-ratio: 4/5) {
+  html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] { --acr-col: 100%; }
+}
 html body.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-view, .markdown-source-view.mod-cm6 .cm-scroller) {
   font-size: var(--acr-size);
   --font-text-size: var(--acr-size);
@@ -18794,6 +18802,70 @@ input.acr-new-list-input { height: 40px; padding: 0 12px; border-radius: 10px; b
 .acp-week-q { margin: 14px 0 6px; font-weight: 750; }
 .acp-week-modal textarea.acp-week-a { width: 100%; min-height: 76px; resize: vertical; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
 .modal.acp-week-modal button.acp-week-go { width: 100%; height: 42px; margin-top: 16px; }
+
+/* ---------- 5.25.0: board backgrounds, full covers ---------- */
+.modal.acr-modal button.acr-bg-btn { height: 36px; padding: 0 14px; border-radius: 10px; border: 0; cursor: pointer; font-weight: 750; font-size: 13px; background: rgba(255, 250, 238, 0.75); color: #3B2611; box-shadow: 0 6px 14px -10px rgba(40, 20, 5, 0.8); }
+.modal.acr-modal button.acr-bg-btn:hover { background: #FFFCF4; }
+.modal.acr-modal.acr-bg-light {
+  background-color: #EFE9DD; background-image: radial-gradient(rgba(120, 90, 50, 0.09) 1px, transparent 1.4px), linear-gradient(160deg, #F7F2E8, #E9E1D2);
+  background-size: 6px 6px, 100% 100%; background-position: 0 0, 0 0;
+  box-shadow: inset 0 0 0 1px rgba(120, 80, 40, 0.15), 0 40px 90px -30px rgba(0, 0, 0, 0.45);
+}
+.modal.acr-modal.acr-bg-white { background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 40px 90px -30px rgba(0, 0, 0, 0.4); }
+.modal.acr-modal.acr-bg-night { background: radial-gradient(ellipse at 20% 0%, #2B3340 0%, #1A1F27 70%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 40px 90px -30px rgba(0, 0, 0, 0.7); }
+.modal.acr-modal.acr-bg-photo {
+  background-color: #2A2A2A; background-image: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.28)), var(--acr-bg-img);
+  background-size: cover, cover; background-position: center, center; box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7);
+}
+.theme-dark .modal.acr-modal:is(.acr-bg-light, .acr-bg-white, .acr-bg-night, .acr-bg-photo) { filter: none; }
+.modal.acr-modal.acr-ink-dark .modal-close-button { background: rgba(0, 0, 0, 0.06); }
+.modal.acr-modal.acr-ink-dark :is(.acr-prog, .acr-hint, .acr-add-card, .acr-empty) { color: #4A3520; text-shadow: none; }
+.modal.acr-modal.acr-ink-dark :is(button.acr-new-list, button.acr-board-chip.is-plus, button.acr-adder-x) { color: #4A3520; text-shadow: none; box-shadow: inset 0 0 0 1.5px rgba(120, 90, 50, 0.3); background: rgba(120, 90, 50, 0.06); }
+.modal.acr-modal.acr-ink-dark button.acr-adder-x { box-shadow: none; background: transparent; }
+.modal.acr-modal.acr-ink-dark .acr-lane { background: rgba(120, 90, 50, 0.07); box-shadow: inset 0 0 0 1.5px rgba(120, 90, 50, 0.12); }
+.modal.acr-modal.acr-bg-white .acr-lane { background: #F1F2F4; box-shadow: none; }
+.modal.acr-modal:is(.acr-ink-dark, .acr-bg-photo, .acr-bg-night) .acr-lane.is-new { background: transparent; box-shadow: none; backdrop-filter: none; }
+.modal.acr-modal.acr-bg-photo button.acr-new-list { background: rgba(255, 255, 255, 0.28); backdrop-filter: blur(6px); }
+.modal.acr-modal.acr-ink-dark .acr-lane.is-over { background: rgba(120, 90, 50, 0.14); }
+.modal.acr-modal.acr-ink-dark .acr-empty { border-color: rgba(120, 90, 50, 0.25); }
+.modal.acr-modal.acr-ink-dark .acr-seg { background: rgba(120, 90, 50, 0.14); }
+.modal.acr-modal.acr-ink-dark .acr-seg button { color: #4A3520; }
+.modal.acr-modal.acr-ink-dark .acr-seg button.is-on { background: #FFFFFF; }
+.modal.acr-modal.acr-ink-dark :is(button.acr-board-chip, button.acr-fchip, input.acr-search, button.acr-bg-btn) { box-shadow: inset 0 0 0 1px rgba(120, 90, 50, 0.18); }
+.modal.acr-modal.acr-ink-dark .acr-add-card:hover { background: rgba(120, 90, 50, 0.1); }
+.modal.acr-modal.acr-ink-dark .acr-wip { background: rgba(120, 90, 50, 0.08); }
+.modal.acr-modal.acr-ink-dark .acr-board.is-lists::-webkit-scrollbar-thumb { background: rgba(120, 90, 50, 0.3); }
+.modal.acr-modal.acr-bg-photo .acr-lane { background: rgba(241, 242, 244, 0.9); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px); }
+.modal.acr-modal.acr-bg-photo .acr-lane.is-over { background: rgba(255, 255, 255, 0.97); }
+.modal.acr-modal.acr-bg-photo :is(.acr-add-card, .acr-empty) { color: #44546F; text-shadow: none; }
+.modal.acr-modal.acr-bg-photo .acr-empty { border-color: rgba(68, 84, 111, 0.25); }
+.modal.acr-modal.acr-bg-photo .acr-add-card:hover { background: rgba(9, 30, 66, 0.08); }
+.modal.acr-modal.acr-bg-photo .acr-adder button.acr-adder-x { color: #44546F; }
+.modal.acr-modal.acr-bg-photo .acr-wip { background: rgba(9, 30, 66, 0.06); }
+.modal.acr-modal.acr-bg-photo .acr-hint { background: rgba(0, 0, 0, 0.25); padding: 3px 10px; border-radius: 99px; width: fit-content; }
+.modal.acr-modal.acr-bg-night .acr-lane { background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+
+.acr-pop.is-bg { width: 360px; max-height: 520px; overflow-y: auto; }
+.acr-bg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.acr-pop button.acr-bg-tile {
+  position: relative; height: 62px; padding: 0; border: 0; border-radius: 8px; cursor: pointer; overflow: hidden;
+  background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.acr-pop button.acr-bg-tile:hover { transform: scale(1.05); }
+.acr-pop button.acr-bg-tile.is-on { box-shadow: 0 0 0 2px #FFFDF7, 0 0 0 4px #579DFF; }
+.acr-bg-name { position: absolute; left: 6px; bottom: 4px; font-size: 11px; font-weight: 800; color: #3B2611; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+.acr-bg-tile[style*="1A1F27"] .acr-bg-name { color: #F3EADB; text-shadow: none; }
+.acr-bg-def { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #6E5233; cursor: pointer; }
+
+/* a cover over the whole card */
+.acr-card.is-fullcover { background: var(--acr-cc) !important; color: var(--acr-ci, #fff); padding: 26px 14px 14px; }
+.acr-card.is-fullcover .acr-card-text { font-size: 19px; font-weight: 900; line-height: 1.15; letter-spacing: 0.01em; text-align: center; color: var(--acr-ci, #fff); text-transform: uppercase; text-decoration: none; }
+.acr-card.is-fullcover .acr-labels { justify-content: center; }
+.acr-card.is-fullcover .acr-card-meta { justify-content: center; }
+.acr-card.is-fullcover :is(.acr-line, .acr-tagbtn, .acr-kids, .acr-desc-ic) { color: var(--acr-ci, #fff); opacity: 0.8; }
+.acr-cover-mode { display: flex; padding: 3px; border-radius: 8px; background: rgba(120, 80, 40, 0.1); }
+.acr-pop .acr-cover-mode button { flex: 1; height: 28px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; cursor: pointer; font-weight: 750; color: #6E5233; }
+.acr-pop .acr-cover-mode button.is-on { background: #FFFDF7; color: #24180B; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 
 /* quote card window */
 .acq-modal { width: min(720px, 92vw); }

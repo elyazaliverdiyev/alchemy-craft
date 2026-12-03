@@ -7737,19 +7737,6 @@ class AlchemyFlowPlugin extends Plugin {
               ${sicraftIcon('chain')}
               <span>${i18n({ en: "Path", ru: "Путь", zh: "Path", ja: "Path", es: "Camino", de: "Weg" }, this)} · L${safeNum(this.questLevel ? this.questLevel() : 1, 1)}</span>
             </button>
-            <button class="artcraft-craft-mini-btn is-neural-brief-btn" data-act="neural-brief" title="${
-              i18n({
-                en: "Note summary, capsule for AI tools and similar notes",
-                ru: "Сводка заметки, капсула для ИИ и похожие заметки",
-                zh: "笔记摘要、AI 胶囊与相似笔记",
-                ja: "ノート要約・AI 用カプセル・類似ノート",
-                es: "Resumen de la nota, cápsula para IA y notas similares",
-                de: "Notiz-Zusammenfassung, KI-Kapsel und ähnliche Notizen"
-              }, this)
-            }">
-              ${sicraftIcon('sparkle')}
-              <span>${i18n({ en: "AI·Brief", ru: "AI·Бриф", zh: "AI·摘要", ja: "AI·要約", es: "IA·Brief", de: "KI·Brief" }, this)}</span>
-            </button>
             <button class="artcraft-craft-mini-btn is-kanban-quick-btn" data-act="kanban-board" title="${
               i18n({
                 en: "Open the task board of this note",
@@ -29618,6 +29605,191 @@ AlchemyFlowPlugin.prototype.openQuestChainModal = function () {
 };
 // the generic daily quests (words, minutes) are retired: XP now comes from your own cards and goals
 AlchemyFlowPlugin.prototype.checkDailyQuests = function () {};
+
+
+// =========================================================================
+// 5.25.0: BOARD BACKGROUNDS, FULL COVERS
+// A board can sit on cork, light linen, plain white, night, any Flow wallpaper or any picture from the
+// vault. On light boards the ink turns dark; on photos the lists get a frosted panel, as in Trello.
+// A cover can fill the whole card: a coloured tile with a big title, a header for a list.
+// =========================================================================
+const ACR_BGS = [
+  { id: "cork", ru: "Пробка", en: "Cork", sw: "linear-gradient(160deg, #D6B285, #BE915D)" },
+  { id: "light", ru: "Светлый лён", en: "Light linen", sw: "linear-gradient(160deg, #F7F2E8, #E9E1D2)" },
+  { id: "white", ru: "Белый", en: "White", sw: "#FFFFFF" },
+  { id: "night", ru: "Ночь", en: "Night", sw: "linear-gradient(160deg, #2B3340, #1A1F27)" },
+];
+
+Object.assign(AcrBoardModal.prototype, {
+  bgOf() {
+    return (this.plugin.settings.boardBgs || {})[this.boardKey()] || this.plugin.settings.boardBgDefault || "cork";
+  },
+  async setBg(v, asDefault) {
+    const all = this.plugin.settings.boardBgs || (this.plugin.settings.boardBgs = {});
+    all[this.boardKey()] = v;
+    if (asDefault) this.plugin.settings.boardBgDefault = v;
+    await this.plugin.saveSettings();
+    this.applyBg();
+  },
+  applyBg() {
+    const m = this.modalEl;
+    const v = this.bgOf();
+    m.removeClass("acr-bg-light", "acr-bg-white", "acr-bg-night", "acr-bg-photo", "acr-ink-dark");
+    m.style.removeProperty("--acr-bg-img");
+    let url = "";
+    if (v.startsWith("wall:")) url = this.plugin.wallUrl(v.slice(5));
+    else if (v.startsWith("img:")) {
+      const f = this.app.vault.getAbstractFileByPath(v.slice(4));
+      if (f) url = this.app.vault.getResourcePath(f);
+    }
+    if (url) {
+      m.addClass("acr-bg-photo");
+      m.style.setProperty("--acr-bg-img", 'url("' + url.replace(/"/g, "%22") + '")');
+    } else if (v === "light" || v === "white") m.addClass("acr-bg-" + v, "acr-ink-dark");
+    else if (v === "night") m.addClass("acr-bg-night");
+  },
+  async openBgPop(anchor) {
+    this.closeLabelPop();
+    const pop = (this.labelPop = document.body.createDiv({ cls: "acr-pop is-bg" }));
+    const head = pop.createDiv({ cls: "acr-pop-head" });
+    head.createSpan({ text: this.L("Фон доски", "Board background") });
+    const x = head.createEl("button", { cls: "acr-pop-x", text: "×" });
+    x.onclick = () => this.closeLabelPop();
+    const cur = this.bgOf();
+    const grid = pop.createDiv({ cls: "acr-bg-grid" });
+    const tile = (v, label, paint) => {
+      const t = grid.createEl("button", { cls: "acr-bg-tile" + (v === cur ? " is-on" : "") });
+      paint(t);
+      t.createSpan({ cls: "acr-bg-name", text: label });
+      t.onclick = async () => {
+        await this.setBg(v, def.checked);
+        grid.querySelectorAll(".acr-bg-tile").forEach((b) => b.removeClass("is-on"));
+        t.addClass("is-on");
+      };
+      return t;
+    };
+    ACR_BGS.forEach((b) => tile(b.id, this.L(b.ru, b.en), (t) => (t.style.background = b.sw)));
+    const walls = await this.plugin.listWallpapers();
+    for (const w of walls.slice(0, 40)) {
+      const t = tile("wall:" + w, "", () => {});
+      this.plugin.wallThumb(w).then((u) => {
+        t.style.backgroundImage = 'url("' + u + '")';
+      });
+    }
+    const own = pop.createEl("button", { cls: "acr-pop-rm", text: "🖼 " + this.L("Своя картинка из хранилища…", "A picture from the vault…") });
+    own.onclick = () => {
+      this.closeLabelPop();
+      const { FuzzySuggestModal } = require("obsidian");
+      const self = this;
+      class Pick extends FuzzySuggestModal {
+        getItems() {
+          return self.app.vault.getFiles().filter((f) => /^(png|jpe?g|webp|gif|avif)$/i.test(f.extension));
+        }
+        getItemText(f) {
+          return f.path;
+        }
+        onChooseItem(f) {
+          self.setBg("img:" + f.path, false);
+        }
+      }
+      new Pick(this.app).open();
+    };
+    const dl = pop.createEl("label", { cls: "acr-bg-def" });
+    const def = dl.createEl("input", { type: "checkbox" });
+    dl.createSpan({ text: this.L("Сделать фоном для всех новых досок", "Use for all boards without their own") });
+    if (!walls.length) pop.createDiv({ cls: "acr-pop-empty", text: this.L("Обои появятся здесь, когда вы добавите их в Flow (каталог обоев).", "Wallpapers show up here once you add them in Flow (the wallpaper catalog).") });
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - 368, r.left)) + "px";
+    pop.style.top = r.bottom + 8 + "px";
+    this._popAway = (e) => {
+      if (!pop.contains(e.target) && e.target !== anchor) this.closeLabelPop();
+    };
+    this._popKeys = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeLabelPop();
+      }
+    };
+    setTimeout(() => {
+      document.addEventListener("pointerdown", this._popAway, true);
+      document.addEventListener("keydown", this._popKeys, true);
+    }, 0);
+  },
+});
+
+{
+  const P = AcrBoardModal.prototype;
+  const _onOpen = P.onOpen;
+  P.onOpen = async function () {
+    await _onOpen.call(this);
+    const b = createEl("button", { cls: "acr-bg-btn", text: "🖼 " + this.L("Фон", "Background") });
+    b.onclick = () => this.openBgPop(b);
+    this.headEl.insertBefore(b, this.sieveBtn);
+    this.applyBg();
+  };
+  const _switch = P.switchBoard;
+  P.switchBoard = async function (spec) {
+    await _switch.call(this, spec);
+    this.applyBg();
+  };
+  // a full cover: the whole card is the colour, the title big
+  const _paint = P.paintCover;
+  P.paintCover = function (el, t, fresh) {
+    const v = this.coverOf(t);
+    if (v && v.startsWith("full:")) {
+      const c = v.slice(5);
+      el.addClass("is-fullcover");
+      el.style.setProperty("--acr-cc", c);
+      el.style.setProperty("--acr-ci", acbInk(c));
+      if (fresh) {
+        el.removeClass("is-landed");
+        void el.offsetWidth;
+        el.addClass("is-landed");
+      }
+      return;
+    }
+    el.removeClass("is-fullcover");
+    return _paint.call(this, el, t, fresh);
+  };
+  const _cover = P.openCoverPop;
+  P.openCoverPop = function (anchor, t) {
+    _cover.call(this, anchor, t);
+    const pop = this.labelPop;
+    if (!pop) return;
+    const cur = this.coverOf(t);
+    const full = cur.startsWith("full:");
+    const seg = createDiv({ cls: "acr-cover-mode" });
+    const mk = (on, text) => {
+      const b = seg.createEl("button", { cls: on === full ? "is-on" : "", text });
+      b.onclick = async () => {
+        const c = cur.replace(/^full:/, "") || ACR_LABEL_COLORS[5];
+        await this.setCover(t, on ? "full:" + c : c);
+        this.closeLabelPop();
+      };
+    };
+    mk(false, this.L("Полоса", "Band"));
+    mk(true, this.L("Вся карточка", "Whole card"));
+    pop.querySelector(".acr-pop-head").after(seg);
+    // a swatch keeps the chosen style
+    pop.querySelectorAll(".acr-pop-sw").forEach((sw, i) => {
+      sw.onclick = async () => {
+        await this.setCover(t, (full ? "full:" : "") + ACR_LABEL_COLORS[i]);
+        this.closeLabelPop();
+      };
+      if (full && cur === "full:" + ACR_LABEL_COLORS[i]) sw.addClass("is-on");
+    });
+  };
+  const _set = P.setCover;
+  P.setCover = async function (t, color) {
+    await _set.call(this, t, color);
+    const card = this.cards.get(t.key);
+    if (card && !String(color).startsWith("full:")) {
+      card.el.removeClass("is-fullcover");
+      card.el.style.removeProperty("--acr-cc");
+    }
+  };
+}
 
 
 module.exports = AlchemyFlowPlugin;
