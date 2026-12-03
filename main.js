@@ -29981,8 +29981,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   openAlgorithms() {
     new AcgShelfModal(this.app, this).open();
   },
-  openAlgorithm(file, code, title, walk) {
-    new AcgBuilderModal(this.app, this, file, code, title, walk).open();
+  openAlgorithm(file, code, title, walk, sel) {
+    const m = new AcgBuilderModal(this.app, this, file, code, title, walk);
+    if (sel) m.sel = sel;
+    m.open();
   },
   async newAlgorithm(name) {
     const dir = this.isRuUi() ? "Алгоритмы" : "Algorithms";
@@ -29992,7 +29994,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const code = 'flowchart TD\n    n1(["' + (this.isRuUi() ? "Начало: что случилось?" : "Start: what happened?") + '"])';
     const NL = String.fromCharCode(10);
     const f = await this.app.vault.create(path, ["---", "algorithm: true", "---", "", "# " + name, "", "```mermaid", code, "```", ""].join(NL));
-    this.openAlgorithm(f, code, name, false);
+    this.openAlgorithm(f, code, name, false, "n1");
   },
   setupAlgorithms() {
     this.addCommand({ id: "algorithms", name: "Algorithms: the workshop", callback: () => this.openAlgorithms() });
@@ -30088,6 +30090,15 @@ class AcgBuilderModal extends Modal {
       this.close();
       this.app.workspace.getLeaf(false).openFile(this.file);
     };
+    const full = head.createEl("button", { cls: "acg-btn", text: "⛶" });
+    full.setAttr("aria-label", this.L("На весь экран", "Full screen"));
+    full.onclick = () => {
+      this.modalEl.toggleClass("is-full", !this.modalEl.hasClass("is-full"));
+      this.plugin.settings.acgFull = this.modalEl.hasClass("is-full");
+      this.plugin.saveSettings();
+      setTimeout(() => this.fit(), 60);
+    };
+    if (this.plugin.settings.acgFull) this.modalEl.addClass("is-full");
     const body = c.createDiv({ cls: "acg-body" });
     this.viewEl = body.createDiv({ cls: "acg-view" });
     this.stage = this.viewEl.createDiv({ cls: "acg-stage" });
@@ -30141,7 +30152,18 @@ class AcgBuilderModal extends Modal {
     }
     this.mark();
     if (!this.view.fitted) this.fit();
-    else this.applyView();
+    else {
+      if (svg) {
+        const { w, h } = this.normalize(svg);
+        svg.setAttribute("width", w);
+        svg.setAttribute("height", h);
+        svg.style.width = w + "px";
+        svg.style.height = h + "px";
+        svg.style.maxWidth = "none";
+        svg.style.maxHeight = "none";
+      }
+      this.applyView();
+    }
   }
   mark() {
     this.stage.querySelectorAll("g.acg-node").forEach((n) => {
@@ -30158,16 +30180,33 @@ class AcgBuilderModal extends Modal {
     const svg = this.stage.querySelector(".mermaid svg");
     if (!svg) return;
     const vr = this.viewEl.getBoundingClientRect();
-    const w = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal.width : svg.getBoundingClientRect().width;
-    const h = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.height ? svg.viewBox.baseVal.height : svg.getBoundingClientRect().height;
+    const { w, h } = this.normalize(svg);
     svg.setAttribute("width", w);
     svg.setAttribute("height", h);
+    svg.style.width = w + "px";
+    svg.style.height = h + "px";
+    svg.style.maxWidth = "none";
+    svg.style.maxHeight = "none";
     const z = Math.min(1.4, (vr.width - 60) / w, (vr.height - 60) / h);
     this.view.z = Math.max(0.2, z);
     this.view.x = (vr.width - w * this.view.z) / 2;
     this.view.y = Math.max(24, (vr.height - h * this.view.z) / 2);
     this.view.fitted = true;
     this.applyView();
+  }
+  // the picture's real extent, whatever viewBox or zoom the renderer chose: 1 unit = 1px at scale 1
+  normalize(svg) {
+    let bb = null;
+    try {
+      bb = svg.getBBox();
+    } catch (_) {}
+    if (bb && bb.width > 0 && bb.height > 0) {
+      const pad = 24;
+      svg.setAttribute("viewBox", [bb.x - pad, bb.y - pad, bb.width + 2 * pad, bb.height + 2 * pad].join(" "));
+      return { w: bb.width + 2 * pad, h: bb.height + 2 * pad };
+    }
+    const r = svg.getBoundingClientRect();
+    return { w: r.width / this.view.z, h: r.height / this.view.z };
   }
   zoomBy(k, cx, cy) {
     const vr = this.viewEl.getBoundingClientRect();
@@ -30181,12 +30220,20 @@ class AcgBuilderModal extends Modal {
   }
   bindView() {
     const v = this.viewEl;
-    v.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      this.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY);
-    });
+    // captured before the chart's own renderer sees them, so its built-in zoom never moves the picture
+    v.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY);
+      },
+      { capture: true, passive: false }
+    );
+    ["mousedown", "dblclick", "click"].forEach((t) => v.addEventListener(t, (e) => !e.target.closest(".acg-zoom") && e.stopPropagation(), true));
     v.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || e.target.closest(".acg-zoom")) return;
+      e.stopPropagation();
       const sx = e.clientX;
       const sy = e.clientY;
       const ox = this.view.x;
@@ -30211,7 +30258,7 @@ class AcgBuilderModal extends Modal {
       };
       document.addEventListener("pointermove", move);
       document.addEventListener("pointerup", up);
-    });
+    }, true);
   }
 
   // ---------- editing ----------
@@ -30618,6 +30665,1205 @@ class AcgShelfModal extends Modal {
     this.comp.unload();
     this.contentEl.empty();
   }
+}
+
+
+// =========================================================================
+// 5.27.0: THE WHITEBOARD. A Miro-style infinite board: stickies, shapes, text, connectors, frames, pen
+// and pictures. Kept as an Obsidian .canvas file, so Obsidian opens it too. Stickies have weight: they
+// lean while carried and slap down when let go; a connector pulled into empty space grows a new sticky.
+// =========================================================================
+const ACW_STICKY = ["#FFF9B1", "#FFD8A8", "#FFC9DE", "#D6F2B4", "#C9E6FF", "#E3D7FF", "#F2F3F5"];
+const ACW_INK = ["#1A1A1A", "#E8603C", "#2F6FDB", "#17A08A", "#8A5CD0", "#E3A21F"];
+const ACW_OBS = { 1: "#FB464C", 2: "#E9973F", 3: "#E0DE71", 4: "#44CF6E", 5: "#53DFDD", 6: "#A882FF" };
+const acwId = () => Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
+const acwColor = (c, fb) => (!c ? fb : ACW_OBS[c] || c);
+
+class AcwBoardModal extends Modal {
+  constructor(app, plugin, file) {
+    super(app);
+    this.plugin = plugin;
+    this.file = file;
+    this.view = { x: 0, y: 0, z: 1 };
+    this.tool = "select";
+    this.sel = new Set();
+    this.selEdge = null;
+    this.undo = [];
+    this.redo = [];
+    this.stickyColor = ACW_STICKY[0];
+    this.inkColor = ACW_INK[0];
+    this.shape = "rect";
+  }
+  L(ru, en) {
+    return this.plugin.isRuUi() ? ru : en;
+  }
+  async onOpen() {
+    this.modalEl.addClass("acw-modal");
+    this.titleEl.empty();
+    const c = this.contentEl;
+    c.addClass("acw-root");
+    let raw = "";
+    try {
+      raw = await this.app.vault.read(this.file);
+    } catch (_) {}
+    try {
+      this.bd = JSON.parse(raw || "{}");
+    } catch (_) {
+      this.bd = {};
+    }
+    this.bd.nodes = this.bd.nodes || [];
+    this.bd.edges = this.bd.edges || [];
+    this.bd.acInk = this.bd.acInk || [];
+    // top bar
+    const top = c.createDiv({ cls: "acw-top" });
+    const back = top.createEl("button", { cls: "acw-tb", text: "← " + this.L("Мастерская", "Workshop") });
+    back.onclick = () => {
+      this.close();
+      this.plugin.openAlgorithms("boards");
+    };
+    top.createDiv({ cls: "acw-name", text: this.file.basename });
+    this.statusEl = top.createSpan({ cls: "acw-status" });
+    const un = top.createEl("button", { cls: "acw-tb", text: "↶" });
+    un.setAttr("aria-label", this.L("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)"));
+    un.onclick = () => this.doUndo();
+    const re = top.createEl("button", { cls: "acw-tb", text: "↷" });
+    re.setAttr("aria-label", this.L("Повторить (Ctrl+Y)", "Redo (Ctrl+Y)"));
+    re.onclick = () => this.doRedo();
+    this.zoomEl = top.createEl("button", { cls: "acw-tb acw-zoomlbl", text: "100%" });
+    this.zoomEl.setAttr("aria-label", this.L("Показать всё", "Fit everything"));
+    this.zoomEl.onclick = () => this.fit();
+    // the board
+    this.vp = c.createDiv({ cls: "acw-vp" });
+    this.world = this.vp.createDiv({ cls: "acw-world" });
+    this.svg = this.world.createSvg("svg", { cls: "acw-edges" });
+    const defs = this.svg.createSvg("defs");
+    const mk = defs.createSvg("marker", { attr: { id: "acw-arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" } });
+    mk.createSvg("path", { attr: { d: "M0 0 L10 5 L0 10 z", fill: "context-stroke" } });
+    this.inkG = this.svg.createSvg("g", { cls: "acw-ink" });
+    this.edgeG = this.svg.createSvg("g");
+    this.nodeLayer = this.world.createDiv({ cls: "acw-nodes" });
+    this.overlay = this.vp.createDiv({ cls: "acw-overlay" });
+    this.buildTools(c);
+    this.ctxBar = c.createDiv({ cls: "acw-ctx" });
+    this.bindVp();
+    this.keysFn = (e) => this.onKey(e);
+    document.addEventListener("keydown", this.keysFn, true);
+    this.renderAll();
+    this.fit(true);
+    if (!this.bd.nodes.length) this.hint();
+  }
+  onClose() {
+    document.removeEventListener("keydown", this.keysFn, true);
+    if (this.comp) this.comp.unload();
+    if (this.dirty) this.save();
+    this.contentEl.empty();
+  }
+  hint() {
+    const h = this.vp.createDiv({ cls: "acw-hint", text: this.L("Двойной клик — стикер. Слева — фигуры, текст, стрелки, рамки, перо и картинки. Колёсико — масштаб, пробел или средняя кнопка — двигать холст.", "Double-click for a sticky. On the left: shapes, text, arrows, frames, pen and pictures. Wheel zooms, Space or the middle button moves the board.") });
+    setTimeout(() => h.addClass("is-gone"), 7000);
+  }
+
+  // ---------- tools ----------
+  buildTools(c) {
+    const bar = (this.toolsEl = c.createDiv({ cls: "acw-tools" }));
+    const T = [
+      ["select", "➚", this.L("Выбор (V)", "Select (V)")],
+      ["hand", "✋", this.L("Рука (H)", "Hand (H)")],
+      ["sticky", "🟨", this.L("Стикер (N)", "Sticky (N)")],
+      ["shape", "◻", this.L("Фигура (S)", "Shape (S)")],
+      ["text", "T", this.L("Текст (T)", "Text (T)")],
+      ["line", "↗", this.L("Стрелка (L)", "Connector (L)")],
+      ["pen", "✎", this.L("Перо (P)", "Pen (P)")],
+      ["frame", "⬚", this.L("Рамка (F)", "Frame (F)")],
+      ["image", "🖼", this.L("Картинка (I)", "Picture (I)")],
+    ];
+    const ICON = { select: "mouse-pointer-2", hand: "hand", sticky: "sticky-note", shape: "shapes", text: "type", line: "move-up-right", pen: "pen-line", frame: "frame", image: "image" };
+    T.forEach(([id, ic, tip]) => {
+      const b = bar.createEl("button", { cls: "acw-tool" + (id === this.tool ? " is-on" : "") });
+      try {
+        require("obsidian").setIcon(b, ICON[id]);
+      } catch (_) {}
+      if (!b.querySelector("svg")) b.setText(ic);
+      b.dataset.tool = id;
+      b.setAttr("aria-label", tip);
+      b.onclick = () => (id === "image" ? this.pickImage() : this.setTool(id));
+    });
+    this.subEl = c.createDiv({ cls: "acw-sub" });
+    this.paintSub();
+  }
+  setTool(id) {
+    this.tool = id;
+    this.toolsEl.querySelectorAll(".acw-tool").forEach((b) => b.toggleClass("is-on", b.dataset.tool === id));
+    this.vp.dataset.tool = id;
+    this.paintSub();
+  }
+  paintSub() {
+    const s = this.subEl;
+    s.empty();
+    s.toggle(["sticky", "shape", "pen"].includes(this.tool));
+    if (this.tool === "sticky")
+      ACW_STICKY.forEach((col) => {
+        const b = s.createEl("button", { cls: "acw-sw" + (col === this.stickyColor ? " is-on" : "") });
+        b.style.background = col;
+        b.onclick = () => {
+          this.stickyColor = col;
+          this.paintSub();
+        };
+      });
+    if (this.tool === "shape")
+      [["rect", "▭"], ["round", "▢"], ["ellipse", "◯"], ["diamond", "◇"], ["tri", "△"]].forEach(([sh, ic]) => {
+        const b = s.createEl("button", { cls: "acw-sw is-shape" + (sh === this.shape ? " is-on" : ""), text: ic });
+        b.onclick = () => {
+          this.shape = sh;
+          this.paintSub();
+        };
+      });
+    if (this.tool === "pen")
+      ACW_INK.forEach((col) => {
+        const b = s.createEl("button", { cls: "acw-sw is-ink" + (col === this.inkColor ? " is-on" : "") });
+        b.style.background = col;
+        b.onclick = () => {
+          this.inkColor = col;
+          this.paintSub();
+        };
+      });
+  }
+  pickImage() {
+    const { FuzzySuggestModal } = require("obsidian");
+    const self = this;
+    class Pick extends FuzzySuggestModal {
+      getItems() {
+        return self.app.vault.getFiles().filter((f) => /^(png|jpe?g|webp|gif|avif|svg)$/i.test(f.extension));
+      }
+      getItemText(f) {
+        return f.path;
+      }
+      onChooseItem(f) {
+        const c = self.center();
+        self.snap();
+        const n = { id: acwId(), type: "file", file: f.path, x: Math.round(c.x - 160), y: Math.round(c.y - 110), width: 320, height: 220 };
+        self.doc.nodes.push(n);
+        self.renderAll();
+        self.select([n.id]);
+        self.changed();
+      }
+    }
+    new Pick(this.app).open();
+  }
+
+  // ---------- geometry ----------
+  toWorld(sx, sy) {
+    const r = this.vp.getBoundingClientRect();
+    return { x: (sx - r.left - this.view.x) / this.view.z, y: (sy - r.top - this.view.y) / this.view.z };
+  }
+  center() {
+    const r = this.vp.getBoundingClientRect();
+    return this.toWorld(r.left + r.width / 2, r.top + r.height / 2);
+  }
+  applyView() {
+    const v = this.view;
+    this.world.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
+    const g = 24 * v.z;
+    this.vp.style.backgroundSize = g + "px " + g + "px";
+    this.vp.style.backgroundPosition = v.x + "px " + v.y + "px";
+    this.zoomEl.setText(Math.round(v.z * 100) + "%");
+    this.placeCtx();
+  }
+  fit(first) {
+    const ns = this.bd.nodes;
+    const r = this.vp.getBoundingClientRect();
+    if (!ns.length) {
+      this.view = { x: r.width / 2, y: r.height / 2, z: 1 };
+      return this.applyView();
+    }
+    const x0 = Math.min(...ns.map((n) => n.x));
+    const y0 = Math.min(...ns.map((n) => n.y));
+    const x1 = Math.max(...ns.map((n) => n.x + n.width));
+    const y1 = Math.max(...ns.map((n) => n.y + n.height));
+    const z = Math.max(0.1, Math.min(first ? 1 : 1.5, (r.width - 160) / (x1 - x0 || 1), (r.height - 160) / (y1 - y0 || 1)));
+    this.view = { z, x: r.width / 2 - ((x0 + x1) / 2) * z, y: r.height / 2 - ((y0 + y1) / 2) * z };
+    this.applyView();
+  }
+  zoomAt(k, sx, sy) {
+    const r = this.vp.getBoundingClientRect();
+    const px = sx - r.left;
+    const py = sy - r.top;
+    const z = Math.max(0.08, Math.min(4, this.view.z * k));
+    this.view.x = px - ((px - this.view.x) * z) / this.view.z;
+    this.view.y = py - ((py - this.view.y) * z) / this.view.z;
+    this.view.z = z;
+    this.applyView();
+  }
+  node(id) {
+    return this.bd.nodes.find((n) => n.id === id);
+  }
+  sidePoint(n, side) {
+    if (side === "top") return { x: n.x + n.width / 2, y: n.y };
+    if (side === "bottom") return { x: n.x + n.width / 2, y: n.y + n.height };
+    if (side === "left") return { x: n.x, y: n.y + n.height / 2 };
+    return { x: n.x + n.width, y: n.y + n.height / 2 };
+  }
+  bestSide(n, p) {
+    const cx = n.x + n.width / 2;
+    const cy = n.y + n.height / 2;
+    const dx = (p.x - cx) / n.width;
+    const dy = (p.y - cy) / n.height;
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "bottom" : "top";
+  }
+  edgePath(a, as, b, bs) {
+    const d = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y) * 0.4);
+    const off = (s) => (s === "top" ? [0, -d] : s === "bottom" ? [0, d] : s === "left" ? [-d, 0] : [d, 0]);
+    const [ax, ay] = off(as);
+    const [bx, by] = off(bs);
+    return `M${a.x} ${a.y} C${a.x + ax} ${a.y + ay} ${b.x + bx} ${b.y + by} ${b.x} ${b.y}`;
+  }
+
+  // ---------- drawing ----------
+  renderAll() {
+    this.nodeLayer.empty();
+    this.els = new Map();
+    // frames first, under everything
+    const order = this.bd.nodes.slice().sort((a, b) => (a.type === "group" ? 0 : 1) - (b.type === "group" ? 0 : 1));
+    order.forEach((n) => this.renderNode(n));
+    this.renderEdges();
+    this.renderInk();
+    this.markSel();
+  }
+  renderNode(n) {
+    const kind = n.type === "group" ? "frame" : n.type === "file" ? "image" : n.acKind || "card";
+    const el = this.nodeLayer.createDiv({ cls: "acw-node is-" + kind });
+    el.dataset.id = n.id;
+    this.els.set(n.id, el);
+    this.place(el, n);
+    if (kind === "frame") {
+      el.style.setProperty("--acw-c", acwColor(n.color, "#8A94A6"));
+      el.createDiv({ cls: "acw-frame-label", text: n.label || this.L("Рамка", "Frame") });
+    } else if (kind === "image") {
+      const f = this.app.vault.getAbstractFileByPath(n.file);
+      if (f && /^(png|jpe?g|webp|gif|avif|svg)$/i.test(f.extension)) el.createEl("img", { attr: { src: this.app.vault.getResourcePath(f), draggable: "false" } });
+      else el.createDiv({ cls: "acw-text", text: "📄 " + (n.file || "").split("/").pop() });
+    } else {
+      const fill = acwColor(n.color, kind === "sticky" ? ACW_STICKY[0] : kind === "shape" ? "#FFFFFF" : "transparent");
+      el.style.setProperty("--acw-c", fill);
+      if (kind === "shape") {
+        const sv = el.createSvg("svg", { cls: "acw-shape", attr: { viewBox: "0 0 100 100", preserveAspectRatio: "none" } });
+        const sh = n.acShape || "rect";
+        const a = { fill: "var(--acw-c)", stroke: "#1A1A1A", "stroke-width": "1.6", "vector-effect": "non-scaling-stroke" };
+        if (sh === "ellipse") sv.createSvg("ellipse", { attr: Object.assign({ cx: 50, cy: 50, rx: 49, ry: 49 }, a) });
+        else if (sh === "diamond") sv.createSvg("polygon", { attr: Object.assign({ points: "50,1 99,50 50,99 1,50" }, a) });
+        else if (sh === "tri") sv.createSvg("polygon", { attr: Object.assign({ points: "50,2 98,98 2,98" }, a) });
+        else sv.createSvg("rect", { attr: Object.assign({ x: 1, y: 1, width: 98, height: 98, rx: sh === "round" ? 14 : 2 }, a) });
+      }
+      if (kind === "sticky") el.style.setProperty("--acw-tilt", ((parseInt(n.id.slice(0, 2), 16) % 5) - 2) * 0.6 + "deg");
+      const t = el.createDiv({ cls: "acw-text" });
+      if (kind === "card") {
+        // a card from Obsidian's canvas: its Markdown is rendered, its colour is a band
+        if (n.color) el.style.setProperty("--acw-c", acwColor(n.color, "transparent"));
+        el.toggleClass("has-color", !!n.color);
+        this.renderMd(n, t);
+      } else t.setText(n.text || "");
+      if (n.acSize) t.style.fontSize = n.acSize + "px";
+      if (kind === "sticky" || kind === "shape") requestAnimationFrame(() => this.autoFont(n, t));
+    }
+    // the four handles a connector is pulled from
+    if (kind !== "frame")
+      ["top", "right", "bottom", "left"].forEach((side) => {
+        const h = el.createDiv({ cls: "acw-handle is-" + side });
+        h.dataset.side = side;
+      });
+    el.createDiv({ cls: "acw-resize" });
+    return el;
+  }
+  renderMd(n, t) {
+    t.empty();
+    t.addClass("markdown-rendered");
+    if (!this.comp) {
+      this.comp = new (require("obsidian").Component)();
+      this.comp.load();
+    }
+    require("obsidian").MarkdownRenderer.render(this.app, n.text || "", t, this.file.path, this.comp);
+  }
+  place(el, n) {
+    el.style.left = n.x + "px";
+    el.style.top = n.y + "px";
+    el.style.width = n.width + "px";
+    el.style.height = n.height + "px";
+  }
+  autoFont(n, t) {
+    if (n.acSize || !t.isConnected) return;
+    let fs = Math.min(30, Math.max(12, Math.sqrt((n.width * n.height) / Math.max(12, (n.text || "").length)) * 0.62));
+    t.style.fontSize = fs + "px";
+    for (let k = 0; k < 14 && t.scrollHeight > t.clientHeight + 1 && fs > 9; k++) {
+      fs -= 1.5;
+      t.style.fontSize = fs + "px";
+    }
+  }
+  renderEdges() {
+    this.edgeG.empty();
+    this.bd.edges.forEach((e) => {
+      const a = this.node(e.fromNode);
+      const b = this.node(e.toNode);
+      if (!a || !b) return;
+      const bc = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      const ac = { x: a.x + a.width / 2, y: a.y + a.height / 2 };
+      // the sides an arrow was drawn with stay, until one of its cards is moved: then it takes the nearest ones
+      const moved = !e.fromSide || !e.toSide || (this.movedIds && (this.movedIds.has(a.id) || this.movedIds.has(b.id)));
+      const as = moved ? this.bestSide(a, bc) : e.fromSide;
+      const bs = moved ? this.bestSide(b, ac) : e.toSide;
+      if (moved) {
+        e.fromSide = as;
+        e.toSide = bs;
+      }
+      const p1 = this.sidePoint(a, as);
+      const p2 = this.sidePoint(b, bs);
+      const d = this.edgePath(p1, as, p2, bs);
+      const g = this.edgeG.createSvg("g", { cls: this.selEdge === e.id ? ["acw-edge", "is-sel"] : "acw-edge" });
+      g.createSvg("path", { cls: "acw-edge-hit", attr: { d } });
+      g.createSvg("path", { cls: "acw-edge-line", attr: { d, stroke: acwColor(e.color, "#1A1A1A"), "marker-end": e.toEnd === "none" ? "" : "url(#acw-arrow)" } });
+      if (e.label) {
+        const mx = (p1.x + p2.x) / 2;
+        const my = (p1.y + p2.y) / 2;
+        const t = g.createSvg("text", { cls: "acw-edge-label", attr: { x: mx, y: my, "text-anchor": "middle", "dominant-baseline": "middle" } });
+        t.textContent = e.label;
+      }
+      g.dataset.id = e.id;
+    });
+  }
+  renderInk() {
+    this.inkG.empty();
+    this.bd.acInk.forEach((s) => {
+      const p = this.inkG.createSvg("path", { cls: this.sel.has(s.id) ? ["acw-stroke", "is-sel"] : "acw-stroke", attr: { d: this.inkPath(s.points), stroke: s.color || "#1A1A1A", "stroke-width": s.width || 3 } });
+      p.dataset.id = s.id;
+    });
+  }
+  inkPath(pts) {
+    if (!pts.length) return "";
+    let d = "M" + pts[0][0] + " " + pts[0][1];
+    for (let i = 1; i < pts.length - 1; i++) d += " Q" + pts[i][0] + " " + pts[i][1] + " " + (pts[i][0] + pts[i + 1][0]) / 2 + " " + (pts[i][1] + pts[i + 1][1]) / 2;
+    if (pts.length > 1) d += " L" + pts[pts.length - 1][0] + " " + pts[pts.length - 1][1];
+    return d;
+  }
+
+  // ---------- selection ----------
+  select(ids, add) {
+    if (!add) this.sel.clear();
+    ids.forEach((id) => this.sel.add(id));
+    this.selEdge = null;
+    this.markSel();
+  }
+  markSel() {
+    (this.els || new Map()).forEach((el, id) => el.toggleClass("is-sel", this.sel.has(id)));
+    this.inkG.querySelectorAll(".acw-stroke").forEach((p) => p.classList.toggle("is-sel", this.sel.has(p.dataset.id)));
+    this.edgeG.querySelectorAll(".acw-edge").forEach((g) => g.classList.toggle("is-sel", g.dataset.id === this.selEdge));
+    this.paintCtx();
+  }
+  paintCtx() {
+    const b = this.ctxBar;
+    b.empty();
+    const nodes = Array.from(this.sel).map((id) => this.node(id)).filter(Boolean);
+    if (!nodes.length && !this.selEdge && !this.sel.size) {
+      b.removeClass("is-on");
+      return;
+    }
+    b.addClass("is-on");
+    if (nodes.some((n) => n.acKind === "sticky" || n.acKind === "shape" || n.type === "group")) {
+      const pal = nodes.some((n) => n.acKind === "shape") ? ["#FFFFFF"].concat(ACW_STICKY.slice(0, 6), ["#1A1A1A"]) : ACW_STICKY;
+      pal.forEach((col) => {
+        const s = b.createEl("button", { cls: "acw-sw" });
+        s.style.background = col;
+        s.onclick = () => {
+          this.snap();
+          nodes.forEach((n) => n.type !== "file" && (n.color = col));
+          this.renderAll();
+          this.changed();
+        };
+      });
+      b.createSpan({ cls: "acw-ctx-sep" });
+    }
+    if (nodes.length && nodes.every((n) => n.type === "text")) {
+      const f = (k) => {
+        this.snap();
+        nodes.forEach((n) => {
+          const el = this.els.get(n.id);
+          const cur = n.acSize || parseFloat(getComputedStyle(el.querySelector(".acw-text")).fontSize) || 16;
+          n.acSize = Math.max(8, Math.min(120, Math.round(cur * k)));
+        });
+        this.renderAll();
+        this.changed();
+      };
+      const sm = b.createEl("button", { cls: "acw-tb", text: "A−" });
+      sm.onclick = () => f(1 / 1.2);
+      const bg = b.createEl("button", { cls: "acw-tb", text: "A+" });
+      bg.onclick = () => f(1.2);
+      b.createSpan({ cls: "acw-ctx-sep" });
+    }
+    if (this.selEdge) {
+      const e = this.bd.edges.find((x) => x.id === this.selEdge);
+      const lb = b.createEl("button", { cls: "acw-tb", text: "✎ " + this.L("Подпись", "Label") });
+      lb.onclick = () => this.editEdgeLabel(e);
+      const dir = b.createEl("button", { cls: "acw-tb", text: e && e.toEnd === "none" ? "—" : "→" });
+      dir.onclick = () => {
+        this.snap();
+        e.toEnd = e.toEnd === "none" ? "arrow" : "none";
+        this.renderEdges();
+        this.changed();
+        this.paintCtx();
+      };
+    }
+    if (nodes.length) {
+      const dup = b.createEl("button", { cls: "acw-tb", text: "⧉" });
+      dup.setAttr("aria-label", this.L("Дублировать (Ctrl+D)", "Duplicate (Ctrl+D)"));
+      dup.onclick = () => this.duplicate();
+      const front = b.createEl("button", { cls: "acw-tb", text: "⤒" });
+      front.setAttr("aria-label", this.L("Наверх", "Bring to front"));
+      front.onclick = () => {
+        this.snap();
+        nodes.forEach((n) => {
+          this.bd.nodes.splice(this.bd.nodes.indexOf(n), 1);
+          this.bd.nodes.push(n);
+        });
+        this.renderAll();
+        this.changed();
+      };
+    }
+    const del = b.createEl("button", { cls: "acw-tb is-del", text: "🗑" });
+    del.onclick = () => this.deleteSel();
+    this.placeCtx();
+  }
+  placeCtx() {
+    const b = this.ctxBar;
+    if (!b || !b.hasClass("is-on")) return;
+    const nodes = Array.from(this.sel).map((id) => this.node(id)).filter(Boolean);
+    const r = this.vp.getBoundingClientRect();
+    const cr = this.contentEl.getBoundingClientRect();
+    let x = r.width / 2;
+    let y = 70;
+    if (nodes.length) {
+      const x0 = Math.min(...nodes.map((n) => n.x));
+      const x1 = Math.max(...nodes.map((n) => n.x + n.width));
+      const y0 = Math.min(...nodes.map((n) => n.y));
+      x = ((x0 + x1) / 2) * this.view.z + this.view.x;
+      y = y0 * this.view.z + this.view.y - 56;
+    }
+    b.style.left = Math.max(80, Math.min(r.width - 80, x)) + (r.left - cr.left) + "px";
+    b.style.top = Math.max(8, y) + (r.top - cr.top) + "px";
+  }
+
+  // ---------- editing ----------
+  snap() {
+    this.undo.push(JSON.stringify(this.bd));
+    if (this.undo.length > 80) this.undo.shift();
+    this.redo = [];
+  }
+  doUndo() {
+    if (!this.undo.length) return;
+    this.redo.push(JSON.stringify(this.bd));
+    this.bd = JSON.parse(this.undo.pop());
+    this.sel.clear();
+    this.renderAll();
+    this.changed();
+  }
+  doRedo() {
+    if (!this.redo.length) return;
+    this.undo.push(JSON.stringify(this.bd));
+    this.bd = JSON.parse(this.redo.pop());
+    this.sel.clear();
+    this.renderAll();
+    this.changed();
+  }
+  changed() {
+    this.dirty = true;
+    this.statusEl.setText(this.L("сохраняю…", "saving…"));
+    clearTimeout(this.saveT);
+    this.saveT = setTimeout(() => this.save(), 600);
+  }
+  async save() {
+    if (!this.dirty) return;
+    this.dirty = false;
+    const out = { nodes: this.bd.nodes, edges: this.bd.edges };
+    if (this.bd.acInk.length) out.acInk = this.bd.acInk;
+    await this.app.vault.modify(this.file, JSON.stringify(out, null, "\t"));
+    this.statusEl.setText("✓ " + this.L("сохранено", "saved"));
+  }
+  addNode(kind, x, y, extra) {
+    const size = kind === "sticky" ? [200, 200] : kind === "shape" ? [200, 130] : kind === "text" ? [260, 60] : [200, 200];
+    const n = Object.assign({ id: acwId(), type: "text", text: "", x: Math.round(x - size[0] / 2), y: Math.round(y - size[1] / 2), width: size[0], height: size[1], acKind: kind }, extra || {});
+    if (kind === "sticky") n.color = n.color || this.stickyColor;
+    if (kind === "shape") n.acShape = n.acShape || this.shape;
+    this.bd.nodes.push(n);
+    const el = this.renderNode(n);
+    el.addClass("is-born");
+    return n;
+  }
+  editText(n) {
+    const el = this.els.get(n.id);
+    if (!el) return;
+    const t = el.querySelector(".acw-text") || (n.type === "group" ? el.querySelector(".acw-frame-label") : null);
+    if (!t) return;
+    this.editing = n.id;
+    el.addClass("is-editing");
+    const isCard = !n.acKind && n.type === "text";
+    if (isCard) {
+      t.removeClass("markdown-rendered");
+      t.empty();
+      t.setText(n.text || "");
+    }
+    t.contentEditable = "true";
+    t.focus();
+    const range = document.createRange();
+    range.selectNodeContents(t);
+    const s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(range);
+    const before = JSON.stringify(this.bd);
+    const done = () => {
+      t.contentEditable = "false";
+      el.removeClass("is-editing");
+      this.editing = null;
+      const v = t.innerText.replace(/\n$/, "");
+      if (n.type === "group") n.label = v;
+      else n.text = v;
+      if (JSON.stringify(this.bd) !== before) {
+        this.undo.push(before);
+        this.redo = [];
+        this.changed();
+      }
+      if (n.acKind === "sticky" || n.acKind === "shape") this.autoFont(n, t);
+      if (isCard) this.renderMd(n, t);
+      t.removeEventListener("blur", done);
+    };
+    t.addEventListener("blur", done);
+    t.oninput = () => (n.acKind === "sticky" || n.acKind === "shape") && this.autoFont(Object.assign({}, n, { text: t.innerText }), t);
+  }
+  editEdgeLabel(e) {
+    new AcrNameModal(this.app, this.L("Подпись стрелки", "Arrow label"), e.label || this.L("например: да", "e.g. yes"), (v) => {
+      this.snap();
+      e.label = v === "-" ? "" : v;
+      this.renderEdges();
+      this.changed();
+    }).open();
+  }
+  deleteSel() {
+    if (!this.sel.size && !this.selEdge) return;
+    this.snap();
+    if (this.selEdge) this.bd.edges = this.bd.edges.filter((e) => e.id !== this.selEdge);
+    // stickies and shapes fall off the board
+    this.sel.forEach((id) => {
+      const el = this.els.get(id);
+      if (el) {
+        const g = el.cloneNode(true);
+        g.addClass("acw-falling");
+        el.parentElement.appendChild(g);
+        setTimeout(() => g.remove(), 600);
+      }
+    });
+    this.bd.nodes = this.bd.nodes.filter((n) => !this.sel.has(n.id));
+    this.bd.edges = this.bd.edges.filter((e) => !this.sel.has(e.fromNode) && !this.sel.has(e.toNode));
+    this.bd.acInk = this.bd.acInk.filter((s) => !this.sel.has(s.id));
+    this.sel.clear();
+    this.selEdge = null;
+    this.renderAll();
+    this.changed();
+  }
+  duplicate() {
+    const nodes = Array.from(this.sel).map((id) => this.node(id)).filter(Boolean);
+    if (!nodes.length) return;
+    this.snap();
+    const map = new Map();
+    const fresh = nodes.map((n) => {
+      const c = JSON.parse(JSON.stringify(n));
+      c.id = acwId();
+      c.x += 40;
+      c.y += 40;
+      map.set(n.id, c.id);
+      return c;
+    });
+    this.bd.nodes.push(...fresh);
+    this.bd.edges
+      .filter((e) => map.has(e.fromNode) && map.has(e.toNode))
+      .forEach((e) => this.bd.edges.push(Object.assign({}, e, { id: acwId(), fromNode: map.get(e.fromNode), toNode: map.get(e.toNode) })));
+    this.renderAll();
+    this.select(fresh.map((n) => n.id));
+    this.changed();
+  }
+  onKey(e) {
+    if (!this.modalEl.isConnected) return;
+    if (this.editing) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        document.activeElement && document.activeElement.blur();
+      }
+      return;
+    }
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (/INPUT|TEXTAREA/.test(tag)) return;
+    const k = e.key.toLowerCase();
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape") {
+      if (this.sel.size || this.selEdge || this.tool !== "select") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.sel.clear();
+        this.selEdge = null;
+        this.setTool("select");
+        this.markSel();
+      }
+      return;
+    }
+    if (mod && k === "z") {
+      e.preventDefault();
+      e.shiftKey ? this.doRedo() : this.doUndo();
+    } else if (mod && k === "y") {
+      e.preventDefault();
+      this.doRedo();
+    } else if (mod && k === "d") {
+      e.preventDefault();
+      this.duplicate();
+    } else if (mod && k === "a") {
+      e.preventDefault();
+      this.select(this.bd.nodes.map((n) => n.id).concat(this.bd.acInk.map((s) => s.id)));
+    } else if (mod && k === "c") {
+      this.clip = Array.from(this.sel).map((id) => this.node(id)).filter(Boolean).map((n) => JSON.parse(JSON.stringify(n)));
+    } else if (mod && k === "v" && this.clip && this.clip.length) {
+      e.preventDefault();
+      this.snap();
+      const c = this.center();
+      const x0 = Math.min(...this.clip.map((n) => n.x));
+      const y0 = Math.min(...this.clip.map((n) => n.y));
+      const fresh = this.clip.map((n) => Object.assign({}, n, { id: acwId(), x: Math.round(c.x + n.x - x0 - 100), y: Math.round(c.y + n.y - y0 - 100) }));
+      this.bd.nodes.push(...fresh);
+      this.renderAll();
+      this.select(fresh.map((n) => n.id));
+      this.changed();
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      this.deleteSel();
+    } else if (e.key === " " && !this.spaceDown) {
+      e.preventDefault();
+      this.spaceDown = true;
+      this.vp.addClass("is-space");
+      const up = (ev) => {
+        if (ev.key !== " ") return;
+        this.spaceDown = false;
+        this.vp.removeClass("is-space");
+        document.removeEventListener("keyup", up, true);
+      };
+      document.addEventListener("keyup", up, true);
+    } else if (!mod && { v: "select", h: "hand", n: "sticky", s: "shape", t: "text", l: "line", p: "pen", f: "frame" }[k]) {
+      this.setTool({ v: "select", h: "hand", n: "sticky", s: "shape", t: "text", l: "line", p: "pen", f: "frame" }[k]);
+    } else if (!mod && k === "i") this.pickImage();
+    else if (e.key.startsWith("Arrow") && this.sel.size) {
+      e.preventDefault();
+      const d = e.shiftKey ? 20 : 2;
+      this.snap();
+      this.sel.forEach((id) => {
+        const n = this.node(id);
+        if (!n) return;
+        if (e.key === "ArrowLeft") n.x -= d;
+        if (e.key === "ArrowRight") n.x += d;
+        if (e.key === "ArrowUp") n.y -= d;
+        if (e.key === "ArrowDown") n.y += d;
+        const el = this.els.get(id);
+        if (el) this.place(el, n);
+      });
+      this.renderEdges();
+      this.placeCtx();
+      this.changed();
+    }
+  }
+
+  // ---------- the pointer ----------
+  bindVp() {
+    const vp = this.vp;
+    vp.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        if (e.shiftKey) {
+          this.view.x -= e.deltaY;
+          this.applyView();
+        } else if (e.ctrlKey && Math.abs(e.deltaY) < 30) this.zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+        else this.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+      },
+      { passive: false }
+    );
+    vp.addEventListener("dblclick", (e) => {
+      const el = e.target.closest(".acw-node");
+      if (el) {
+        const n = this.node(el.dataset.id);
+        if (n && n.type !== "file") this.editText(n);
+        return;
+      }
+      const eg = e.target.closest(".acw-edge");
+      if (eg) {
+        const ed = this.bd.edges.find((x) => x.id === eg.dataset.id);
+        if (ed) this.editEdgeLabel(ed);
+        return;
+      }
+      const p = this.toWorld(e.clientX, e.clientY);
+      this.snap();
+      const n = this.addNode("sticky", p.x, p.y);
+      this.select([n.id]);
+      this.changed();
+      setTimeout(() => this.editText(n), 30);
+    });
+    vp.addEventListener("pointerdown", (e) => this.down(e));
+    vp.addEventListener("pointermove", (e) => {
+      if (e.buttons) return;
+      const el = e.target.closest && e.target.closest(".acw-node");
+      if (this.hoverEl && this.hoverEl !== el) this.hoverEl.removeClass("is-hover");
+      this.hoverEl = el;
+      if (el && (this.tool === "select" || this.tool === "line")) el.addClass("is-hover");
+    });
+  }
+  down(e) {
+    if (this.editing && e.target.closest(".is-editing")) return;
+    const pan = e.button === 1 || this.tool === "hand" || this.spaceDown;
+    if (e.button !== 0 && !pan) return;
+    e.preventDefault();
+    if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const p0 = this.toWorld(sx, sy);
+    const listen = (move, up) => {
+      const u = (ev) => {
+        document.removeEventListener("pointermove", move);
+        document.removeEventListener("pointerup", u);
+        up(ev);
+      };
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", u);
+    };
+    if (pan) {
+      const ox = this.view.x;
+      const oy = this.view.y;
+      this.vp.addClass("is-panning");
+      return listen(
+        (ev) => {
+          this.view.x = ox + ev.clientX - sx;
+          this.view.y = oy + ev.clientY - sy;
+          this.applyView();
+        },
+        () => this.vp.removeClass("is-panning")
+      );
+    }
+    const el = e.target.closest(".acw-node");
+    const n = el ? this.node(el.dataset.id) : null;
+    const handle = e.target.closest(".acw-handle");
+    // ---- connectors: from a handle, or anywhere on a node with the connector tool ----
+    if (n && (handle || this.tool === "line")) return this.pullConnector(e, n, handle ? handle.dataset.side : null, listen);
+    if (n && e.target.closest(".acw-resize")) return this.resize(e, n, listen);
+    // ---- creating ----
+    if (["sticky", "shape", "text"].includes(this.tool)) {
+      this.snap();
+      const nn = this.addNode(this.tool, p0.x, p0.y);
+      this.select([nn.id]);
+      this.changed();
+      this.setTool("select");
+      setTimeout(() => this.editText(nn), 30);
+      return;
+    }
+    if (this.tool === "frame") return this.dragFrame(e, p0, listen);
+    if (this.tool === "pen") return this.drawInk(e, p0, listen);
+    // ---- selecting and moving ----
+    const eg = e.target.closest(".acw-edge");
+    if (eg) {
+      this.sel.clear();
+      this.selEdge = eg.dataset.id;
+      this.markSel();
+      return;
+    }
+    const st = e.target.closest(".acw-stroke");
+    if (n || st) {
+      const id = n ? n.id : st.dataset.id;
+      if (e.shiftKey) {
+        this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id);
+        this.markSel();
+        return;
+      }
+      if (!this.sel.has(id)) this.select([id]);
+      // a frame carries what lies inside it
+      const moving = new Set(this.sel);
+      this.sel.forEach((sid) => {
+        const f = this.node(sid);
+        if (f && f.type === "group")
+          this.bd.nodes.forEach((m) => {
+            if (m !== f && m.x >= f.x && m.y >= f.y && m.x + m.width <= f.x + f.width && m.y + m.height <= f.y + f.height) moving.add(m.id);
+          });
+      });
+      return this.moveSel(e, moving, listen);
+    }
+    // ---- empty space: a selection box ----
+    this.sel.clear();
+    this.selEdge = null;
+    this.markSel();
+    const box = this.overlay.createDiv({ cls: "acw-marquee" });
+    const vr = this.vp.getBoundingClientRect();
+    listen(
+      (ev) => {
+        const x0 = Math.min(sx, ev.clientX) - vr.left;
+        const y0 = Math.min(sy, ev.clientY) - vr.top;
+        box.style.left = x0 + "px";
+        box.style.top = y0 + "px";
+        box.style.width = Math.abs(ev.clientX - sx) + "px";
+        box.style.height = Math.abs(ev.clientY - sy) + "px";
+        const a = this.toWorld(Math.min(sx, ev.clientX), Math.min(sy, ev.clientY));
+        const b = this.toWorld(Math.max(sx, ev.clientX), Math.max(sy, ev.clientY));
+        this.sel.clear();
+        this.bd.nodes.forEach((m) => {
+          if (m.x < b.x && m.x + m.width > a.x && m.y < b.y && m.y + m.height > a.y) this.sel.add(m.id);
+        });
+        this.bd.acInk.forEach((s) => {
+          if (s.points.some(([x, y]) => x > a.x && x < b.x && y > a.y && y < b.y)) this.sel.add(s.id);
+        });
+        this.markSel();
+      },
+      () => box.remove()
+    );
+  }
+  moveSel(e, ids, listen) {
+    const start = new Map();
+    ids.forEach((id) => {
+      const n = this.node(id);
+      if (n) start.set(id, { x: n.x, y: n.y });
+      const s = this.bd.acInk.find((x) => x.id === id);
+      if (s) start.set(id, { pts: s.points.map((p) => p.slice()) });
+    });
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let moved = false;
+    let lx = sx;
+    let vx = 0;
+    const before = JSON.stringify(this.bd);
+    listen(
+      (ev) => {
+        const dx = (ev.clientX - sx) / this.view.z;
+        const dy = (ev.clientY - sy) / this.view.z;
+        if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 3) return;
+        moved = true;
+        vx = vx * 0.6 + (ev.clientX - lx) * 0.4;
+        lx = ev.clientX;
+        start.forEach((s0, id) => {
+          const n = this.node(id);
+          if (n) {
+            (this.movedIds || (this.movedIds = new Set())).add(id);
+            n.x = Math.round(s0.x + dx);
+            n.y = Math.round(s0.y + dy);
+            const el = this.els.get(id);
+            if (el) {
+              this.place(el, n);
+              el.addClass("is-carried");
+              // a carried sticky leans with its speed
+              el.style.rotate = Math.max(-12, Math.min(12, vx * 0.8)).toFixed(1) + "deg";
+            }
+          }
+          const s = this.bd.acInk.find((x) => x.id === id);
+          if (s) s.points = s0.pts.map(([x, y]) => [Math.round(x + dx), Math.round(y + dy)]);
+        });
+        this.renderEdges();
+        if (this.bd.acInk.length) this.renderInk();
+        this.placeCtx();
+      },
+      () => {
+        start.forEach((_, id) => {
+          const el = this.els.get(id);
+          if (!el) return;
+          el.removeClass("is-carried");
+          el.style.rotate = "";
+          if (moved) {
+            el.removeClass("is-slap");
+            void el.offsetWidth;
+            el.addClass("is-slap");
+          }
+        });
+        if (moved) {
+          this.undo.push(before);
+          this.redo = [];
+          this.changed();
+        }
+      }
+    );
+  }
+  resize(e, n, listen) {
+    e.stopPropagation();
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const w0 = n.width;
+    const h0 = n.height;
+    const before = JSON.stringify(this.bd);
+    listen(
+      (ev) => {
+        n.width = Math.max(40, Math.round(w0 + (ev.clientX - sx) / this.view.z));
+        n.height = Math.max(30, Math.round(h0 + (ev.clientY - sy) / this.view.z));
+        if (n.acKind === "sticky" && !ev.shiftKey) n.height = n.width;
+        const el = this.els.get(n.id);
+        this.place(el, n);
+        const t = el.querySelector(".acw-text");
+        if (t && (n.acKind === "sticky" || n.acKind === "shape")) this.autoFont(n, t);
+        this.renderEdges();
+      },
+      () => {
+        this.undo.push(before);
+        this.redo = [];
+        this.changed();
+      }
+    );
+  }
+  pullConnector(e, a, side, listen) {
+    e.stopPropagation();
+    const tmp = this.edgeG.createSvg("path", { cls: ["acw-edge-line", "is-tmp"], attr: { "marker-end": "url(#acw-arrow)", stroke: "#4262FF" } });
+    let target = null;
+    listen(
+      (ev) => {
+        const p = this.toWorld(ev.clientX, ev.clientY);
+        const over = document.elementFromPoint(ev.clientX, ev.clientY);
+        const tel = over && over.closest && over.closest(".acw-node");
+        const t = tel ? this.node(tel.dataset.id) : null;
+        if (target && target !== t) this.els.get(target.id) && this.els.get(target.id).removeClass("is-target");
+        target = t && t !== a && t.type !== "group" ? t : null;
+        if (target) this.els.get(target.id).addClass("is-target");
+        const as = side || this.bestSide(a, p);
+        const p1 = this.sidePoint(a, as);
+        const ts = target ? this.bestSide(target, p1) : null;
+        const p2 = target ? this.sidePoint(target, ts) : p;
+        tmp.setAttribute("d", this.edgePath(p1, as, p2, ts || (as === "left" ? "right" : as === "right" ? "left" : as === "top" ? "bottom" : "top")));
+      },
+      (ev) => {
+        tmp.remove();
+        const p = this.toWorld(ev.clientX, ev.clientY);
+        if (Math.hypot((ev.clientX - e.clientX), (ev.clientY - e.clientY)) < 8) {
+          this.select([a.id]);
+          return;
+        }
+        this.snap();
+        let b = target;
+        if (b) this.els.get(b.id).removeClass("is-target");
+        // pulled into empty space: a new sticky (or shape) grows there, like in Miro
+        if (!b) {
+          b = this.addNode(a.acKind === "shape" ? "shape" : "sticky", p.x, p.y, a.acKind === "shape" ? { acShape: a.acShape, color: a.color } : { color: a.color });
+        }
+        const as = side || this.bestSide(a, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+        this.bd.edges.push({ id: acwId(), fromNode: a.id, fromSide: as, toNode: b.id, toSide: this.bestSide(b, this.sidePoint(a, as)), toEnd: "arrow" });
+        this.renderEdges();
+        this.changed();
+        if (!target) {
+          this.select([b.id]);
+          setTimeout(() => this.editText(b), 30);
+        }
+      }
+    );
+  }
+  dragFrame(e, p0, listen) {
+    this.snap();
+    const f = { id: acwId(), type: "group", label: this.L("Рамка", "Frame"), x: Math.round(p0.x), y: Math.round(p0.y), width: 10, height: 10 };
+    this.bd.nodes.unshift(f);
+    const el = this.renderNode(f);
+    this.nodeLayer.prepend(el);
+    listen(
+      (ev) => {
+        const p = this.toWorld(ev.clientX, ev.clientY);
+        f.x = Math.round(Math.min(p0.x, p.x));
+        f.y = Math.round(Math.min(p0.y, p.y));
+        f.width = Math.max(10, Math.round(Math.abs(p.x - p0.x)));
+        f.height = Math.max(10, Math.round(Math.abs(p.y - p0.y)));
+        this.place(el, f);
+      },
+      () => {
+        if (f.width < 40 || f.height < 40) {
+          f.width = 640;
+          f.height = 420;
+          f.x = Math.round(p0.x);
+          f.y = Math.round(p0.y);
+        }
+        this.renderAll();
+        this.select([f.id]);
+        this.setTool("select");
+        this.changed();
+      }
+    );
+  }
+  drawInk(e, p0, listen) {
+    this.snap();
+    const s = { id: acwId(), points: [[Math.round(p0.x), Math.round(p0.y)]], color: this.inkColor, width: 3 };
+    this.bd.acInk.push(s);
+    const path = this.inkG.createSvg("path", { cls: "acw-stroke", attr: { stroke: s.color, "stroke-width": s.width } });
+    listen(
+      (ev) => {
+        const p = this.toWorld(ev.clientX, ev.clientY);
+        const last = s.points[s.points.length - 1];
+        if (Math.hypot(p.x - last[0], p.y - last[1]) < 2 / this.view.z) return;
+        s.points.push([Math.round(p.x), Math.round(p.y)]);
+        path.setAttribute("d", this.inkPath(s.points));
+      },
+      () => {
+        if (s.points.length < 2) this.bd.acInk.pop();
+        this.renderInk();
+        this.changed();
+      }
+    );
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  listWhiteboards() {
+    return this.app.vault
+      .getFiles()
+      .filter((f) => f.extension === "canvas")
+      .sort((a, b) => b.stat.mtime - a.stat.mtime);
+  },
+  async newWhiteboard(name) {
+    const dir = this.isRuUi() ? "Холсты" : "Whiteboards";
+    if (!this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir);
+    let path = dir + "/" + name.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + ".canvas";
+    for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.canvas$/, " " + k + ".canvas");
+    const f = await this.app.vault.create(path, JSON.stringify({ nodes: [], edges: [] }, null, "\t"));
+    new AcwBoardModal(this.app, this, f).open();
+  },
+  openWhiteboard(f) {
+    new AcwBoardModal(this.app, this, f).open();
+  },
+});
+
+// the workshop gets a second drawer: whiteboards
+{
+  const S = AcgShelfModal.prototype;
+  const _open = S.onOpen;
+  S.onOpen = async function () {
+    const tab = this.plugin._wsTab || "algorithms";
+    if (tab !== "boards") {
+      await _open.call(this);
+      this.addTabs("algorithms");
+      return;
+    }
+    this.comp.load();
+    this.modalEl.addClass("acg-shelf-modal");
+    this.titleEl.empty();
+    const c = this.contentEl;
+    c.addClass("acg-shelf");
+    const head = c.createDiv({ cls: "acg-shelf-head" });
+    const t = head.createDiv();
+    t.createDiv({ cls: "acg-kicker", text: this.L("Мастерская", "Workshop") });
+    t.createDiv({ cls: "acg-shelf-name", text: this.L("Холсты", "Whiteboards") });
+    const add = head.createEl("button", { cls: "acg-new", text: "+ " + this.L("Новый холст", "New whiteboard") });
+    add.onclick = () =>
+      new AcrNameModal(this.app, this.L("Название холста", "Whiteboard name"), this.L("Например: Идеи для запуска", "For example: Launch ideas"), (name) => {
+        this.close();
+        this.plugin.newWhiteboard(name);
+      }).open();
+    this.addTabs("boards");
+    const wall = (this.wall = c.createDiv({ cls: "acg-wall acw-shelf" }));
+    const list = this.plugin.listWhiteboards();
+    if (!list.length) {
+      wall.createDiv({ cls: "acg-empty", text: this.L("Холстов пока нет. «+ Новый холст» — бесконечная доска со стикерами, фигурами, стрелками, рамками и пером.", "No whiteboards yet. “+ New whiteboard” gives an endless board with stickies, shapes, arrows, frames and a pen.") });
+      return;
+    }
+    const grid = wall.createDiv({ cls: "acw-grid" });
+    for (const f of list.slice(0, 60)) {
+      const card = grid.createDiv({ cls: "acw-card" });
+      const cv = card.createEl("canvas", { cls: "acw-mini" });
+      card.createDiv({ cls: "acg-card-t", text: f.basename });
+      card.createDiv({ cls: "acw-card-m", text: (f.parent && f.parent.path !== "/" ? f.parent.path + " · " : "") + window.moment(f.stat.mtime).fromNow() });
+      card.onclick = () => {
+        this.close();
+        this.plugin.openWhiteboard(f);
+      };
+      this.app.vault.cachedRead(f).then((raw) => this.mini(cv, raw));
+    }
+  };
+  S.addTabs = function (on) {
+    const head = this.contentEl.querySelector(".acg-shelf-head");
+    if (!head) return;
+    const tabs = createDiv({ cls: "acw-tabs" });
+    [["algorithms", "🧭 " + this.L("Алгоритмы", "Algorithms")], ["boards", "🟨 " + this.L("Холсты", "Whiteboards")]].forEach(([id, text]) => {
+      const b = tabs.createEl("button", { cls: id === on ? "is-on" : "", text });
+      b.onclick = () => {
+        if (id === on) return;
+        this.plugin._wsTab = id;
+        this.close();
+        this.plugin.openAlgorithms(id);
+      };
+    });
+    head.firstElementChild.after(tabs);
+  };
+  // a small map of the board: frames, stickies, shapes and arrows
+  S.mini = function (cv, raw) {
+    let d = {};
+    try {
+      d = JSON.parse(raw || "{}");
+    } catch (_) {}
+    const ns = d.nodes || [];
+    const W = 260;
+    const H = 160;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    cv.style.width = W + "px";
+    cv.style.height = H + "px";
+    const ctx = cv.getContext("2d");
+    ctx.scale(dpr, dpr);
+    if (!ns.length) return;
+    const x0 = Math.min(...ns.map((n) => n.x));
+    const y0 = Math.min(...ns.map((n) => n.y));
+    const x1 = Math.max(...ns.map((n) => n.x + n.width));
+    const y1 = Math.max(...ns.map((n) => n.y + n.height));
+    const k = Math.min((W - 20) / (x1 - x0 || 1), (H - 20) / (y1 - y0 || 1));
+    const ox = (W - (x1 - x0) * k) / 2 - x0 * k;
+    const oy = (H - (y1 - y0) * k) / 2 - y0 * k;
+    const byId = new Map(ns.map((n) => [n.id, n]));
+    ctx.strokeStyle = "rgba(26,26,26,0.55)";
+    ctx.lineWidth = 1;
+    (d.edges || []).forEach((e) => {
+      const a = byId.get(e.fromNode);
+      const b = byId.get(e.toNode);
+      if (!a || !b) return;
+      ctx.beginPath();
+      ctx.moveTo((a.x + a.width / 2) * k + ox, (a.y + a.height / 2) * k + oy);
+      ctx.lineTo((b.x + b.width / 2) * k + ox, (b.y + b.height / 2) * k + oy);
+      ctx.stroke();
+    });
+    ns.forEach((n) => {
+      const x = n.x * k + ox;
+      const y = n.y * k + oy;
+      const w = Math.max(2, n.width * k);
+      const h = Math.max(2, n.height * k);
+      if (n.type === "group") {
+        ctx.strokeStyle = "rgba(100,110,130,0.6)";
+        ctx.strokeRect(x, y, w, h);
+        return;
+      }
+      ctx.fillStyle = n.type === "file" ? "#C9D2DE" : acwColor(n.color, n.acKind === "shape" ? "#FFFFFF" : "#FFF9B1");
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "rgba(0,0,0,0.15)";
+      ctx.strokeRect(x, y, w, h);
+    });
+    (d.acInk || []).forEach((s) => {
+      ctx.strokeStyle = s.color || "#1A1A1A";
+      ctx.beginPath();
+      s.points.forEach(([x, y], i) => (i ? ctx.lineTo(x * k + ox, y * k + oy) : ctx.moveTo(x * k + ox, y * k + oy)));
+      ctx.stroke();
+    });
+  };
+  const P = AlchemyFlowPlugin.prototype;
+  const _oa = P.openAlgorithms;
+  P.openAlgorithms = function (tab) {
+    if (tab) this._wsTab = tab;
+    return _oa.call(this);
+  };
+  const _setup = P.setupAlgorithms;
+  P.setupAlgorithms = function () {
+    _setup.call(this);
+    this.addCommand({ id: "whiteboards", name: "Whiteboards: the workshop drawer", callback: () => this.openAlgorithms("boards") });
+    this.addCommand({
+      id: "whiteboard-open-current",
+      name: "Whiteboards: open this .canvas in the whiteboard",
+      callback: () => {
+        const f = this.app.workspace.getActiveFile();
+        if (f && f.extension === "canvas") this.openWhiteboard(f);
+        else new Notice(this.isRuUi() ? "Откройте файл .canvas" : "Open a .canvas file");
+      },
+    });
+  };
 }
 
 
