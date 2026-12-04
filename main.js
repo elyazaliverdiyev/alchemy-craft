@@ -25059,7 +25059,11 @@ class AcrBoardModal extends Modal {
     return all[k] || (all[k] = []);
   }
   async readNote() {
-    const v = this.app.workspace.getLeavesOfType("markdown").map((l) => l.view).find((v) => v.file === this.file && v.editor);
+    // a note open in two panes has two editors that sync a moment apart: the board keeps to one of them
+    const views = this.app.workspace.getLeavesOfType("markdown").map((l) => l.view).filter((v) => v.file === this.file && v.editor);
+    const keep = this.editorView && views.includes(this.editorView) ? this.editorView : null;
+    const act = this.app.workspace.getActiveViewOfType && views.find((v) => v.leaf === this.app.workspace.activeLeaf);
+    const v = keep || act || views[0];
     this.editorView = v || null;
     return (v ? v.editor.getValue() : await this.app.vault.read(this.file)).replace(/\r\n/g, "\n");
   }
@@ -31411,7 +31415,12 @@ class AcwBoardModal extends Modal {
     vp.addEventListener("pointerdown", (e) => this.down(e));
     vp.addEventListener("pointermove", (e) => {
       if (e.buttons) return;
-      const el = e.target.closest && e.target.closest(".acw-node");
+      let el = e.target.closest && e.target.closest(".acw-node");
+      // the side handles reach outside the card: a little margin keeps them alive while the cursor goes to them
+      if (!el && this.hoverEl && this.hoverEl.isConnected) {
+        const r = this.hoverEl.getBoundingClientRect();
+        if (e.clientX > r.left - 18 && e.clientX < r.right + 18 && e.clientY > r.top - 18 && e.clientY < r.bottom + 18) el = this.hoverEl;
+      }
       if (this.hoverEl && this.hoverEl !== el) this.hoverEl.removeClass("is-hover");
       this.hoverEl = el;
       if (el && (this.tool === "select" || this.tool === "line")) el.addClass("is-hover");
