@@ -4,6 +4,10 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.28.1
+
+- **Fix:** the field's own placeholder ("New task… Enter") no longer shows through the typing examples; the board set it again on every redraw.
+
 ## What's new in 5.28.0
 
 - **The luminous caret.** While you type in a note, the caret glows like a light bar and throws a soft violet beam with drifting dust to the right; it fades a moment after you stop. Light and dark themes have their own light. Command "Luminous caret: on / off".

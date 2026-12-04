@@ -19164,6 +19164,8 @@ body.ac-glow-caret .cm-editor .cm-content { caret-color: var(--ac-caret); }
 }
 .ac-gt-ghost.is-in { clip-path: inset(0 0 0 0); opacity: 1; }
 input.ac-gt-on, textarea.ac-gt-on { caret-color: transparent; }
+/* the field's own placeholder stays hidden while the examples play (the board sets it again on every redraw) */
+input.ac-gt-on::placeholder, textarea.ac-gt-on::placeholder { color: transparent !important; opacity: 0 !important; }
 
 /* quote card window */
 .acq-modal { width: min(720px, 92vw); }
