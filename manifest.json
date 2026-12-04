@@ -1,9 +1,9 @@
 {
   "id": "artcraft-reader",
   "name": "Alchemy Craft",
-  "version": "5.28.1",
+  "version": "5.28.2",
   "minAppVersion": "1.5.0",
-  "description": "Reading and focus studio: book-like note styles, a quest journal that turns your tasks and writing into XP, a focus timer with soundscapes, folder colours and shareable progress cards.",
+  "description": "Living physics for your notes: Trello-style boards with labels and limits, a Miro-style whiteboard, flowcharts you can walk through, a bookshelf, goals with an XP jar, and calm reading styles.",
   "author": "Elyaz Aliverdiyev",
   "authorUrl": "https://elyazaliverdiyev.github.io/alchemy-craft/",
   "isDesktopOnly": false,

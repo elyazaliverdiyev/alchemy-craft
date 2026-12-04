@@ -1,8 +1,28 @@
 # Alchemy Craft
 
-A reading and focus studio for Obsidian: a paper page with real grain, a key sentence marker, related notes hanging on threads under the note, a focus timer, soundscapes with an equalizer that follows what your PC plays, drawing tools and graph styling.
+**Living physics for your Obsidian notes.** Trello-style boards with labels, limits and covers, a Miro-style whiteboard, flowcharts you can walk through, a bookshelf, goals with a jar of XP coins, and a calm reading page. Everything stays plain Markdown and `.canvas` in your vault.
 
-Version 5.20.0. MIT License.
+![Boards that feel alive](media/board.gif)
+
+## What's inside
+
+| | |
+|---|---|
+| **Boards that feel alive.** Your own lists (`## headings`, the Kanban plugin format), labels, WIP limits with a fill meter, covers, due dates, repeating cards, templates, archive. Cards hang on pins and sway; a full list throws a card back. | ![Board](media/board.gif) |
+| **Algorithms on a clothesline.** Every Mermaid flowchart in your vault hangs as a blueprint. Edit one by clicking its steps: next step, a fork, a link. | ![Workshop](media/workshop.gif) |
+| **Walk through a flowchart.** It asks the questions, you click the answers, the path lights up. Made for the moment the situation is happening. | ![Walk through](media/walk.gif) |
+| **A Miro-style whiteboard.** Stickies, shapes, connectors (pull one into empty space and a sticky grows), frames, a pen, pictures. Saved as Obsidian `.canvas`. | ![Whiteboard](media/whiteboard.gif) |
+| **A bookshelf with weight.** Notes with an `author` stand as spines; carry a book and the others lean, slide and knock like dominoes. Make a book out of notes. | ![Bookshelf](media/bookshelf.gif) |
+| **Your Path.** Cards tagged `#goal` with progress rings, everything due today from all boards, a weekly review, and XP as coins falling into a jar. | ![Path](media/path.gif) |
+| **The luminous caret.** The caret glows while you type, empty fields type their own examples. | ![Caret](media/caret.gif) |
+
+**Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
+
+## What's new in 5.28.2
+
+- **Fix: a board whose note is open in two panes** no longer says "The note changed" and refuses to move a card. The two editors sync a moment apart; the board now keeps to one of them.
+- **Fix: whiteboard connectors.** The dots on a card's sides stay visible while the cursor travels to them, so pulling a connector no longer grabs the card instead.
+- A new README with a short look at every feature, and a clearer description in the plugin directory.
 
 ## What's new in 5.28.1
 
