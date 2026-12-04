@@ -4,6 +4,11 @@ A reading and focus studio for Obsidian: a paper page with real grain, a key sen
 
 Version 5.20.0. MIT License.
 
+## What's new in 5.28.0
+
+- **The luminous caret.** While you type in a note, the caret glows like a light bar and throws a soft violet beam with drifting dust to the right; it fades a moment after you stop. Light and dark themes have their own light. Command "Luminous caret: on / off".
+- **Fields that type their own examples.** While a field of the plugin is empty (the board's quick task, "Add a card", the Sieve, the label search), it types an example in the same light: the typed part is plain, the rest of the idea appears under the beam and fades out, then it is erased and the next example comes. Typing anything replaces it at once.
+
 ## What's new in 5.27.0
 
 - **Whiteboards, Miro-style.** A second drawer in the workshop: an endless board with stickies (7 colours), shapes (rectangle, rounded, ellipse, diamond, triangle), text, connectors with labels, frames, a pen and pictures from the vault. Double-click empty space for a sticky, double-click anything to edit it. Pull a connector from the dots on a card's sides to another card, or into empty space, where a new sticky grows. Select with a box, Shift-click to add, resize from the corner, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+V, Ctrl+D, Delete, arrows nudge. Wheel zooms, Space or the middle button moves the board. Keys: V H N S T L P F I. Stickies lean while carried and slap down; deleted things fall off the board.

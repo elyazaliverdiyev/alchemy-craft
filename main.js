@@ -31867,6 +31867,297 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 }
 
 
+// =========================================================================
+// 5.28.0: THE LUMINOUS CARET. While you type, the caret glows like a light bar and throws a soft violet
+// beam with drifting dust to the right; it fades when you stop. Empty fields of the plugin type their own
+// examples with the same light: the typed part is bright, the suggestion appears under the beam.
+// =========================================================================
+const acDark = () => document.body.classList.contains("theme-dark");
+
+class AcBeam {
+  constructor(parent, fixed) {
+    this.el = parent.createDiv({ cls: "ac-beam" + (fixed ? " is-fixed" : "") });
+    if (fixed) this.el.createDiv({ cls: "ac-beam-bar" });
+    this.cv = this.el.createEl("canvas");
+    this.ctx = this.cv.getContext("2d");
+    this.parts = [];
+    this.energy = 0;
+    this.h = 20;
+  }
+  size(h) {
+    if (this.W && Math.abs(h - this.h) < 1) return;
+    this.h = h;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(h * 11);
+    const H = Math.round(h * 3);
+    this.W = W;
+    this.H = H;
+    this.cv.width = W * dpr;
+    this.cv.height = H * dpr;
+    this.cv.style.width = W + "px";
+    this.cv.style.height = H + "px";
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.el.style.setProperty("--h", h + "px");
+  }
+  kick(n) {
+    for (let k = 0; k < n; k++)
+      this.parts.push({ x: Math.random() * this.h * 0.6, y: this.H / 2 + (Math.random() - 0.5) * this.h * 0.8, vx: 0.4 + Math.random() * 1.6, vy: (Math.random() - 0.5) * 0.5, life: 1, r: 0.5 + Math.random() * 1.2 });
+    if (this.parts.length > 70) this.parts.splice(0, this.parts.length - 70);
+  }
+  draw() {
+    const c = this.ctx;
+    c.clearRect(0, 0, this.W, this.H);
+    const dark = acDark();
+    this.parts.forEach((p) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.985;
+      p.life -= 0.012;
+      if (p.life <= 0) return;
+      c.globalAlpha = Math.max(0, p.life) * Math.min(1, this.energy) * (dark ? 0.9 : 0.75);
+      c.fillStyle = dark ? "#E6E1FF" : "#6C5CE7";
+      c.beginPath();
+      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      c.fill();
+    });
+    this.parts = this.parts.filter((p) => p.life > 0);
+    c.globalAlpha = 1;
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // ---------- the caret in the editor ----------
+  setupGlowCaret() {
+    if (this.settings.glowCaret === undefined) this.settings.glowCaret = true;
+    document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
+    this.register(() => document.body.removeClass("ac-glow-caret"));
+    const beam = new AcBeam(document.body, true);
+    this.register(() => beam.el.remove());
+    let raf = 0;
+    const loop = () => {
+      beam.energy *= 0.968;
+      // Obsidian draws the browser's own caret, so the place comes from the editor itself
+      let rect = null;
+      try {
+        const mv = this.app.workspace.getActiveViewOfType(require("obsidian").MarkdownView);
+        const cm = mv && mv.editor && mv.editor.cm;
+        if (cm && cm.hasFocus) {
+          const c = cm.coordsAtPos(cm.state.selection.main.head);
+          if (c) rect = { left: c.left, top: c.top, height: c.bottom - c.top };
+        }
+      } catch (_) {}
+      const cur = rect;
+      if (!cur || beam.energy < 0.02) {
+        beam.el.style.opacity = "0";
+        if (beam.energy < 0.02) {
+          raf = 0;
+          beam.parts = [];
+          return;
+        }
+      } else {
+        const r = cur;
+        const h = Math.max(12, Math.min(48, r.height || 18));
+        beam.size(h);
+        beam.el.style.transform = `translate(${Math.round(r.left - 1)}px, ${Math.round(r.top + r.height / 2 - beam.H / 2)}px)`;
+        beam.el.style.opacity = Math.min(1, beam.energy).toFixed(3);
+        beam.draw();
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    this.registerDomEvent(
+      document,
+      "keydown",
+      (e) => {
+        if (!this.settings.glowCaret || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (!e.target || !e.target.closest || !e.target.closest(".cm-editor")) return;
+        if (e.key.length > 1 && !["Backspace", "Delete", "Enter", "Tab"].includes(e.key)) return;
+        beam.energy = Math.min(1.25, beam.energy + 0.32);
+        beam.kick(e.key === " " ? 4 : 2);
+        if (!raf) raf = requestAnimationFrame(loop);
+      },
+      true
+    );
+    this.addCommand({
+      id: "toggle-glow-caret",
+      name: "Luminous caret: on / off",
+      callback: async () => {
+        this.settings.glowCaret = !this.settings.glowCaret;
+        document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
+        await this.saveSettings();
+        new Notice(this.isRuUi() ? (this.settings.glowCaret ? "Светящийся курсор включён" : "Светящийся курсор выключен") : this.settings.glowCaret ? "Luminous caret on" : "Luminous caret off");
+      },
+    });
+  },
+});
+{
+  const _onload = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload.apply(this, arguments);
+    try {
+      this.setupGlowCaret();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
+// ---------- an empty field types its own examples, lit by the beam ----------
+function acGlowType(input, phrases) {
+  if (!input || input._acGlow || !phrases || !phrases.length) return;
+  const host = input.parentElement;
+  if (!host) return;
+  input._acGlow = true;
+  if (getComputedStyle(host).position === "static") host.style.position = "relative";
+  const ov = host.createDiv({ cls: "ac-gt" + (input.tagName === "TEXTAREA" ? " is-area" : "") });
+  const typed = ov.createSpan({ cls: "ac-gt-typed" });
+  const caret = ov.createSpan({ cls: "ac-gt-caret" });
+  const ghost = ov.createSpan({ cls: "ac-gt-ghost" });
+  const beam = new AcBeam(caret, false);
+  const ph = input.getAttribute("placeholder") || "";
+  input.setAttribute("placeholder", "");
+  const fit = () => {
+    const cs = getComputedStyle(input);
+    ov.style.left = input.offsetLeft + "px";
+    ov.style.top = input.offsetTop + "px";
+    ov.style.width = input.offsetWidth + "px";
+    ov.style.height = input.offsetHeight + "px";
+    ov.style.paddingLeft = cs.paddingLeft;
+    ov.style.paddingTop = input.tagName === "TEXTAREA" ? cs.paddingTop : "0";
+    ov.style.fontSize = cs.fontSize;
+    ov.style.fontFamily = cs.fontFamily;
+    ov.style.lineHeight = input.tagName === "TEXTAREA" ? cs.lineHeight : input.offsetHeight + "px";
+    beam.size(parseFloat(cs.fontSize) * 1.25);
+  };
+  const shown = () => {
+    const on = !input.value;
+    input.toggleClass("ac-gt-on", on);
+    return on;
+  };
+  let cur = "";
+  let i = 0;
+  let mode = "type";
+  let target = phrases[0];
+  let hold = 0;
+  let raf = 0;
+  const tick = () => {
+    if (!input.isConnected) {
+      ov.remove();
+      return;
+    }
+    ov.toggleClass("is-hidden", !shown());
+    if (!shown()) {
+      raf = setTimeout(tick, 400);
+      return;
+    }
+    if (!ov.offsetWidth || hold === 0) fit();
+    const [a, b] = target;
+    let delay = 70 + Math.random() * 50;
+    if (mode === "type") {
+      if (cur.length < a.length) {
+        cur = a.slice(0, cur.length + 1);
+        beam.energy = Math.min(1.2, beam.energy + 0.25);
+        beam.kick(2);
+      } else {
+        mode = "ghost";
+        ghost.setText(b);
+        ghost.removeClass("is-in");
+        void ghost.offsetWidth;
+        ghost.addClass("is-in");
+        beam.energy = 1.2;
+        beam.kick(10);
+        hold = 0;
+        delay = 120;
+      }
+    } else if (mode === "ghost") {
+      hold += 1;
+      beam.energy = Math.max(0.55, beam.energy * 0.97);
+      delay = 60;
+      if (hold > 45) {
+        mode = "erase";
+        ghost.removeClass("is-in");
+        i = (i + 1) % phrases.length;
+        target = phrases[i];
+      }
+    } else if (mode === "erase") {
+      // back to what the next example has in common
+      let k = 0;
+      while (k < cur.length && k < target[0].length && cur[k] === target[0][k]) k++;
+      if (cur.length > k) {
+        cur = cur.slice(0, -1);
+        delay = 38;
+      } else {
+        ghost.setText("");
+        mode = "type";
+        delay = 260;
+      }
+    }
+    typed.setText(cur);
+    caret.style.setProperty("--e", Math.min(1, beam.energy).toFixed(3));
+    raf = setTimeout(tick, delay);
+  };
+  // the beam's own light and dust, at frame rate
+  const anim = () => {
+    if (!input.isConnected) return;
+    if (shown()) {
+      beam.energy *= mode === "ghost" ? 0.995 : 0.975;
+      beam.el.style.opacity = Math.min(1, beam.energy).toFixed(3);
+      beam.draw();
+    }
+    requestAnimationFrame(anim);
+  };
+  input.addEventListener("input", () => ov.toggleClass("is-hidden", !shown()));
+  setTimeout(() => {
+    fit();
+    tick();
+    anim();
+  }, 120);
+}
+
+const ACG_EXAMPLES = {
+  task: {
+    ru: [["Позвонить ", "маме в воскресенье"], ["Дописать ", "лендинг до пятницы"], ["Купить ", "цветы просто так"], ["Записаться ", "на тренировку"]],
+    en: [["Call ", "mum on Sunday"], ["Finish ", "the landing page by Friday"], ["Buy ", "flowers just because"], ["Book ", "a training session"]],
+  },
+  sieve: {
+    ru: [["Надо ", "выглядеть успешным"], ["Хочу ", "выучить японский"], ["Должен ", "ответить всем сегодня"], ["Мечтаю ", "о доме у моря"]],
+    en: [["I should ", "look successful"], ["I want ", "to learn Japanese"], ["I must ", "reply to everyone today"], ["I dream ", "of a house by the sea"]],
+  },
+  label: {
+    ru: [["#", "срочно"], ["#", "идея"], ["#", "любимая"], ["#", "цель"]],
+    en: [["#", "urgent"], ["#", "idea"], ["#", "love"], ["#", "goal"]],
+  },
+};
+{
+  const P = AcrBoardModal.prototype;
+  const ex = (self, k) => ACG_EXAMPLES[k][self.plugin.isRuUi() ? "ru" : "en"];
+  const _onOpen = P.onOpen;
+  P.onOpen = async function () {
+    await _onOpen.call(this);
+    if (this.plugin.settings.glowCaret !== false) acGlowType(this.addInput, ex(this, "task"));
+  };
+  const _adder = P.openAdder;
+  P.openAdder = function (lane, add) {
+    _adder.call(this, lane, add);
+    const ta = this.board.querySelector('.acr-lane[data-lane="' + lane.id + '"] .acr-adder textarea');
+    if (ta && this.plugin.settings.glowCaret !== false) acGlowType(ta, ex(this, "task"));
+  };
+  const _sieve = P.openSieve;
+  P.openSieve = function () {
+    _sieve.call(this);
+    const ta = this.sieveEl && this.sieveEl.querySelector("textarea.acr-sieve-dump");
+    if (ta && this.plugin.settings.glowCaret !== false) acGlowType(ta, ex(this, "sieve"));
+  };
+  const _pop = P.openLabelPop;
+  P.openLabelPop = function (anchor, ctx) {
+    _pop.call(this, anchor, ctx);
+    const inp = this.labelPop && this.labelPop.querySelector(".acr-pop-search");
+    if (inp && this.plugin.settings.glowCaret !== false) {
+      acGlowType(inp, ex(this, "label"));
+    }
+  };
+}
+
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */
