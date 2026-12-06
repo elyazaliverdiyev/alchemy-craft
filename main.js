@@ -1463,6 +1463,7 @@ function isValidSiCraftLicenseKey(codeStr) {
 const GUMROAD_PRODUCTS = [
   { id: "60Wh8TDiG_Wv4OEreUvr-A==", plan: "lifetime", url: "https://elyaz.gumroad.com/l/nxwnrl" },
   { id: "-b2GvlHkRcXGCMpOr1uDJw==", plan: "1_year", url: "https://elyaz.gumroad.com/l/yclzu" },
+  { id: "H3_LB9nkubrQak9kRNC9Uw==", plan: "patron_lifetime", url: "https://elyaz.gumroad.com/l/roastery" },
 ];
 
 // Asks Gumroad about a licence key. Returns { ok, plan, uses, active, product } or null when unreachable.
@@ -5057,18 +5058,6 @@ class AlchemyFlowPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: "add-nutrient-book-sticker",
-      name: "Add a margin sticker to the current line",
-      callback: () => this.addMarginBookmarkToActiveNote(),
-    });
-
-    this.addCommand({
-      id: "open-book-nutrient-digest",
-      name: "Open the digest of stickers in this note",
-      callback: () => this.openBookNutrientDigestModal(),
-    });
-
-    this.addCommand({
       id: "open-two-page-book-spread",
       name: "Open the note as a two-page spread",
       callback: () => this.openTrueTwoPageBookSpread(),
@@ -7428,7 +7417,8 @@ class AlchemyFlowPlugin extends Plugin {
     const showStats = this.settings.showReadingStats !== false && wordCount > 0;
     const showTasks = this.settings.showTaskProgress !== false && total > 0;
     const showStamp = this.settings.showCornerStamp !== false;
-    const showBookmarks = this.settings.showMarginBookmarks !== false;
+    // 5.30.0: stickers became margin highlights (the "In the margin" panel); the old strip is not shown
+    const showBookmarks = false;
 
     let wrap = viewContent.querySelector(":scope > .artcraft-task-progress-wrap");
     if (!showStats && !showTasks && !showStamp && !(showBookmarks && noteBookmarks.length > 0)) {
@@ -7563,14 +7553,6 @@ class AlchemyFlowPlugin extends Plugin {
             ${stampBadgeHtml}
             <button class="artcraft-craft-mini-btn is-view-btn" data-act="view-panel" title="${isRu ? "Размер, стиль, ширина и бумага заметки" : "Size, style, width and paper of the note"}">${sicraftIcon('palette')}<span>${isRu ? "Вид" : "View"}</span></button>
             <button class="artcraft-craft-mini-btn is-view-btn" data-act="read-aloud" title="${isRu ? "Слушать заметку с этого места, слова подсвечиваются" : "Listen to the note from here, words are highlighted"}">${(require("obsidian").getIcon("headphones") || {}).outerHTML || ""}<span>${isRu ? "Слушать" : "Listen"}</span></button>
-            <button class="artcraft-craft-mini-btn" data-act="bookmark" title="${
-              isRu
-                ? "Добавить закладку к текущей строке"
-                : "Add a sticker to the current line"
-            }">
-              ${sicraftIcon('bookmark')}
-              <span>+ ${isRu ? "Закладка" : "Sticker"}</span>
-            </button>
             <button class="artcraft-craft-mini-btn ${this.settings.bookSpreadMode ? "is-active" : ""}" data-act="spread" title="${
               isRu
                 ? "Клик: вид книжной страницы. Правый клик: разворот из двух страниц"
@@ -8930,13 +8912,6 @@ class AlchemyFlowPlugin extends Plugin {
           icon: SICRAFT_SVGS.book,
           title: isRu ? "Воздушные отступы блоков" : "Editorial Air & Spacing",
           sub: isRu ? "Просторная швейцарская типографика без сплошного текста" : "Generous typography spacing without walls of text"
-        },
-        {
-          id: "bookmarks",
-          checked: this.settings.showMarginBookmarks !== false,
-          icon: SICRAFT_SVGS.bookmark,
-          title: isRu ? "Стикеры-закладки с золотой огранкой" : "Golden-Framed Book Stickers",
-          sub: isRu ? "Показывать именные золотые стикеры-закладки на заметке" : "Show or hide gold-bordered bookmark stickers in note header"
         }
       ];
 
@@ -8995,8 +8970,6 @@ class AlchemyFlowPlugin extends Plugin {
 
       // 3. Tools actions
       const toolActions = [
-        { act: "add-sticker", icon: "bookmark", title: isRu ? "Прикрепить закладку" : "Attach Bookmark" },
-        { act: "digest", icon: "book", title: isRu ? "Дайджест книги" : "Book Digest" },
         { act: "bookshelf", icon: "shelf", title: isRu ? "Книжная полка" : "Classics Bookshelf" },
         { act: "exlibris-png", icon: "camera", title: isRu ? "Экспорт Экслибриса (PNG)" : "Export Ex-Libris PNG" },
         { act: "wax-seal", icon: "stamp", title: isRu ? "Капсула времени (Сургуч)" : "Time Capsule Seal" },
@@ -15923,17 +15896,6 @@ class AlchemyFlowSettingTab extends PluginSettingTab {
             this.plugin.applyBodyClasses();
             this.plugin.updateTaskProgressBar();
           })
-      );
-
-    new Setting(secReadability)
-      .setName(isRu ? "Золотые стикеры-закладки на заметке" : "Golden-Framed Book Stickers")
-      .setDesc(isRu ? "Показывать или скрывать стикеры-закладки с золотой огранкой в шапке заметки." : "Show or hide bookmark stickers with a golden frame in the note header.")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.showMarginBookmarks !== false).onChange(async (val) => {
-          this.plugin.settings.showMarginBookmarks = val;
-          await this.plugin.saveSettings();
-          this.plugin.updateTaskProgressBar();
-        })
       );
 
     new Setting(secReadability)
@@ -31414,7 +31376,19 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 // beam with drifting dust to the right; it fades when you stop. Empty fields of the plugin type their own
 // examples with the same light: the typed part is bright, the suggestion appears under the beam.
 // =========================================================================
-const acDark = () => document.body.classList.contains("theme-dark");
+const acDark = () => document.body.classList.contains("theme-dark") || document.body.classList.contains("ac-tz-darkmode");
+// The looks of the luminous caret: the colour of the bar and the beam comes from CSS (body[data-ac-caret]),
+// the particles that trail it are drawn here.
+const AC_CARET_STYLES = [
+  { id: "light", ru: "Свет", en: "Light", dot: "#7C6CF2" },
+  { id: "sakura", ru: "Сакура", en: "Sakura", dot: "#F06C9B" },
+  { id: "stars", ru: "Звёзды", en: "Stars", dot: "#F5C542" },
+  { id: "fireflies", ru: "Светлячки", en: "Fireflies", dot: "#A8D94A" },
+  { id: "embers", ru: "Искры", en: "Embers", dot: "#FF7A2F" },
+  { id: "snow", ru: "Снег", en: "Snow", dot: "#7CC4F5" },
+  { id: "ink", ru: "Чернила", en: "Ink", dot: "#3B3452" },
+];
+const acCaretStyle = () => document.body.dataset.acCaret || "light";
 
 class AcBeam {
   constructor(parent, fixed) {
@@ -31425,13 +31399,14 @@ class AcBeam {
     this.parts = [];
     this.energy = 0;
     this.h = 20;
+    this.t = 0;
   }
   size(h) {
     if (this.W && Math.abs(h - this.h) < 1) return;
     this.h = h;
     const dpr = window.devicePixelRatio || 1;
     const W = Math.round(h * 11);
-    const H = Math.round(h * 3);
+    const H = Math.round(h * 4);
     this.W = W;
     this.H = H;
     this.cv.width = W * dpr;
@@ -31442,25 +31417,125 @@ class AcBeam {
     this.el.style.setProperty("--h", h + "px");
   }
   kick(n) {
-    for (let k = 0; k < n; k++)
-      this.parts.push({ x: Math.random() * this.h * 0.6, y: this.H / 2 + (Math.random() - 0.5) * this.h * 0.8, vx: 0.4 + Math.random() * 1.6, vy: (Math.random() - 0.5) * 0.5, life: 1, r: 0.5 + Math.random() * 1.2 });
-    if (this.parts.length > 70) this.parts.splice(0, this.parts.length - 70);
+    const st = acCaretStyle();
+    const h = this.h;
+    const mid = (this.H || h * 4) / 2;
+    const R = Math.random;
+    for (let k = 0; k < n; k++) {
+      const p = { x: R() * h * 0.6, y: mid + (R() - 0.5) * h * 0.8, vx: 0.4 + R() * 1.6, vy: (R() - 0.5) * 0.5, life: 1, r: 0.5 + R() * 1.2, rot: R() * 6.28, vr: (R() - 0.5) * 0.08, ph: R() * 6.28, decay: 0.012 };
+      if (st === "sakura") Object.assign(p, { vx: 0.5 + R() * 1.4, vy: 0.15 + R() * 0.55, r: 2.6 + R() * 2.4, decay: 0.008 });
+      else if (st === "stars") Object.assign(p, { vx: 0.25 + R() * 1.1, vy: (R() - 0.5) * 0.35, r: 2 + R() * 2.6, decay: 0.01 });
+      else if (st === "fireflies") Object.assign(p, { vx: 0.2 + R() * 0.8, vy: -0.15 - R() * 0.45, r: 1.4 + R() * 1.6, decay: 0.007 });
+      else if (st === "embers") Object.assign(p, { vx: 0.6 + R() * 2.2, vy: -0.4 - R() * 1.2, r: 0.8 + R() * 1.2, decay: 0.02 });
+      else if (st === "snow") Object.assign(p, { vx: 0.2 + R() * 0.8, vy: 0.25 + R() * 0.6, r: 1 + R() * 1.8, decay: 0.008 });
+      else if (st === "ink") Object.assign(p, { vx: 0.15 + R() * 0.9, vy: (R() - 0.3) * 0.5, r: 1 + R() * 2.2, decay: 0.014 });
+      this.parts.push(p);
+    }
+    if (this.parts.length > 80) this.parts.splice(0, this.parts.length - 80);
   }
   draw() {
     const c = this.ctx;
     c.clearRect(0, 0, this.W, this.H);
     const dark = acDark();
+    const st = acCaretStyle();
+    const en = Math.min(1, this.energy);
+    this.t++;
     this.parts.forEach((p) => {
       p.x += p.vx;
       p.y += p.vy;
-      p.vx *= 0.985;
-      p.life -= 0.012;
+      p.rot += p.vr;
+      p.life -= p.decay;
       if (p.life <= 0) return;
-      c.globalAlpha = Math.max(0, p.life) * Math.min(1, this.energy) * (dark ? 0.9 : 0.75);
-      c.fillStyle = dark ? "#E6E1FF" : "#6C5CE7";
-      c.beginPath();
-      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      c.fill();
+      const a = Math.max(0, p.life) * en;
+      if (st === "sakura") {
+        p.vx *= 0.99;
+        p.x += Math.sin(this.t * 0.05 + p.ph) * 0.25;
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.rot);
+        c.globalAlpha = a * 0.95;
+        c.fillStyle = dark ? "#FFB7CF" : "#F27BA5";
+        c.beginPath();
+        // a petal: round at the base, pointed at the tip
+        c.moveTo(0, -p.r);
+        c.bezierCurveTo(p.r * 1.1, -p.r * 0.9, p.r * 1.1, p.r * 0.8, 0, p.r * 1.1);
+        c.bezierCurveTo(-p.r * 1.1, p.r * 0.8, -p.r * 1.1, -p.r * 0.9, 0, -p.r);
+        c.fill();
+        c.globalAlpha = a * 0.5;
+        c.fillStyle = dark ? "#FFE3EC" : "#FFD1E1";
+        c.beginPath();
+        c.ellipse(-p.r * 0.2, -p.r * 0.2, p.r * 0.35, p.r * 0.55, 0, 0, 6.28);
+        c.fill();
+        c.restore();
+      } else if (st === "stars") {
+        p.vx *= 0.985;
+        const tw = 0.55 + 0.45 * Math.sin(this.t * 0.25 + p.ph);
+        const r = p.r * tw;
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.rot * 0.3);
+        c.globalAlpha = a * 0.35;
+        c.fillStyle = "#FFE7A3";
+        c.beginPath();
+        c.arc(0, 0, r * 2.2, 0, 6.28);
+        c.fill();
+        c.globalAlpha = a;
+        c.fillStyle = dark ? "#FFF3C4" : "#E9A800";
+        c.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2;
+          c.lineTo(Math.cos(ang) * r * 1.8, Math.sin(ang) * r * 1.8);
+          c.lineTo(Math.cos(ang + Math.PI / 4) * r * 0.45, Math.sin(ang + Math.PI / 4) * r * 0.45);
+        }
+        c.closePath();
+        c.fill();
+        c.restore();
+      } else if (st === "fireflies") {
+        p.x += Math.sin(this.t * 0.06 + p.ph) * 0.35;
+        const pulse = 0.5 + 0.5 * Math.sin(this.t * 0.12 + p.ph);
+        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4);
+        g.addColorStop(0, dark ? "rgba(214,255,140,0.95)" : "rgba(150,200,40,0.9)");
+        g.addColorStop(1, "rgba(180,230,80,0)");
+        c.globalAlpha = a * (0.45 + 0.55 * pulse);
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(p.x, p.y, p.r * 4, 0, 6.28);
+        c.fill();
+      } else if (st === "embers") {
+        p.vy -= 0.004;
+        p.vx *= 0.985;
+        c.globalAlpha = a;
+        c.strokeStyle = p.life > 0.6 ? "#FFD27A" : p.life > 0.3 ? "#FF8A3D" : "#D9452B";
+        c.lineWidth = p.r;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(p.x - p.vx * 3, p.y - p.vy * 3);
+        c.stroke();
+      } else if (st === "snow") {
+        p.x += Math.sin(this.t * 0.05 + p.ph) * 0.3;
+        c.globalAlpha = a * 0.95;
+        c.fillStyle = dark ? "#F4FAFF" : "#8CCBF5";
+        c.beginPath();
+        c.arc(p.x, p.y, p.r, 0, 6.28);
+        c.fill();
+      } else if (st === "ink") {
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.r += 0.03;
+        c.globalAlpha = a * 0.7;
+        c.fillStyle = dark ? "#DCD6FF" : "#2E2742";
+        c.beginPath();
+        c.arc(p.x, p.y, p.r, 0, 6.28);
+        c.fill();
+      } else {
+        p.vx *= 0.985;
+        c.globalAlpha = a * (dark ? 0.9 : 0.75);
+        c.fillStyle = dark ? "#E6E1FF" : "#6C5CE7";
+        c.beginPath();
+        c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        c.fill();
+      }
     });
     this.parts = this.parts.filter((p) => p.life > 0);
     c.globalAlpha = 1;
@@ -31472,7 +31547,11 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   setupGlowCaret() {
     if (this.settings.glowCaret === undefined) this.settings.glowCaret = true;
     document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
-    this.register(() => document.body.removeClass("ac-glow-caret"));
+    document.body.dataset.acCaret = this.settings.caretStyle || "light";
+    this.register(() => {
+      document.body.removeClass("ac-glow-caret");
+      delete document.body.dataset.acCaret;
+    });
     const beam = new AcBeam(document.body, true);
     this.register(() => beam.el.remove());
     let raf = 0;
@@ -31766,25 +31845,37 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 
 // 5.29.0: Typing zoom. While you type, the camera leans in on the caret and follows it;
 // a moment after you stop it pulls back quickly, so you see what you wrote from a distance.
+// 5.30.0: strength setting, an optional "lights off" while typing, and smoother frames.
 Object.assign(AlchemyFlowPlugin.prototype, {
   setupTypingZoom() {
     if (this.settings.typingZoom === undefined) this.settings.typingZoom = true;
-    const Z = 1.9; // how close the camera comes
+    if (this.settings.typingDark === undefined) this.settings.typingDark = false;
     const IDLE = 800; // ms without a key before it pulls back
-    const cam = { s: 1, tx: 0, ty: 0, el: null, keys: [], last: 0, raf: 0 };
+    const cam = { s: 1, tx: 0, ty: 0, el: null, keys: [], last: 0, raf: 0, wc: false, crisp: 0, dark: false };
+    const setDark = (on) => {
+      if (cam.dark === on) return;
+      cam.dark = on;
+      const host = cam.el && cam.el.parentElement;
+      if (host) host.toggleClass("ac-tz-dark", on);
+      document.body.toggleClass("ac-tz-darkmode", on);
+    };
     const release = () => {
+      setDark(false);
       if (cam.el) {
         cam.el.style.removeProperty("transform");
         cam.el.style.removeProperty("transform-origin");
         cam.el.style.removeProperty("will-change");
         cam.el.removeClass("ac-tz-on");
-        if (cam.el.parentElement) cam.el.parentElement.removeClass("ac-tz-host");
+        if (cam.el.parentElement) cam.el.parentElement.removeClass("ac-tz-host", "ac-tz-dark");
       }
+      document.body.removeClass("ac-tz-darkmode");
       cam.el = null;
       cam.s = 1;
       cam.tx = 0;
       cam.ty = 0;
+      cam.wc = false;
     };
+    this._tzRelease = release;
     this.register(() => {
       if (cam.raf) cancelAnimationFrame(cam.raf);
       release();
@@ -31798,6 +31889,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     };
     const loop = () => {
       cam.raf = 0;
+      const Z = Number(this.settings.typingZoomScale) || 1.9;
       const mv = view();
       const cm = mv && mv.editor && mv.editor.cm;
       // only the page itself zooms; the rails and bars around it fade away meanwhile
@@ -31826,7 +31918,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
           tty = H * 0.46 - ly * ts;
         }
       }
-      const k = ts > cam.s ? 0.07 : 0.12; // lean in softly, pull back quickly
+      const k = ts > cam.s ? 0.08 : 0.13; // lean in softly, pull back quickly
       cam.s += (ts - cam.s) * k;
       cam.tx += (ttx - cam.tx) * k;
       cam.ty += (tty - cam.ty) * k;
@@ -31837,6 +31929,24 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         el.addClass("ac-tz-on");
         if (el.parentElement) el.parentElement.addClass("ac-tz-host");
         el.style.setProperty("transform-origin", "0 0");
+      }
+      setDark(!!(typing && this.settings.typingDark));
+      // Smooth frames: while the scale changes, the page is one GPU layer that is only moved and scaled
+      // (no repaint of the whole note each frame). Once the scale settles, the layer is dropped for one frame
+      // and made again, so the text is drawn sharp at the new size.
+      const scaling = Math.abs(ts - cam.s) > 0.004;
+      if (scaling) {
+        cam.crisp = 0;
+        if (!cam.wc) {
+          cam.wc = true;
+          el.style.setProperty("will-change", "transform");
+        }
+      } else if (cam.wc && cam.crisp === 0) {
+        cam.crisp = 1;
+        el.style.removeProperty("will-change");
+      } else if (cam.crisp === 1) {
+        cam.crisp = 2;
+        el.style.setProperty("will-change", "transform");
       }
       el.style.setProperty("transform", `translate(${cam.tx.toFixed(2)}px, ${cam.ty.toFixed(2)}px) scale(${cam.s.toFixed(4)})`);
       cam.raf = requestAnimationFrame(loop);
@@ -31868,12 +31978,84 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.addCommand({
       id: "toggle-typing-zoom",
       name: "Typing zoom: on / off",
-      callback: async () => {
-        this.settings.typingZoom = !this.settings.typingZoom;
-        if (!this.settings.typingZoom) release();
-        await this.saveSettings();
-        new Notice(this.isRuUi() ? (this.settings.typingZoom ? "Приближение при наборе включено" : "Приближение при наборе выключено") : this.settings.typingZoom ? "Typing zoom on" : "Typing zoom off");
-      },
+      callback: () => this.setWritingOption("typingZoom", !this.settings.typingZoom, true),
+    });
+    this.addCommand({
+      id: "toggle-typing-dark",
+      name: "Lights off while typing: on / off",
+      callback: () => this.setWritingOption("typingDark", !this.settings.typingDark, true),
+    });
+  },
+
+  // one place for the writing settings, used by the View panel, the settings tab and the commands
+  async setWritingOption(key, value, notify) {
+    this.settings[key] = value;
+    if (key === "glowCaret") document.body.toggleClass("ac-glow-caret", !!value);
+    if (key === "caretStyle") document.body.dataset.acCaret = value || "light";
+    if ((key === "typingZoom" && !value) || key === "typingDark") this._tzRelease && this._tzRelease();
+    await this.saveSettings();
+    if (!notify) return;
+    const ru = this.isRuUi();
+    const names = {
+      typingZoom: ru ? "Приближение при наборе" : "Typing zoom",
+      typingDark: ru ? "Темнота при наборе" : "Lights off while typing",
+      glowCaret: ru ? "Светящийся курсор" : "Luminous caret",
+    };
+    if (names[key]) new Notice(names[key] + (value ? (ru ? ": вкл" : ": on") : ru ? ": выкл" : ": off"));
+  },
+
+  // View panel → "Writing": the caret, its trail, the zoom and the lights
+  renderWritingSection(modal) {
+    const s = this.settings;
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const el = modal.contentEl;
+    const sec = el.createDiv({ cls: "acv-section acv-section-writing" });
+    const anchor = el.querySelectorAll(":scope > .acv-section")[3];
+    if (anchor) el.insertBefore(sec, anchor);
+    sec.createDiv({ cls: "acv-label", text: L("Когда пишешь", "While you write") });
+    const chips = (rows) => {
+      const row = sec.createDiv({ cls: "acv-page-row" });
+      rows.forEach(([on, text, act, dot]) => {
+        const b = row.createEl("button", { cls: "acv-chip" + (on ? " is-on" : "") });
+        if (dot) {
+          const d = b.createSpan({ cls: "acv-swatch" });
+          d.style.background = dot;
+        }
+        b.createSpan({ text });
+        b.onclick = async () => {
+          await act();
+          modal.render();
+        };
+      });
+    };
+    const glow = s.glowCaret !== false;
+    chips([
+      [glow, L("Светящийся курсор: вкл", "Luminous caret: on"), () => this.setWritingOption("glowCaret", true)],
+      [!glow, L("Выкл", "Off"), () => this.setWritingOption("glowCaret", false)],
+    ]);
+    if (glow) {
+      const cur = s.caretStyle || "light";
+      chips(AC_CARET_STYLES.map((st) => [cur === st.id, L(st.ru, st.en), () => this.setWritingOption("caretStyle", st.id), st.dot]));
+    }
+    const z = s.typingZoom !== false;
+    const zs = Number(s.typingZoomScale) || 1.9;
+    chips([
+      [!z, L("Приближение: выкл", "Zoom: off"), () => this.setWritingOption("typingZoom", false)],
+      [z && zs === 1.5, L("Мягко 1.5×", "Gentle 1.5×"), async () => { s.typingZoomScale = 1.5; await this.setWritingOption("typingZoom", true); }],
+      [z && zs === 1.9, L("Сильно 1.9×", "Close 1.9×"), async () => { s.typingZoomScale = 1.9; await this.setWritingOption("typingZoom", true); }],
+      [z && zs === 2.4, L("Очень близко 2.4×", "Very close 2.4×"), async () => { s.typingZoomScale = 2.4; await this.setWritingOption("typingZoom", true); }],
+    ]);
+    chips([
+      [!!s.typingDark, L("Темнота при наборе: вкл", "Lights off while typing: on"), () => this.setWritingOption("typingDark", true)],
+      [!s.typingDark, L("Выкл", "Off"), () => this.setWritingOption("typingDark", false)],
+    ]);
+    sec.createDiv({
+      cls: "acv-hint",
+      text: L(
+        "Пока печатаешь, страница приближается, а с темнотой ещё и гаснет свет вокруг. Остановишься — всё вернётся.",
+        "While you type the page leans in; with lights off it also turns dark. Stop, and everything comes back."
+      ),
     });
   },
 });
@@ -31886,6 +32068,141 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     } catch (e) {
       console.error(e);
     }
+  };
+  const _render = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    _render.apply(this, arguments);
+    try {
+      this.plugin.renderWritingSection(this);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+  // Settings tab: the same switches, at the top
+  const _display = AlchemyFlowSettingTab.prototype.display;
+  AlchemyFlowSettingTab.prototype.display = function () {
+    _display.apply(this, arguments);
+    try {
+      const p = this.plugin;
+      const s = p.settings;
+      const ru = p.isRuUi();
+      const L = (a, b) => (ru ? a : b);
+      const { Setting } = require("obsidian");
+      const box = createDiv({ cls: "ac-settings-writing" });
+      box.createEl("h3", { text: L("Когда пишешь", "While you write") });
+      new Setting(box)
+        .setName(L("Светящийся курсор", "Luminous caret"))
+        .setDesc(L("Курсор светится и оставляет след, пока вы печатаете.", "The caret glows and leaves a trail while you type."))
+        .addToggle((t) => t.setValue(s.glowCaret !== false).onChange((v) => p.setWritingOption("glowCaret", v)));
+      new Setting(box)
+        .setName(L("След курсора", "Caret trail"))
+        .setDesc(L("Цвет света и то, что летит за курсором.", "The colour of the light and what trails the caret."))
+        .addDropdown((d) => {
+          AC_CARET_STYLES.forEach((st) => d.addOption(st.id, L(st.ru, st.en)));
+          d.setValue(s.caretStyle || "light").onChange((v) => p.setWritingOption("caretStyle", v));
+        });
+      new Setting(box)
+        .setName(L("Приближение при наборе", "Typing zoom"))
+        .setDesc(L("Страница приближается к курсору, пока вы печатаете, и отъезжает, когда остановитесь.", "The page leans in on the caret while you type and steps back when you stop."))
+        .addDropdown((d) => {
+          d.addOption("0", L("Выкл", "Off")).addOption("1.5", L("Мягко 1.5×", "Gentle 1.5×")).addOption("1.9", L("Сильно 1.9×", "Close 1.9×")).addOption("2.4", L("Очень близко 2.4×", "Very close 2.4×"));
+          d.setValue(s.typingZoom === false ? "0" : String(Number(s.typingZoomScale) || 1.9)).onChange(async (v) => {
+            if (v === "0") return p.setWritingOption("typingZoom", false);
+            s.typingZoomScale = Number(v);
+            await p.setWritingOption("typingZoom", true);
+          });
+        });
+      new Setting(box)
+        .setName(L("Темнота при наборе", "Lights off while typing"))
+        .setDesc(L("Пока вы печатаете, страница становится тёмной, а вокруг гаснет свет.", "While you type, the page turns dark and the light around it goes down."))
+        .addToggle((t) => t.setValue(!!s.typingDark).onChange((v) => p.setWritingOption("typingDark", v)));
+      // right under the settings header, inside the plugin's own settings page
+      const root = this.containerEl.querySelector(".artcraft-calm-settings-root") || this.containerEl;
+      const hero = root.querySelector(":scope > .artcraft-settings-bento-hero");
+      if (hero) hero.after(box);
+      else root.prepend(box);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
+// 5.30.0: the separate "stickers" (5 nutrients) are folded into the margin highlights.
+// Once, on start: every old sticker whose text is still in its note becomes a highlight there
+// (to do / idea / important), and its own words become the margin note. Stickers that cannot be
+// found stay in the settings untouched.
+const AC_STICKER_TO_COLOR = { proteins: "purple", carbs: "green", fats: "yellow", vitamins: "yellow", fiber: "yellow" };
+function acStickerSnippet(raw) {
+  return String(raw || "")
+    .replace(/^\s*(?:[-*+]\s+(?:\[.\]\s+)?|\d+[.)]\s+|#{1,6}\s+|>\s*)/, "")
+    .replace(/\s+$/, "");
+}
+Object.assign(AlchemyFlowPlugin.prototype, {
+  async migrateStickersToHighlights() {
+    const s = this.settings;
+    if (s.stickersMigrated) return;
+    const all = s.marginBookmarks || {};
+    let moved = 0;
+    for (const path of Object.keys(all)) {
+      const list = Array.isArray(all[path]) ? all[path] : [];
+      if (!list.length) continue;
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (!file || !file.extension) continue;
+      const done = new Set();
+      await this.app.vault.process(file, (text) => {
+        const lines = text.split("\n");
+        list.forEach((bm) => {
+          const snip = acStickerSnippet(bm.snippet);
+          if (snip.length < 3 || snip.includes("==") || snip.includes("<mark") || snip.includes("\n")) return;
+          // the sticker's own line first, then anywhere in the note (it may have moved)
+          let i = Number.isInteger(bm.line) && lines[bm.line] && lines[bm.line].includes(snip) ? bm.line : -1;
+          if (i < 0) i = lines.findIndex((l) => l.includes(snip));
+          if (i < 0) return;
+          const color = AC_STICKER_TO_COLOR[bm.type] || "yellow";
+          const words = String(bm.meaning || bm.label || "").replace(/\s+/g, " ").trim();
+          const note = words && words !== snip ? words : "";
+          lines[i] = lines[i].replace(snip, acmBuild(color, snip, note));
+          done.add(bm.id);
+        });
+        return lines.join("\n");
+      });
+      // a sticker whose passage changed since: its words go to the note's general margin note, so nothing is lost
+      const left = list.filter((bm) => !done.has(bm.id));
+      if (left.length) {
+        const m = (s.flowMargins = s.flowMargins || {});
+        const words = left
+          .map((bm) => {
+            const w = String(bm.meaning || bm.label || "").replace(/\s+/g, " ").trim();
+            const q = acStickerSnippet(bm.snippet).replace(/\s+/g, " ").trim();
+            return "• " + (w || q) + (w && q && w !== q ? " (« " + q.slice(0, 120) + " »)" : "");
+          })
+          .join("\n");
+        m[path] = (m[path] ? m[path].replace(/\s+$/, "") + "\n" : "") + words;
+        left.forEach((bm) => done.add(bm.id));
+      }
+      if (done.size) {
+        all[path] = [];
+        moved += done.size;
+      }
+    }
+    s.stickersMigrated = true;
+    await this.saveSettings();
+    if (moved) {
+      new Notice(
+        this.isRuUi()
+          ? `Закладки перенесены на поля: ${moved}. Их видно в панели «На полях».`
+          : `${moved} sticker${moved > 1 ? "s" : ""} moved to the margin. See the "In the margin" panel.`
+      );
+    }
+  },
+});
+{
+  const _onload = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload.apply(this, arguments);
+    this.app.workspace.onLayoutReady(() => {
+      this.migrateStickersToHighlights().catch((e) => console.error(e));
+    });
   };
 }
 

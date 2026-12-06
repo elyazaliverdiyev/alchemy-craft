@@ -18,6 +18,14 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.30.0
+
+- **Choose how you write.** View panel → "While you write" (and the plugin settings): the luminous caret on or off; its trail: light, sakura petals, stars, fireflies, embers, snow or ink; typing zoom off, gentle 1.5×, close 1.9× or very close 2.4×.
+- **Lights off while typing.** Optional: while you type, the page turns dark and the room around it goes down; stop, and the light comes back. Command "Lights off while typing: on / off".
+- **Smoother typing zoom.** While the scale changes, the page moves as one layer instead of being repainted every frame; once it settles it is drawn sharp again.
+- **Stickers moved to the margin.** The separate "+ Sticker" button, strip and digest are gone. Your old stickers became margin highlights in their notes (to do / idea / important) with their words as the margin note; a sticker whose passage has changed since was added to the note's general margin note. Everything is in the "In the margin" panel, with "Build a summary".
+- **The Alchemist Roastery** ($19 patron tier) now has its own Gumroad product; its key unlocks lifetime Pro.
+
 ## What's new in 5.29.0
 
 - **Typing zoom.** While you type in a note, the page leans in (about 1.9×) and follows the caret; a moment after you stop it steps back quickly, so you see what you wrote from a distance. The side panels fade away while it is close. A click or a scroll pulls it back at once. Command "Typing zoom: on / off".
