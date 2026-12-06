@@ -4,34 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alchemy Craft for Obsidian</title>
-<meta name="description" content="A free Obsidian plugin: Trello-style boards, a Miro-style whiteboard, flowcharts you can walk through, a bookshelf, goals and a calm reading page. Plain Markdown in your vault.">
-<meta property="og:title" content="Alchemy Craft — living physics for your Obsidian notes">
-<meta property="og:description" content="Boards, a whiteboard, walkable flowcharts, a bookshelf and goals in one free plugin. Plain Markdown, no account.">
+<meta name="description" content="A free Obsidian plugin that gives your notes weight: boards that sway, a whiteboard, flowcharts you can walk through, a bookshelf, goals and a page that leans in while you write.">
+<meta property="og:title" content="Alchemy Craft — your notes, with weight">
+<meta property="og:description" content="Boards, a whiteboard, walkable flowcharts, a bookshelf and goals in one free Obsidian plugin. Plain Markdown, no account.">
 <meta property="og:image" content="https://elyazaliverdiyev.github.io/alchemy-craft/media/hero.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #0c0e1a;
-  --bg2: #13162a;
-  --card: #171a31;
+  --night: #0b0d19;
+  --night2: #121528;
+  --panel: #161a30;
   --line: rgba(255, 255, 255, 0.09);
-  --text: #f1edff;
-  --muted: #b9b4d6;
-  --dim: #8a85a8;
+  --ink: #f2eeff;
+  --soft: #bdb7da;
+  --dim: #8781a7;
   --gold: #f5c542;
   --violet: #8b7cf6;
-  --teal: #38c6c9;
-  --radius: 18px;
+  --beam: #b9adff;
+  --teal: #3cc9c6;
+  --cream: #f7f1e6;
+  --cream2: #efe5d3;
+  --coffee: #3b2a1e;
+  --latte: #c68b59;
+  --leaf: #4f9a2c;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--night);
+  color: var(--ink);
   font: 400 17px/1.6 Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -42,119 +47,218 @@ body::before {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(60vmax 50vmax at 10% -10%, rgba(110, 95, 220, 0.32), transparent 60%),
-    radial-gradient(50vmax 45vmax at 100% 100%, rgba(30, 140, 160, 0.22), transparent 60%);
+    radial-gradient(60vmax 50vmax at 8% -12%, rgba(112, 96, 226, 0.34), transparent 62%),
+    radial-gradient(52vmax 46vmax at 102% 104%, rgba(28, 140, 160, 0.22), transparent 60%);
 }
 a { color: inherit; }
-img, video { display: block; max-width: 100%; }
-.wrap { width: min(1120px, 100% - 32px); margin: 0 auto; }
-h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 700; line-height: 1.12; margin: 0; letter-spacing: -0.01em; }
-h1 { font-size: clamp(38px, 6.2vw, 72px); }
-h2 { font-size: clamp(30px, 4.2vw, 46px); }
-h3 { font-size: 24px; }
+img, video, canvas { display: block; max-width: 100%; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.wrap { width: min(1140px, 100% - 32px); margin: 0 auto; }
+h1, h2, h3 { font-family: Fraunces, Georgia, serif; line-height: 1.08; margin: 0; letter-spacing: -0.015em; font-weight: 800; }
+h2 { font-size: clamp(32px, 4.4vw, 52px); }
+h3 { font-size: 24px; font-weight: 600; }
 p { margin: 0; }
-.kicker { color: var(--gold); font: 600 13px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; }
-.muted { color: var(--muted); }
+code { font: 0.86em ui-monospace, Consolas, monospace; background: rgba(255, 255, 255, 0.08); padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.kicker { color: var(--gold); font: 600 12.5px/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
+.lead { margin-top: 16px; font-size: 19px; color: var(--soft); max-width: 640px; }
+.center { text-align: center; }
+.center .lead { margin-left: auto; margin-right: auto; }
+section { padding: 96px 0; position: relative; }
 
-/* top bar */
-nav.top { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px); background: rgba(12, 14, 26, 0.72); border-bottom: 1px solid var(--line); }
-nav.top .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
-.brand { font: 700 19px Fraunces, serif; text-decoration: none; margin-right: auto; display: flex; align-items: center; gap: 10px; }
-.brand i { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 14px var(--gold); }
-nav.top a.link { text-decoration: none; color: var(--muted); font-size: 15px; }
-nav.top a.link:hover { color: var(--text); }
-@media (max-width: 720px) { nav.top a.link { display: none; } }
-
-.btn { display: inline-flex; align-items: center; gap: 9px; padding: 13px 22px; border-radius: 999px; font: 600 16px Inter, sans-serif; text-decoration: none; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--text); transition: transform 0.15s, background 0.15s; }
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 13px 22px; border-radius: 999px; font: 600 16px Inter, sans-serif; text-decoration: none; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--ink); transition: transform 0.18s cubic-bezier(.3,1.6,.5,1), background 0.15s; }
 .btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.1); }
-.btn.gold { background: var(--gold); color: #1d1606; border-color: transparent; }
-.btn.gold:hover { background: #ffd65f; }
-.btn.small { padding: 9px 16px; font-size: 14px; }
+.btn:active { transform: translateY(1px) scale(0.98); }
+.btn.gold { background: var(--gold); color: #1d1606; border-color: transparent; box-shadow: 0 10px 30px rgba(245, 197, 66, 0.25); }
+.btn.gold:hover { background: #ffd765; }
+.btn.small { padding: 8px 16px; font-size: 14px; }
 
-/* hero */
-.hero { padding: 76px 0 40px; text-align: center; }
-.hero h1 em { font-style: normal; color: var(--gold); }
-.hero .sub { max-width: 680px; margin: 22px auto 0; font-size: 20px; color: var(--muted); }
-.hero .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
-.hero .facts { display: flex; gap: 10px 26px; justify-content: center; flex-wrap: wrap; margin-top: 22px; color: var(--dim); font-size: 14px; }
-.hero .facts span::before { content: "✓ "; color: var(--teal); }
-.video { margin: 48px auto 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), 0 0 0 6px rgba(255, 255, 255, 0.02); background: #000; }
+/* nav */
+nav.top { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgba(11, 13, 25, 0.7); border-bottom: 1px solid var(--line); }
+nav.top .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
+.brand { font: 800 19px Fraunces, serif; text-decoration: none; margin-right: auto; display: flex; align-items: center; gap: 10px; }
+.brand i { width: 11px; height: 11px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 16px var(--gold); animation: pulse 3s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 4px var(--gold); } }
+nav.top a.link { text-decoration: none; color: var(--soft); font-size: 15px; }
+nav.top a.link:hover { color: var(--ink); }
+@media (max-width: 760px) { nav.top a.link { display: none; } }
+
+/* ---------- hero: a line typed with light ---------- */
+.hero { padding: 70px 0 30px; text-align: center; }
+.stage { position: relative; height: clamp(150px, 20vw, 230px); display: flex; align-items: center; justify-content: center; margin-top: 18px; }
+.cam { transform-origin: 50% 55%; transition: none; will-change: auto; }
+.typed { font: 800 clamp(40px, 7vw, 86px)/1.05 Fraunces, serif; letter-spacing: -0.02em; white-space: nowrap; position: relative; display: inline-block; }
+.typed em { font-style: italic; font-weight: 500; color: var(--gold); }
+@media (max-width: 640px) {
+  .stage { height: auto; min-height: 150px; padding: 10px 0; }
+  .typed { white-space: normal; font-size: 13vw; }
+  .cam { max-width: 100%; }
+}
+.stage { overflow-x: clip; }
+.caret { display: inline-block; width: 0.07em; height: 0.95em; margin-left: 0.04em; vertical-align: -0.1em; border-radius: 3px; background: linear-gradient(#fff, var(--beam)); box-shadow: 0 0 18px 3px rgba(185, 173, 255, 0.9), 0 0 60px 10px rgba(139, 124, 246, 0.45); }
+.caret.idle { animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.beamfx { position: absolute; inset: 0; pointer-events: none; }
+.hero .sub { max-width: 690px; margin: 8px auto 0; font-size: 20px; color: var(--soft); }
+.hero .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 30px; }
+.facts { display: flex; gap: 8px 24px; justify-content: center; flex-wrap: wrap; margin-top: 20px; color: var(--dim); font-size: 14px; }
+.facts span::before { content: "✓ "; color: var(--teal); }
+
+.tryit { margin: 46px auto 0; max-width: 760px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); padding: 18px 20px 16px; text-align: left; position: relative; overflow: hidden; }
+.tryit .label { font-size: 13px; color: var(--dim); display: flex; justify-content: space-between; gap: 10px; }
+.tryit .label b { color: var(--beam); font-weight: 600; }
+.tryview { position: relative; height: 120px; overflow: hidden; margin-top: 8px; border-radius: 14px; background: #f8f4ec; color: #22201c; cursor: text; }
+.trypage { position: absolute; left: 0; top: 0; width: 100%; padding: 22px 26px; transform-origin: 0 0; font: 400 20px/1.5 Inter, sans-serif; }
+.trypage .t-title { font: 800 22px Fraunces, serif; margin-bottom: 4px; color: #111; }
+.trypage .t-line { white-space: pre-wrap; word-break: break-word; min-height: 30px; }
+.trypage .t-line .caret { height: 1.1em; width: 3px; vertical-align: -0.2em; background: #6c5ce7; box-shadow: 0 0 12px 2px rgba(108, 92, 231, 0.7), 18px 0 40px 10px rgba(108, 92, 231, 0.18); }
+.trypage .t-ph { color: #a29b8f; }
+.tryinput { position: absolute; opacity: 0; pointer-events: none; left: 0; top: 0; width: 10px; }
+
+.video { margin: 54px auto 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55); background: #000; }
 .video video { width: 100%; aspect-ratio: 16 / 9; }
 
-section { padding: 90px 0; }
-.head { max-width: 720px; margin-bottom: 44px; }
-.head h2 { margin-top: 12px; }
-.head p { margin-top: 16px; font-size: 19px; color: var(--muted); }
-.center { text-align: center; margin-left: auto; margin-right: auto; }
-
-/* one instead of six */
-.swap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-@media (max-width: 860px) { .swap { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 520px) { .swap { grid-template-columns: 1fr; } }
-.swap div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; }
-.swap b { display: block; font-size: 17px; }
+/* ---------- one instead of six ---------- */
+.swap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 44px; }
+@media (max-width: 860px) { .swap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .swap { grid-template-columns: minmax(0, 1fr); } }
+.swap div { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; transition: transform 0.25s cubic-bezier(.3,1.5,.5,1), border-color 0.2s; }
+.swap div:hover { transform: translateY(-4px) rotate(-0.6deg); border-color: rgba(139, 124, 246, 0.45); }
 .swap s { color: var(--dim); font-size: 14px; }
-.swap small { display: block; color: var(--muted); font-size: 14px; margin-top: 6px; }
+.swap b { display: block; font-size: 18px; margin-top: 2px; }
+.swap small { display: block; color: var(--soft); font-size: 14.5px; margin-top: 6px; }
 
-/* rooms */
-.room { display: grid; grid-template-columns: 1fr 1.35fr; gap: 48px; align-items: center; padding: 34px 0; }
-.room:nth-child(even) { grid-template-columns: 1.35fr 1fr; }
-.room:nth-child(even) .txt { order: 2; }
-@media (max-width: 860px) { .room, .room:nth-child(even) { grid-template-columns: 1fr; gap: 22px; } .room:nth-child(even) .txt { order: 0; } }
-.room > *, .swap > *, .tier, .reading > * { min-width: 0; }
-code { overflow-wrap: anywhere; }
-.room .num { font: 600 14px Inter; color: var(--gold); }
-.room h3 { font-size: clamp(26px, 3vw, 34px); margin: 8px 0 14px; }
-.room p { color: var(--muted); }
-.room ul { margin: 16px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 15px; }
-.room li { padding: 4px 0 4px 22px; position: relative; }
-.room li::before { content: ""; position: absolute; left: 4px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--violet); }
-.shot { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--bg2); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45); }
-.shot img { width: 100%; }
+/* ---------- the playground ---------- */
+.play-head { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; margin-bottom: 30px; }
+.hint { color: var(--dim); font-size: 14px; }
+.hint b { color: var(--gold); font-weight: 600; }
+.board { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; padding: 22px; border-radius: 24px; background: linear-gradient(160deg, #1b1f3a, #121527); border: 1px solid var(--line); overflow-x: auto; user-select: none; -webkit-user-select: none; }
+.list { background: rgba(255, 255, 255, 0.045); border-radius: 18px; padding: 14px 12px 16px; min-height: 290px; transition: background 0.2s, box-shadow 0.2s; }
+.list.over { background: rgba(139, 124, 246, 0.12); box-shadow: inset 0 0 0 2px rgba(139, 124, 246, 0.45); }
+.list.full-shake { animation: shake 0.42s; }
+@keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
+.list h4 { margin: 2px 6px 6px; font: 600 15px Inter; display: flex; justify-content: space-between; align-items: center; }
+.list h4 span { font-size: 12px; color: var(--dim); font-weight: 500; }
+.meter { height: 5px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); margin: 0 6px 14px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width 0.4s cubic-bezier(.3,1.4,.5,1), background 0.3s; }
+.meter.full i { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+.card { position: relative; margin: 16px 4px 0; padding: 14px 14px 12px; border-radius: 12px; background: #fbf8f2; color: #2a2620; font-size: 14.5px; line-height: 1.35; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.32); transform-origin: 50% -8px; cursor: grab; touch-action: none; }
+.card::before { content: ""; position: absolute; left: 50%; top: -9px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a8a, #c42a2a 70%); box-shadow: 0 2px 3px rgba(0,0,0,0.4); }
+.card .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 9px; margin-bottom: 6px; }
+.card.cover::after { content: ""; display: block; height: 46px; margin: 8px -4px -2px; border-radius: 8px; background: linear-gradient(135deg, #f6d365, #fda085 55%, #8b7cf6); }
+.card.ghost { position: fixed; z-index: 50; margin: 0; pointer-events: none; cursor: grabbing; box-shadow: 0 26px 50px rgba(0, 0, 0, 0.5); }
+.card.placeholder { visibility: hidden; }
 
-/* reading */
-.reading { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-@media (max-width: 860px) { .reading { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 520px) { .reading { grid-template-columns: 1fr; } }
-.reading div { padding: 22px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
-.reading b { display: block; margin-bottom: 6px; }
-.reading p { color: var(--muted); font-size: 15px; }
+.duo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+@media (max-width: 860px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+.box { border-radius: 24px; border: 1px solid var(--line); background: linear-gradient(160deg, #1b1f3a, #121527); padding: 20px 22px 18px; position: relative; overflow: hidden; }
+.box h3 { font-size: 21px; }
+.box p.hint { margin-top: 4px; }
 
-/* trust */
-.trust { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-@media (max-width: 860px) { .trust { grid-template-columns: 1fr; } }
-.trust div { padding: 26px; border-radius: var(--radius); border: 1px solid var(--line); background: linear-gradient(160deg, rgba(139, 124, 246, 0.1), transparent); }
-.trust b { font-family: Fraunces, serif; font-size: 22px; display: block; margin-bottom: 8px; }
-.trust p { color: var(--muted); font-size: 15px; }
+.shelf { position: relative; height: 230px; margin-top: 16px; user-select: none; -webkit-user-select: none; }
+.shelf .plank { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; border-radius: 4px; background: linear-gradient(#a87444, #7a4e2a); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45); }
+.book { position: absolute; bottom: 16px; border-radius: 3px 3px 1px 1px; transform-origin: 50% 100%; cursor: grab; touch-action: none; display: flex; align-items: center; justify-content: center; box-shadow: inset -3px 0 0 rgba(0,0,0,0.18), inset 3px 0 0 rgba(255,255,255,0.12); }
+.book span { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 11px Fraunces, serif; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.92); white-space: nowrap; overflow: hidden; max-height: 88%; }
+.book.light span { color: #3a2a1a; }
+.book.lift { cursor: grabbing; z-index: 3; }
 
-/* pricing */
-.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-@media (max-width: 860px) { .tiers { grid-template-columns: 1fr; } }
-.tier { position: relative; padding: 30px 26px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; }
-.tier.best { border-color: rgba(245, 197, 66, 0.55); box-shadow: 0 0 0 1px rgba(245, 197, 66, 0.25), 0 30px 80px rgba(245, 197, 66, 0.08); }
-.tier .tag { position: absolute; top: -12px; left: 24px; background: var(--gold); color: #1d1606; font: 600 12px Inter; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.06em; }
-.tier h3 { font-size: 22px; }
-.tier .price { font: 700 44px Fraunces, serif; margin: 12px 0 2px; }
-.tier .price small { font: 500 15px Inter; color: var(--dim); }
-.tier ul { list-style: none; padding: 0; margin: 18px 0 26px; color: var(--muted); font-size: 15px; flex: 1; }
-.tier li { padding: 5px 0 5px 24px; position: relative; }
-.tier li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); }
-.tier .btn { justify-content: center; }
-.free-note { margin-top: 22px; text-align: center; color: var(--dim); font-size: 15px; }
+.jarbox { display: flex; flex-direction: column; }
+.jarwrap { position: relative; flex: 1; min-height: 240px; margin-top: 10px; }
+.jarwrap canvas { width: 100%; height: 100%; position: absolute; inset: 0; }
+.jarbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.xp { font: 800 28px Fraunces, serif; color: var(--gold); }
+.xp small { font: 500 13px Inter; color: var(--dim); margin-left: 4px; }
 
-/* faq */
-details { border-bottom: 1px solid var(--line); padding: 18px 0; }
-details summary { cursor: pointer; font-weight: 600; font-size: 18px; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
-details summary::after { content: "+"; color: var(--gold); font-size: 22px; line-height: 1; }
+/* ---------- rooms ---------- */
+.rooms { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr); gap: 26px; align-items: start; margin-top: 40px; }
+@media (max-width: 860px) { .rooms { grid-template-columns: minmax(0, 1fr); } }
+.tabs { display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 860px) { .tabs { flex-direction: row; overflow-x: auto; padding-bottom: 6px; } }
+.tab { text-align: left; background: transparent; border: 1px solid transparent; border-radius: 16px; padding: 14px 16px; position: relative; overflow: hidden; flex: none; }
+.tab b { display: block; font: 600 17px Inter; }
+.tab small { display: block; color: var(--dim); font-size: 14px; margin-top: 2px; }
+@media (max-width: 860px) { .tab small { display: none; } }
+.tab.on { background: var(--panel); border-color: var(--line); }
+.tab.on b { color: var(--gold); }
+.tab .prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--gold); }
+.tab.on .prog { animation: prog 7s linear forwards; }
+@keyframes prog { to { width: 100%; } }
+.screen { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--night2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); position: relative; aspect-ratio: 16 / 10; }
+.screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; opacity: 0; transition: opacity 0.5s; }
+.screen img.on { opacity: 1; }
+.screen-cap { margin-top: 14px; color: var(--soft); font-size: 16px; min-height: 52px; }
+
+.reading { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 40px; }
+@media (max-width: 860px) { .reading { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .reading { grid-template-columns: minmax(0, 1fr); } }
+.reading div { padding: 22px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
+.reading b { display: block; margin-bottom: 6px; font-size: 17px; }
+.reading p { color: var(--soft); font-size: 15px; }
+
+.trust { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 40px; }
+@media (max-width: 860px) { .trust { grid-template-columns: minmax(0, 1fr); } }
+.trust div { padding: 26px; border-radius: 20px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(139, 124, 246, 0.12), transparent 70%); }
+.trust b { font: 600 22px Fraunces, serif; display: block; margin-bottom: 8px; }
+.trust p { color: var(--soft); font-size: 15px; }
+
+/* ---------- the roastery ---------- */
+.roastery { background: radial-gradient(80% 60% at 50% 0%, #fffaf1, var(--cream) 60%, var(--cream2)); color: var(--coffee); border-radius: 40px 40px 0 0; margin-top: 40px; }
+.roastery .kicker { color: #9a5b23; }
+.roastery .lead { color: #6d5848; }
+.tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 46px; perspective: 1000px; }
+@media (max-width: 860px) { .tiers { grid-template-columns: minmax(0, 1fr); } }
+.tier { position: relative; text-align: center; padding: 30px 24px 24px; border-radius: 26px; background: #fffdf8; border: 2px solid #eadfcd; box-shadow: 0 18px 40px rgba(91, 60, 30, 0.1); transition: transform 0.25s ease-out, box-shadow 0.25s, border-color 0.25s; transform-style: preserve-3d; cursor: pointer; }
+.tier:hover { box-shadow: 0 28px 60px rgba(91, 60, 30, 0.18); }
+.tier.sel { border-color: var(--leaf); box-shadow: 0 0 0 4px rgba(79, 154, 44, 0.15), 0 28px 60px rgba(91, 60, 30, 0.18); }
+.tier .badge { position: absolute; top: -13px; right: 22px; background: var(--leaf); color: #fff; font: 700 11px Inter; letter-spacing: 0.08em; padding: 5px 12px; border-radius: 999px; }
+.tier svg.cup { width: 150px; height: 110px; margin: 0 auto 6px; overflow: visible; transform: translateZ(40px); transition: transform 0.4s cubic-bezier(.3,1.7,.5,1); }
+.tier:hover svg.cup { transform: translateZ(40px) translateY(-4px) rotate(-3deg); }
+.tier .steam path { animation: steam 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.tier .steam path:nth-child(2) { animation-delay: -0.9s; }
+.tier .steam path:nth-child(3) { animation-delay: -1.8s; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(6px) scaleY(0.7); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px) scaleY(1.15) translateX(2px); } }
+.tier:hover .steam path { animation-duration: 1.5s; }
+.tier .fill { transition: transform 0.9s cubic-bezier(.3,1.2,.4,1); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0.45); }
+.tier.sel .fill { transform: scaleY(1); }
+.tier h3 { font-size: 22px; color: #2b1d12; margin-top: 4px; }
+.tier .price { font: 800 40px Fraunces, serif; margin: 8px 0 0; color: #2b1d12; }
+.tier .price small { font: 500 14px Inter; color: #8b7563; margin-left: 4px; }
+.tier p { font-size: 14.5px; color: #6d5848; margin-top: 10px; }
+.tier ul { list-style: none; padding: 0; margin: 14px 0 0; text-align: left; font-size: 14.5px; color: #4c3a2c; }
+.tier li { padding: 4px 0 4px 24px; position: relative; }
+.tier li::before { content: "✓"; position: absolute; left: 2px; color: var(--leaf); font-weight: 700; }
+.checkout { margin: 30px auto 0; max-width: 760px; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fffdf8; border: 2px solid #eadfcd; border-radius: 22px; padding: 16px 18px 16px 24px; }
+.checkout .what { font-size: 15px; color: #6d5848; }
+.checkout .what b { display: block; color: #2b1d12; font-size: 18px; }
+.btn.brew { background: #2b1d12; color: #fff6e8; border: 0; padding: 15px 26px; box-shadow: 0 12px 26px rgba(43, 29, 18, 0.3); }
+.btn.brew:hover { background: #4a3220; }
+.tipjar { margin: 18px auto 0; max-width: 760px; border: 2px dashed #d9cbb3; border-radius: 22px; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: #6d5848; font-size: 15px; }
+.tipjar b { color: #2b1d12; }
+.pill { border: 1.5px solid #d9cbb3; background: #fff; color: #2b1d12; border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; text-decoration: none; transition: transform 0.15s, background 0.15s; display: inline-block; }
+.pill:hover { transform: translateY(-2px); background: #fff3dc; }
+.paynote { text-align: center; color: #8b7563; font-size: 14px; margin-top: 18px; }
+
+/* faq + footer on cream */
+.cream-tail { background: var(--cream2); color: var(--coffee); }
+details { border-bottom: 1px solid #ddcfb8; padding: 18px 0; }
+details summary { cursor: pointer; font-weight: 600; font-size: 18px; list-style: none; display: flex; justify-content: space-between; gap: 16px; color: #2b1d12; }
+details summary::-webkit-details-marker { display: none; }
+details summary::after { content: "+"; color: #9a5b23; font-size: 22px; line-height: 1; }
 details[open] summary::after { content: "–"; }
-details p { margin-top: 12px; color: var(--muted); }
-code { font: 14px ui-monospace, Consolas, monospace; background: rgba(255, 255, 255, 0.07); padding: 2px 6px; border-radius: 6px; }
-
-.final { text-align: center; padding: 100px 0 120px; }
-.final p { margin: 18px auto 30px; max-width: 560px; color: var(--muted); font-size: 19px; }
-footer { border-top: 1px solid var(--line); padding: 30px 0; color: var(--dim); font-size: 14px; }
+details p { margin-top: 12px; color: #6d5848; }
+.cream-tail code { background: rgba(60, 40, 20, 0.08); }
+.final { text-align: center; padding: 90px 0 100px; }
+.final p { margin: 16px auto 28px; max-width: 560px; color: #6d5848; font-size: 19px; }
+footer { border-top: 1px solid #ddcfb8; padding: 26px 0; color: #8b7563; font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
-footer a { color: var(--muted); text-decoration: none; }
+footer a { color: #6d5848; text-decoration: none; }
+
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.7s, transform 0.7s cubic-bezier(.2,.8,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .tier .steam path, .brand i, .caret.idle { animation: none; }
+}
 </style>
 </head>
 <body>
@@ -162,210 +266,622 @@ footer a { color: var(--muted); text-decoration: none; }
 <nav class="top">
   <div class="wrap">
     <a class="brand" href="#"><i></i>Alchemy Craft</a>
-    <a class="link" href="#rooms">Features</a>
-    <a class="link" href="#panel-checkout">Pro</a>
-    <a class="link" href="#faq">FAQ</a>
+    <a class="link" href="#play">Play with it</a>
+    <a class="link" href="#rooms">Rooms</a>
+    <a class="link" href="#panel-checkout">Coffee &amp; Pro</a>
     <a class="btn small gold" href="obsidian://show-plugin?id=artcraft-reader">Install free</a>
   </div>
 </nav>
 
 <header class="hero wrap">
   <div class="kicker">A free plugin for Obsidian</div>
-  <h1 style="margin-top:16px">Your notes, <em>with weight</em>.</h1>
-  <p class="sub">Trello-style boards, a Miro-style whiteboard, flowcharts you can walk through, a bookshelf and your goals. All in one plugin, all plain Markdown in your vault.</p>
+  <div class="stage">
+    <div class="cam" id="heroCam"><span class="typed" id="heroTyped"></span></div>
+    <canvas class="beamfx" id="heroFx"></canvas>
+  </div>
+  <p class="sub">Boards that sway on their pins, a whiteboard, flowcharts you can walk through, a bookshelf with weight and a page that leans in while you write. All plain Markdown in your vault.</p>
   <div class="cta">
     <a class="btn gold" href="obsidian://show-plugin?id=artcraft-reader">Install in Obsidian</a>
-    <a class="btn" href="https://github.com/elyazaliverdiyev/alchemy-craft">View on GitHub</a>
+    <a class="btn" href="#play">Play with it first ↓</a>
   </div>
   <div class="facts"><span>Free core, MIT licence</span><span>No account</span><span>Works offline</span><span>Your files stay yours</span></div>
-  <div class="video">
+
+  <div class="tryit reveal" id="tryit">
+    <div class="label"><span><b>Try it:</b> click the page and type a line.</span><span>The page leans in while you write, then steps back.</span></div>
+    <div class="tryview" id="tryView">
+      <div class="trypage" id="tryPage">
+        <div class="t-title">Journal</div>
+        <div class="t-line" id="tryLine"><span class="t-ph">Today I start a new chapter…</span></div>
+      </div>
+      <textarea class="tryinput" id="tryInput" aria-label="Type a line" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="video reveal">
     <video src="media/promo.mp4" poster="media/hero.png" controls muted playsinline preload="metadata"></video>
   </div>
 </header>
 
 <section>
-  <div class="wrap">
-    <div class="head center" style="text-align:center">
-      <div class="kicker">One plugin instead of six</div>
-      <h2>Stop stitching tools together.</h2>
-      <p>Each of these is usually a separate plugin or app, with its own format and its own habits. Here they share one vault and one feel.</p>
-    </div>
-    <div class="swap">
-      <div><s>A kanban plugin</s><b>Boards</b><small>Lists, labels, WIP limits, covers, repeats, templates.</small></div>
-      <div><s>Miro or Excalidraw</s><b>Whiteboard</b><small>Stickies, shapes, connectors, a pen. Saved as <code>.canvas</code>.</small></div>
-      <div><s>A diagram tool</s><b>Algorithms</b><small>Build Mermaid flowcharts by clicking, then walk through them.</small></div>
-      <div><s>A reading app</s><b>Reading page</b><small>Paper, grain, calm type, reading width for any monitor.</small></div>
-      <div><s>A habit tracker</s><b>Path</b><small>Goals with progress rings, today's cards, a weekly review.</small></div>
-      <div><s>A focus timer</s><b>Focus</b><small>Timer, soundscapes and a little fox who keeps you company.</small></div>
+  <div class="wrap center">
+    <div class="kicker reveal">One plugin instead of six</div>
+    <h2 class="reveal" style="margin-top:12px">Stop stitching tools together.</h2>
+    <p class="lead reveal">Each of these is usually its own plugin or app, with its own format and habits. Here they share one vault and one feel.</p>
+    <div class="swap" style="text-align:left">
+      <div class="reveal"><s>A kanban plugin</s><b>Boards</b><small>Lists, labels, WIP limits, covers, repeats, templates.</small></div>
+      <div class="reveal"><s>Miro or Excalidraw</s><b>Whiteboard</b><small>Stickies, shapes, connectors, a pen. Saved as <code>.canvas</code>.</small></div>
+      <div class="reveal"><s>A diagram tool</s><b>Algorithms</b><small>Build Mermaid flowcharts by clicking, then walk through them.</small></div>
+      <div class="reveal"><s>A reading app</s><b>Reading page</b><small>Paper, grain, calm type, a reading width for any monitor.</small></div>
+      <div class="reveal"><s>A habit tracker</s><b>Path</b><small>Goals with progress rings, today's cards, a weekly review.</small></div>
+      <div class="reveal"><s>A focus timer</s><b>Focus</b><small>Timer, soundscapes and a little fox who keeps you company.</small></div>
     </div>
   </div>
 </section>
 
-<section id="rooms" style="padding-top:20px">
+<section id="play" style="padding-top:30px">
   <div class="wrap">
-    <div class="head">
-      <div class="kicker">The rooms</div>
-      <h2>Everything moves like it has mass.</h2>
-      <p>Cards sway on their pins, books lean when you carry one, coins fall into a jar. The physics wakes up when something moves and sleeps the rest of the time.</p>
+    <div class="play-head">
+      <div>
+        <div class="kicker">Don't read about it</div>
+        <h2 style="margin-top:12px">Grab a card.</h2>
+        <p class="lead">This is the same feel as in the plugin. Cards hang on pins and swing when you carry them. "Doing" holds two; a third one gets thrown back.</p>
+      </div>
+      <div class="hint">Drag cards between lists · <b>try to overfill "Doing"</b></div>
     </div>
 
-    <div class="rooms">
-      <div class="room">
-        <div class="txt">
-          <div class="num">01</div>
-          <h3>Boards that feel alive</h3>
-          <p>Your own lists in a normal note: <code>## headings</code> and tasks, the same format the Kanban plugin uses, so existing boards open as they are.</p>
-          <ul><li>Labels with colours, filters, due dates</li><li>WIP limits with a fill meter; a full list throws a card back</li><li>Covers, backgrounds, repeating cards, templates</li></ul>
-        </div>
-        <div class="shot"><img src="media/board.gif" alt="A board with lists and swaying cards" loading="lazy"></div>
+    <div class="board" id="board">
+      <div class="list" data-limit="0"><h4>Ideas <span class="cnt"></span></h4><div class="meter"><i></i></div>
+        <div class="card"><span class="tag" style="background:#ede9fe;color:#5b21b6">content</span><br>Podcast about calm productivity</div>
+        <div class="card cover"><span class="tag" style="background:#dcfce7;color:#166534">design</span><br>New landing page</div>
+        <div class="card"><span class="tag" style="background:#fee2e2;color:#991b1b">urgent</span><br>Reply to the sponsor</div>
       </div>
-
-      <div class="room">
-        <div class="txt">
-          <div class="num">02</div>
-          <h3>Algorithms on a clothesline</h3>
-          <p>Every Mermaid flowchart in your vault hangs up as a blueprint. Open one and edit it by clicking its steps: add the next step, a fork, a link.</p>
-          <ul><li>Build a flowchart from zero without typing syntax</li><li>Fullscreen builder</li></ul>
-        </div>
-        <div class="shot"><img src="media/workshop.gif" alt="Flowcharts hanging on a line" loading="lazy"></div>
+      <div class="list" data-limit="2"><h4>Doing <span class="cnt"></span></h4><div class="meter"><i></i></div>
+        <div class="card"><span class="tag" style="background:#e0f2fe;color:#075985">code</span><br>Fix the sync bug</div>
       </div>
-
-      <div class="room">
-        <div class="txt">
-          <div class="num">03</div>
-          <h3>Walk through a flowchart</h3>
-          <p>It asks the questions, you click the answers, the path lights up. Made for the moment a situation is actually happening: an upset customer, a hard morning, a decision.</p>
-        </div>
-        <div class="shot"><img src="media/walk.gif" alt="Walking through a flowchart step by step" loading="lazy"></div>
+      <div class="list" data-limit="0"><h4>Done <span class="cnt"></span></h4><div class="meter"><i></i></div>
+        <div class="card"><span class="tag" style="background:#fef3c7;color:#92400e">launch</span><br>Buy the domain</div>
       </div>
+    </div>
 
-      <div class="room">
-        <div class="txt">
-          <div class="num">04</div>
-          <h3>A Miro-style whiteboard</h3>
-          <p>An endless board with stickies, shapes, connectors with labels, frames, a pen and pictures from your vault. Pull a connector into empty space and a new sticky grows there.</p>
-          <ul><li>A normal Obsidian <code>.canvas</code> file</li><li>Your existing canvases open in it too</li></ul>
-        </div>
-        <div class="shot"><img src="media/whiteboard.gif" alt="A whiteboard with stickies and connectors" loading="lazy"></div>
+    <div class="duo">
+      <div class="box">
+        <h3>A bookshelf with weight</h3>
+        <p class="hint">Pull a book up or sideways: the others lean and knock like dominoes.</p>
+        <div class="shelf" id="shelf"><div class="plank"></div></div>
       </div>
-
-      <div class="room">
-        <div class="txt">
-          <div class="num">05</div>
-          <h3>A bookshelf with weight</h3>
-          <p>Notes with an <code>author</code> property stand as spines. Carry one and the others lean, slide and knock like dominoes. Gather notes into a book of your own.</p>
-        </div>
-        <div class="shot"><img src="media/bookshelf.gif" alt="Books leaning on a shelf" loading="lazy"></div>
-      </div>
-
-      <div class="room">
-        <div class="txt">
-          <div class="num">06</div>
-          <h3>Your Path</h3>
-          <p>Cards tagged <code>#goal</code> with progress rings, everything due today from all your boards, a weekly review, and the XP you earn falling as coins into a jar.</p>
-        </div>
-        <div class="shot"><img src="media/path.gif" alt="Goals, today's cards and a jar of coins" loading="lazy"></div>
-      </div>
-
-      <div class="room">
-        <div class="txt">
-          <div class="num">07</div>
-          <h3>The luminous caret</h3>
-          <p>While you type, the caret glows like a bar of light and fades a moment after you stop. Empty fields type their own examples, so you never stare at a blank box.</p>
-        </div>
-        <div class="shot"><img src="media/caret.gif" alt="A glowing caret while typing" loading="lazy"></div>
+      <div class="box jarbox">
+        <h3>A jar of XP</h3>
+        <p class="hint">Every finished task drops a coin. Tap the jar, or the button.</p>
+        <div class="jarwrap" id="jarWrap"><canvas id="jar"></canvas></div>
+        <div class="jarbar"><div class="xp"><span id="xp">0</span><small>XP</small></div><button class="btn small gold" id="coinBtn">Finish a task +10</button></div>
       </div>
     </div>
   </div>
 </section>
 
-<section style="padding-top:30px">
+<section id="rooms">
   <div class="wrap">
-    <div class="head">
-      <div class="kicker">And underneath it all</div>
-      <h2>A page that is calm to read.</h2>
-      <p>The plugin started as a reading room. That part is still the heart of it.</p>
+    <div class="kicker reveal">The rooms</div>
+    <h2 class="reveal" style="margin-top:12px">Everything moves like it has mass.</h2>
+    <p class="lead reveal">The physics wakes up when something moves and sleeps the rest of the time. Here is each room, recorded in Obsidian.</p>
+    <div class="rooms reveal">
+      <div class="tabs" id="tabs"></div>
+      <div>
+        <div class="screen" id="screen"></div>
+        <p class="screen-cap" id="screenCap"></p>
+      </div>
     </div>
+  </div>
+</section>
+
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="kicker reveal">And underneath it all</div>
+    <h2 class="reveal" style="margin-top:12px">A page that is calm to read.</h2>
+    <p class="lead reveal">The plugin started as a reading room. That part is still its heart.</p>
     <div class="reading">
-      <div><b>Paper and grain</b><p>Book, Magazine, Minimal, Notebook and Night styles, in reading view and Live Preview.</p></div>
-      <div><b>Any monitor</b><p>Text size and reading width modes, including a portrait screen.</p></div>
-      <div><b>Read aloud</b><p>System voices read the note and highlight the spoken word. Offline.</p></div>
-      <div><b>Key sentences</b><p>The sentences that carry the note are underlined as they scroll into view.</p></div>
-    </div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="head center" style="text-align:center">
-      <div class="kicker">No risk to your notes</div>
-      <h2>Your vault stays yours.</h2>
+      <div class="reveal"><b>Paper and grain</b><p>Book, Magazine, Minimal, Notebook and Night styles, in reading view and Live Preview.</p></div>
+      <div class="reveal"><b>Any monitor</b><p>Text size and reading width modes, including a portrait screen.</p></div>
+      <div class="reveal"><b>Read aloud</b><p>System voices read the note and highlight the spoken word. Offline.</p></div>
+      <div class="reveal"><b>Key sentences</b><p>The sentences that carry the note are underlined as they scroll into view.</p></div>
     </div>
     <div class="trust">
-      <div><b>Plain files</b><p>Boards are Markdown, whiteboards are <code>.canvas</code>. Turn the plugin off and every note is still readable and editable.</p></div>
-      <div><b>Nothing leaves</b><p>No account, no tracking, works offline. The few optional network calls are listed in the README.</p></div>
-      <div><b>Open source</b><p>MIT licensed and on GitHub. Read the code, open an issue, send a fix.</p></div>
+      <div class="reveal"><b>Plain files</b><p>Boards are Markdown, whiteboards are <code>.canvas</code>. Turn the plugin off and every note still opens.</p></div>
+      <div class="reveal"><b>Nothing leaves</b><p>No account, no tracking, works offline. The few optional network calls are listed in the README.</p></div>
+      <div class="reveal"><b>Open source</b><p>MIT licensed on GitHub. Read the code, open an issue, send a fix.</p></div>
     </div>
   </div>
 </section>
 
-<section id="panel-checkout">
-  <div class="wrap">
-    <div class="head center" style="text-align:center">
-      <div class="kicker">Pro, if you want it</div>
-      <h2>Everything above is free.</h2>
-      <p>Pro adds the extras: a dark craft theme, 12 ambient soundscapes, the music equalizer and the 8-colour graph. Mostly, it keeps the project going.</p>
-    </div>
-    <div class="tiers">
-      <div class="tier">
+<section class="roastery" id="panel-checkout">
+  <div class="wrap center">
+    <div class="kicker">The roastery</div>
+    <h2 style="margin-top:12px;color:#2b1d12">Everything above is free.<br>Pro is a cup of coffee.</h2>
+    <p class="lead">Pro adds a dark craft theme, 12 ambient soundscapes, the music equalizer and the 8-colour graph. Mostly, it keeps the project brewing.</p>
+
+    <div class="tiers" id="tiers">
+      <div class="tier" data-name="Warm Cappuccino" data-price="$4.99 / year" data-url="https://elyaz.gumroad.com/l/yclzu">
+        <svg class="cup" viewBox="0 0 92 68" fill="none" aria-hidden="true">
+          <g class="steam"><path d="M38 14C37 10 39 7 38 3" stroke="#C89D7C" stroke-width="2" stroke-linecap="round"/><path d="M46 12C45 8 47 5 46 1" stroke="#C89D7C" stroke-width="2" stroke-linecap="round"/><path d="M54 14C53 10 55 7 54 3" stroke="#C89D7C" stroke-width="2" stroke-linecap="round"/></g>
+          <ellipse cx="46" cy="56" rx="31" ry="6" fill="#E6DFD3" stroke="#573B26" stroke-width="2"/>
+          <path d="M23 24H69V37C69 47.5 59 53 46 53C33 53 23 47.5 23 37V24Z" fill="#FFFDF9" stroke="#573B26" stroke-width="2.2"/>
+          <path d="M69 28H74C78 28 80 31 80 35C80 39 77 42 73 42H68" stroke="#573B26" stroke-width="2.2" stroke-linecap="round"/>
+          <g class="fill"><ellipse cx="46" cy="24" rx="23" ry="6.5" fill="#C68B59" stroke="#573B26" stroke-width="2"/>
+          <path d="M46 26.5C44 24.5 41 23.5 41 21.8C41 20.5 42.3 19.8 43.5 20.5C44.5 21 46 22.2 46 22.2C46 22.2 47.5 21 48.5 20.5C49.7 19.8 51 20.5 51 21.8C51 23.5 48 24.5 46 26.5Z" fill="#FFFDF9"/></g>
+        </svg>
         <h3>Warm Cappuccino</h3>
-        <div class="price">$4.99 <small>/ year</small></div>
-        <ul><li>All Pro features for a year</li><li>Card, PayPal, Apple Pay</li><li>Key arrives by email</li></ul>
-        <a class="btn" href="https://elyaz.gumroad.com/l/yclzu">Get a year</a>
+        <div class="price">$4.99<small>/ year</small></div>
+        <ul><li>All Pro features for a year</li><li>Card, PayPal, Apple Pay</li><li>The key arrives by email</li></ul>
       </div>
-      <div class="tier best">
-        <span class="tag">MOST PICKED</span>
-        <h3>Double Cappuccino</h3>
-        <div class="price">$9.99 <small>once</small></div>
+      <div class="tier sel" data-name="Double Cappuccino &amp; Chemex" data-price="$9.99, once" data-url="https://elyaz.gumroad.com/l/nxwnrl">
+        <span class="badge">FAVORITE BLEND</span>
+        <svg class="cup" viewBox="0 0 104 68" fill="none" aria-hidden="true">
+          <g class="steam"><path d="M35 12C34 8 36 5 35 2" stroke="#69BD28" stroke-width="2" stroke-linecap="round"/><path d="M42 12C41 8 43 5 42 2" stroke="#69BD28" stroke-width="2" stroke-linecap="round"/><path d="M70 22C69 18 71 15 70 12" stroke="#C89D7C" stroke-width="2" stroke-linecap="round"/></g>
+          <path d="M23 17H51L42 34L53 55H21L32 34L23 17Z" fill="#E6F4F1" stroke="#3F2E21" stroke-width="2.2" stroke-linejoin="round"/>
+          <g class="fill"><path d="M24 44L30 35H44L50 44L52 54H22L24 44Z" fill="#B86B35"/></g>
+          <rect x="29" y="29" width="16" height="8" rx="2" fill="#D99B66" stroke="#3F2E21" stroke-width="2"/>
+          <path d="M58 31H82V42C82 49 76.5 54 70 54C63.5 54 58 49 58 42V31Z" fill="#FFFDF9" stroke="#3F2E21" stroke-width="2.2"/>
+          <path d="M82 34H86C89 34 91 36.5 91 39.5C91 42.5 89 45 86 45H81" stroke="#3F2E21" stroke-width="2"/>
+          <ellipse cx="70" cy="31" rx="12" ry="3.5" fill="#C68B59" stroke="#3F2E21" stroke-width="2"/>
+        </svg>
+        <h3>Double Cappuccino &amp; Chemex</h3>
+        <div class="price">$9.99<small>once</small></div>
         <ul><li>Pro forever, no renewals</li><li>Every future Pro update</li><li>Works on up to 3 devices</li></ul>
-        <a class="btn gold" href="https://elyaz.gumroad.com/l/nxwnrl">Get lifetime</a>
       </div>
-      <div class="tier">
-        <h3>Buy the fox a coffee</h3>
-        <div class="price">Any <small>amount</small></div>
-        <ul><li>No features, just thanks</li><li>Pays for the next update</li><li>The fox is grateful</li></ul>
-        <a class="btn" href="https://elyaz.gumroad.com/l/coffee">Send a coffee</a>
+      <div class="tier" data-name="Alchemist Coffee Roastery" data-price="$19 or more, once" data-url="https://elyaz.gumroad.com/l/nxwnrl">
+        <svg class="cup" viewBox="0 0 108 68" fill="none" aria-hidden="true">
+          <g class="steam"><path d="M28 30C27 26 29 23 28 20" stroke="#C89D7C" stroke-width="2" stroke-linecap="round"/><path d="M80 30C79 26 81 23 80 20" stroke="#C89D7C" stroke-width="2" stroke-linecap="round"/><path d="M54 6L56 10L54 14" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/></g>
+          <ellipse cx="54" cy="50" rx="38" ry="12" fill="#F5E6C8"/>
+          <g class="fill"><rect x="42" y="23" width="24" height="30" rx="5" fill="#FDE68A" stroke="#3F2E21" stroke-width="2.2"/></g>
+          <ellipse cx="54" cy="23" rx="12" ry="4" fill="#D97706" stroke="#3F2E21" stroke-width="2"/>
+          <path d="M18 35H38V44C38 49.5 33.5 53 28 53C22.5 53 18 49.5 18 44V35Z" fill="#FFFDF9" stroke="#3F2E21" stroke-width="2"/>
+          <ellipse cx="28" cy="35" rx="10" ry="3" fill="#C68B59" stroke="#3F2E21" stroke-width="2"/>
+          <path d="M70 35H90V44C90 49.5 85.5 53 80 53C74.5 53 70 49.5 70 44V35Z" fill="#FFFDF9" stroke="#3F2E21" stroke-width="2"/>
+          <ellipse cx="80" cy="35" rx="10" ry="3" fill="#C68B59" stroke="#3F2E21" stroke-width="2"/>
+        </svg>
+        <h3>Alchemist Roastery</h3>
+        <div class="price">$19<small>patron</small></div>
+        <ul><li>Lifetime Pro</li><li>3 gift keys for friends</li><li>Your feature requests first</li></ul>
       </div>
     </div>
-    <p class="free-note">Payments go through Gumroad. In Obsidian you can also pay with a @CryptoBot invoice in Telegram: open the Pro window from the plugin.</p>
+
+    <div class="checkout">
+      <div class="what" style="text-align:left"><b id="coName">Double Cappuccino &amp; Chemex</b><span id="coPrice">$9.99, once</span> · secure checkout on Gumroad</div>
+      <a class="btn brew" id="coBtn" href="https://elyaz.gumroad.com/l/nxwnrl">Brew it ☕</a>
+    </div>
+    <div class="tipjar">
+      <span>☕ <b>Just say thanks.</b> Buy the fox a coffee, any amount.</span>
+      <span><a class="pill" href="https://elyaz.gumroad.com/l/coffee">$3</a> <a class="pill" href="https://elyaz.gumroad.com/l/coffee">$5</a> <a class="pill" href="https://elyaz.gumroad.com/l/coffee">$10</a> <a class="pill" href="https://elyaz.gumroad.com/l/coffee">Your amount</a></span>
+    </div>
+    <p class="paynote">For the Roastery, choose $19 or more at checkout and the author sends the gift keys on Telegram. Inside Obsidian you can also pay with a @CryptoBot invoice in Telegram.</p>
   </div>
 </section>
 
-<section id="faq" style="padding-top:30px">
-  <div class="wrap" style="max-width:820px">
-    <div class="head"><div class="kicker">Questions</div><h2>Fair questions.</h2></div>
-    <details><summary>Is it really free?</summary><p>Yes. Boards, whiteboard, algorithms, bookshelf, Path and the reading page are free and MIT licensed. Pro is optional.</p></details>
-    <details><summary>Will it slow Obsidian down?</summary><p>The physics only runs while something moves, then it sleeps. Decorative animations run only under the pointer. If anything feels slow on your machine, open an issue with your setup.</p></details>
-    <details><summary>Does it work with my existing Kanban boards and canvases?</summary><p>Yes. Boards read the same <code>## heading</code> + task format as the Kanban plugin, and the whiteboard opens normal <code>.canvas</code> files. Files are only written when you change something.</p></details>
-    <details><summary>Isn't this too much in one plugin?</summary><p>Almost everything can be switched off, and each room opens only when you ask for it. Keep the parts you like.</p></details>
-    <details><summary>Why did older versions contain crypto wallet addresses?</summary><p>Older versions offered direct crypto transfers as an optional way to buy Pro, and the receiving addresses were in the code. That option was removed in 5.28.3: the plugin now has no wallet or contract addresses, and it never asked for a wallet, seed phrase or private key.</p></details>
-    <details><summary>Desktop only?</summary><p>Tested on Windows in Obsidian 1.8 and newer. macOS and Linux should work; mobile is not tested yet.</p></details>
-  </div>
-</section>
+<div class="cream-tail">
+  <section id="faq" style="padding-top:40px">
+    <div class="wrap" style="max-width:820px">
+      <div class="kicker" style="color:#9a5b23">Questions</div>
+      <h2 style="margin:12px 0 18px;color:#2b1d12">Fair questions.</h2>
+      <details><summary>Is it really free?</summary><p>Yes. Boards, whiteboard, algorithms, bookshelf, Path, the typing zoom and the reading page are free and MIT licensed. Pro is optional.</p></details>
+      <details><summary>Will it slow Obsidian down?</summary><p>The physics only runs while something moves, then it sleeps. If anything feels slow on your machine, open an issue with your setup.</p></details>
+      <details><summary>Does it work with my Kanban boards and canvases?</summary><p>Yes. Boards read the same <code>## heading</code> + task format as the Kanban plugin, and the whiteboard opens normal <code>.canvas</code> files. Files are only written when you change something.</p></details>
+      <details><summary>The page zooms while I type. Can I turn it off?</summary><p>Yes: the command "Typing zoom: on / off". The luminous caret has its own switch too.</p></details>
+      <details><summary>Isn't this too much in one plugin?</summary><p>Almost everything can be switched off, and each room opens only when you ask for it. Keep the parts you like.</p></details>
+      <details><summary>Why did older versions contain crypto wallet addresses?</summary><p>Older versions offered direct crypto transfers as an optional way to buy Pro, and the receiving addresses were in the code. That option was removed in 5.28.3: the plugin now has no wallet or contract addresses, and it never asked for a wallet, seed phrase or private key.</p></details>
+    </div>
+  </section>
+  <section class="final">
+    <div class="wrap">
+      <h2 style="color:#2b1d12">Give your notes a little weight.</h2>
+      <p>Settings → Community plugins → Browse → search “Alchemy Craft”.</p>
+      <a class="btn brew" href="obsidian://show-plugin?id=artcraft-reader">Install in Obsidian</a>
+    </div>
+  </section>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Elyaz Aliverdiyev · MIT licence</span>
+      <span><a href="https://github.com/elyazaliverdiyev/alchemy-craft">GitHub</a> · <a href="https://github.com/elyazaliverdiyev/alchemy-craft/issues">Issues</a> · <a href="https://t.me/StratAlchemy">Telegram</a></span>
+    </div>
+  </footer>
+</div>
 
-<section class="final">
-  <div class="wrap">
-    <h2>Give your notes a little weight.</h2>
-    <p>Settings → Community plugins → Browse → search “Alchemy Craft”.</p>
-    <a class="btn gold" href="obsidian://show-plugin?id=artcraft-reader">Install in Obsidian</a>
-  </div>
-</section>
+<script>
+(() => {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-<footer>
-  <div class="wrap">
-    <span>© 2026 Elyaz Aliverdiyev · MIT licence</span>
-    <span><a href="https://github.com/elyazaliverdiyev/alchemy-craft">GitHub</a> · <a href="https://github.com/elyazaliverdiyev/alchemy-craft/issues">Issues</a> · <a href="https://t.me/StratAlchemy">Telegram</a></span>
-  </div>
-</footer>
+  /* reveal on scroll */
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+  $$(".reveal").forEach((el) => io.observe(el));
+
+  /* ---------- dust that trails the caret ---------- */
+  function Dust(canvas) {
+    const ctx = canvas.getContext("2d");
+    const parts = [];
+    let raf = 0;
+    const fit = () => {
+      const r = canvas.getBoundingClientRect();
+      const d = devicePixelRatio || 1;
+      canvas.width = r.width * d;
+      canvas.height = r.height * d;
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+    };
+    fit();
+    addEventListener("resize", fit);
+    const tick = () => {
+      const r = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, r.width, r.height);
+      for (const p of parts) {
+        p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.life -= 0.014;
+        if (p.life <= 0) continue;
+        ctx.globalAlpha = p.life * 0.9;
+        ctx.fillStyle = p.c;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+      }
+      for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1);
+      raf = parts.length ? requestAnimationFrame(tick) : 0;
+    };
+    return {
+      kick(x, y, h, n, c) {
+        if (still) return;
+        for (let k = 0; k < n; k++) parts.push({ x: x + Math.random() * 4, y: y + (Math.random() - 0.5) * h * 0.8, vx: 0.5 + Math.random() * 2, vy: (Math.random() - 0.5) * 0.6, life: 1, r: 0.6 + Math.random() * 1.4, c: c || "#e6e1ff" });
+        if (parts.length > 140) parts.splice(0, parts.length - 140);
+        if (!raf) raf = requestAnimationFrame(tick);
+      },
+    };
+  }
+
+  /* ---------- hero: the line types itself, the camera leans in ---------- */
+  const typed = $("#heroTyped");
+  const cam = $("#heroCam");
+  const heroDust = Dust($("#heroFx"));
+  const heroLine = [["Your notes, ", false], ["with weight.", true]];
+  let zoom = 1, zoomT = 1, lastKey = 0;
+  function drawHero(n) {
+    let left = n, html = "";
+    for (const [t, em] of heroLine) {
+      const part = t.slice(0, Math.max(0, left));
+      left -= t.length;
+      if (part) html += em ? "<em>" + part + "</em>" : part;
+    }
+    typed.innerHTML = html + '<span class="caret" id="heroCaret"></span>';
+  }
+  const total = heroLine.reduce((a, [t]) => a + t.length, 0);
+  function camLoop() {
+    zoomT = performance.now() - lastKey < 650 ? 1.18 : 1;
+    zoom += (zoomT - zoom) * (zoomT > zoom ? 0.06 : 0.1);
+    cam.style.transform = "scale(" + zoom.toFixed(4) + ")";
+    if (Math.abs(zoom - zoomT) > 0.001 || zoomT > 1) requestAnimationFrame(camLoop);
+  }
+  if (still) { drawHero(total); $("#heroCaret").classList.add("idle"); }
+  else {
+    drawHero(0);
+    let i = 0;
+    const step = () => {
+      i++;
+      drawHero(i);
+      lastKey = performance.now();
+      if (i === 1) requestAnimationFrame(camLoop);
+      const c = $("#heroCaret").getBoundingClientRect();
+      const s = $("#heroFx").getBoundingClientRect();
+      heroDust.kick(c.right - s.left, c.top + c.height / 2 - s.top, c.height, 4);
+      if (i < total) setTimeout(step, 70 + Math.random() * 70 + (heroLine[0][0].length === i ? 260 : 0));
+      else setTimeout(() => $("#heroCaret") && $("#heroCaret").classList.add("idle"), 900);
+    };
+    setTimeout(step, 600);
+  }
+
+  /* ---------- try it: a page that leans in while you type ---------- */
+  const view = $("#tryView"), page = $("#tryPage"), line = $("#tryLine"), input = $("#tryInput");
+  const tryDust = Dust((() => { const c = document.createElement("canvas"); c.className = "beamfx"; view.appendChild(c); return c; })());
+  let tz = { s: 1, tx: 0, ty: 0, last: 0, keys: [], raf: 0 };
+  function renderLine() {
+    const v = input.value;
+    line.innerHTML = "";
+    if (!v && document.activeElement !== input) { line.innerHTML = '<span class="t-ph">Today I start a new chapter…</span>'; return; }
+    line.appendChild(document.createTextNode(v));
+    const c = document.createElement("span"); c.className = "caret"; c.id = "tryCaret"; line.appendChild(c);
+  }
+  function tzLoop() {
+    tz.raf = 0;
+    const typing = performance.now() - tz.last < 800 && document.activeElement === input;
+    const c = $("#tryCaret");
+    let ts = 1, tx = 0, ty = 0;
+    if (typing && c) {
+      const vr = view.getBoundingClientRect(), cr = c.getBoundingClientRect();
+      const lx = (cr.left - vr.left - tz.tx) / tz.s, ly = ((cr.top + cr.bottom) / 2 - vr.top - tz.ty) / tz.s;
+      ts = 2.1;
+      tx = Math.min(0, Math.max(vr.width - vr.width * ts, vr.width * 0.45 - lx * ts));
+      ty = vr.height * 0.5 - ly * ts;
+    }
+    const k = ts > tz.s ? 0.07 : 0.12;
+    tz.s += (ts - tz.s) * k; tz.tx += (tx - tz.tx) * k; tz.ty += (ty - tz.ty) * k;
+    page.style.transform = "translate(" + tz.tx.toFixed(2) + "px," + tz.ty.toFixed(2) + "px) scale(" + tz.s.toFixed(4) + ")";
+    const done = !typing && Math.abs(tz.s - 1) < 0.003 && Math.abs(tz.tx) < 0.5 && Math.abs(tz.ty) < 0.5;
+    if (done) { page.style.transform = ""; tz = { ...tz, s: 1, tx: 0, ty: 0 }; return; }
+    tz.raf = requestAnimationFrame(tzLoop);
+  }
+  view.addEventListener("click", () => { input.focus(); renderLine(); });
+  input.addEventListener("blur", renderLine);
+  input.addEventListener("input", () => {
+    if (input.value.length > 160) input.value = input.value.slice(0, 160);
+    renderLine();
+    const now = performance.now();
+    tz.keys = tz.keys.filter((t) => now - t < 1500); tz.keys.push(now);
+    if (tz.keys.length >= 3 || tz.s > 1.01) { tz.last = now; if (!tz.raf && !still) tz.raf = requestAnimationFrame(tzLoop); }
+    const c = $("#tryCaret");
+    if (c) { const vr = view.getBoundingClientRect(), cr = c.getBoundingClientRect(); tryDust.kick(cr.right - vr.left, cr.top + cr.height / 2 - vr.top, cr.height, 3, "#7c6cf0"); }
+  });
+
+  /* ---------- the board: cards swing on their pins ---------- */
+  const board = $("#board");
+  function updateMeters() {
+    $$(".list", board).forEach((l) => {
+      const n = $$(".card:not(.placeholder)", l).length;
+      const lim = +l.dataset.limit;
+      $(".cnt", l).textContent = lim ? n + " / " + lim : n;
+      const m = $(".meter", l);
+      m.style.visibility = lim ? "visible" : "hidden";
+      if (lim) { $("i", m).style.width = Math.min(100, (n / lim) * 100) + "%"; m.classList.toggle("full", n >= lim); }
+    });
+  }
+  updateMeters();
+  // every card has a small pendulum: angle, speed
+  const swing = new Map();
+  function nudge(el, v) {
+    if (still) return;
+    const st = swing.get(el) || { a: 0, v: 0, run: false };
+    st.v += v;
+    swing.set(el, st);
+    if (!st.run) { st.run = true; requestAnimationFrame(() => swingLoop(el)); }
+  }
+  function swingLoop(el) {
+    const st = swing.get(el);
+    st.v += -st.a * 0.06; st.v *= 0.92; st.a += st.v;
+    el.style.rotate = st.a.toFixed(2) + "deg";
+    if (Math.abs(st.a) < 0.05 && Math.abs(st.v) < 0.05) { st.run = false; el.style.rotate = ""; return; }
+    requestAnimationFrame(() => swingLoop(el));
+  }
+  board.addEventListener("pointerover", (e) => { const c = e.target.closest(".card"); if (c && !drag) nudge(c, (Math.random() > 0.5 ? 1 : -1) * 1.6); });
+  let drag = null;
+  board.addEventListener("pointerdown", (e) => {
+    const card = e.target.closest(".card");
+    if (!card || e.button > 0) return;
+    e.preventDefault();
+    const r = card.getBoundingClientRect();
+    const ghost = card.cloneNode(true);
+    ghost.classList.add("ghost");
+    ghost.style.width = r.width + "px";
+    ghost.style.left = r.left + "px";
+    ghost.style.top = r.top + "px";
+    ghost.style.rotate = "";
+    document.body.appendChild(ghost);
+    card.classList.add("placeholder");
+    drag = { card, ghost, from: card.parentElement, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, a: 0, v: 0, px: e.clientX, raf: 0 };
+    const loop = () => {
+      if (!drag) return;
+      const vx = drag.x - drag.px; drag.px = drag.x;
+      // the card hangs from its pin: moving right swings the bottom left
+      drag.v += (-vx * 0.9 - drag.a) * 0.08; drag.v *= 0.86; drag.a += drag.v;
+      drag.a = Math.max(-28, Math.min(28, drag.a));
+      drag.ghost.style.transform = "translate(" + (drag.x - drag.dx - r.left) + "px," + (drag.y - drag.dy - r.top) + "px) rotate(" + drag.a.toFixed(2) + "deg)";
+      drag.raf = requestAnimationFrame(loop);
+    };
+    drag.ghost.style.left = r.left + "px";
+    loop();
+    try { board.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  board.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    drag.x = e.clientX; drag.y = e.clientY;
+    const list = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest && n.closest(".list")).find(Boolean);
+    $$(".list", board).forEach((l) => l.classList.toggle("over", l === list));
+    if (list) {
+      const cards = $$(".card", list).filter((c) => c !== drag.card);
+      const before = cards.find((c) => { const cr = c.getBoundingClientRect(); return e.clientY < cr.top + cr.height / 2; });
+      if (before) list.insertBefore(drag.card, before); else list.appendChild(drag.card);
+    }
+  });
+  const drop = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    cancelAnimationFrame(d.raf);
+    $$(".list", board).forEach((l) => l.classList.remove("over"));
+    const list = d.card.parentElement;
+    const lim = +list.dataset.limit;
+    const n = $$(".card", list).length;
+    let target = d.card;
+    if (lim && n > lim && list !== d.from) {
+      // too many: the list throws the card back where it came from
+      list.classList.remove("full-shake"); void list.offsetWidth; list.classList.add("full-shake");
+      d.from.appendChild(d.card);
+    }
+    const tr = target.getBoundingClientRect(), gr = d.ghost.getBoundingClientRect();
+    d.ghost.style.transition = "transform 0.32s cubic-bezier(.3,1.4,.5,1)";
+    d.ghost.style.transform = "translate(" + (tr.left - parseFloat(d.ghost.style.left)) + "px," + (tr.top - parseFloat(d.ghost.style.top)) + "px) rotate(0deg)";
+    setTimeout(() => { d.ghost.remove(); d.card.classList.remove("placeholder"); nudge(d.card, (gr.left < tr.left ? -1 : 1) * 4 + d.a * 0.3); updateMeters(); }, 320);
+    updateMeters();
+  };
+  board.addEventListener("pointerup", drop);
+  board.addEventListener("pointercancel", drop);
+
+  /* ---------- the shelf: books lean like dominoes ---------- */
+  const shelf = $("#shelf");
+  const titles = [["Deep Work", "#7c3aed", 30, 168], ["Atomic Habits", "#f59e0b", 26, 150, 1], ["Walden", "#166534", 24, 176], ["Meditations", "#1e3a8a", 22, 140], ["The Art of War", "#991b1b", 28, 160], ["Flow", "#0e7490", 20, 132], ["Ikigai", "#fde68a", 25, 148, 1], ["Stoic Letters", "#334155", 30, 172], ["Essentialism", "#be185d", 23, 156], ["Show Your Work", "#ea580c", 26, 142], ["Siddhartha", "#a16207", 21, 164]];
+  const books = [];
+  let sx = 14;
+  titles.forEach(([t, c, w, h, light]) => {
+    const b = document.createElement("div");
+    b.className = "book" + (light ? " light" : "");
+    b.style.cssText = "left:" + sx + "px;width:" + w + "px;height:" + h + "px;background:linear-gradient(90deg," + c + "," + c + "dd 70%," + c + ")";
+    b.innerHTML = "<span>" + t + "</span>";
+    shelf.appendChild(b);
+    books.push({ el: b, x: sx, w, h, a: 0, v: 0, ox: 0, oy: 0, held: false });
+    sx += w + 3;
+  });
+  // centre the row on the plank
+  const centre = () => { const off = Math.max(0, (shelf.clientWidth - sx) / 2); books.forEach((b) => (b.el.style.left = b.x + off + "px")); };
+  centre();
+  addEventListener("resize", centre);
+  let shelfRaf = 0, held = null;
+  function shelfLoop() {
+    let moving = false;
+    books.forEach((b, i) => {
+      let target = 0;
+      if (held && !b.held) {
+        const hi = books.indexOf(held);
+        const lifted = Math.min(1, Math.abs(held.oy) / 60 + Math.abs(held.ox) / 80);
+        const dist = Math.abs(i - hi);
+        // the neighbours fall into the gap, the ones further away follow less
+        if (lifted > 0.2 && dist <= 4) target = (i > hi ? -1 : 1) * Math.max(0, 16 - dist * 3.2) * lifted;
+      }
+      b.v += (target - b.a) * 0.12; b.v *= 0.78; b.a += b.v;
+      if (!b.held) { b.ox *= 0.8; b.oy *= 0.8; }
+      if (Math.abs(b.v) > 0.02 || Math.abs(b.a - target) > 0.05 || Math.abs(b.ox) > 0.3 || Math.abs(b.oy) > 0.3 || b.held) moving = true;
+      b.el.style.transform = "translate(" + b.ox.toFixed(1) + "px," + b.oy.toFixed(1) + "px) rotate(" + (b.a + (b.held ? b.ox * 0.06 : 0)).toFixed(2) + "deg)";
+    });
+    shelfRaf = moving ? requestAnimationFrame(shelfLoop) : 0;
+  }
+  shelf.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".book"); if (!el) return;
+    e.preventDefault();
+    held = books.find((b) => b.el === el); held.held = true; el.classList.add("lift");
+    held.sx = e.clientX - held.ox; held.sy = e.clientY - held.oy;
+    try { shelf.setPointerCapture(e.pointerId); } catch (_) {}
+    if (!shelfRaf) shelfRaf = requestAnimationFrame(shelfLoop);
+  });
+  shelf.addEventListener("pointermove", (e) => {
+    if (!held) return;
+    held.ox = Math.max(-80, Math.min(80, e.clientX - held.sx));
+    held.oy = Math.max(-140, Math.min(0, e.clientY - held.sy));
+  });
+  const letGo = () => { if (!held) return; held.held = false; held.el.classList.remove("lift"); held.v += held.ox * 0.08; held = null; if (!shelfRaf) shelfRaf = requestAnimationFrame(shelfLoop); };
+  shelf.addEventListener("pointerup", letGo);
+  shelf.addEventListener("pointercancel", letGo);
+
+  /* ---------- the jar: coins with gravity ---------- */
+  const jar = $("#jar"), jw = $("#jarWrap"), jx = jar.getContext("2d");
+  let coins = [], W = 0, H = 0, jarRaf = 0, xp = 0;
+  const fitJar = () => { const r = jw.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; jar.width = W * d; jar.height = H * d; jx.setTransform(d, 0, 0, d, 0, 0); drawJar(); };
+  const geo = () => { const jwid = Math.min(220, W * 0.7); return { l: W / 2 - jwid / 2, r: W / 2 + jwid / 2, b: H - 10, t: 34 }; };
+  function drawJar() {
+    const g = geo();
+    jx.clearRect(0, 0, W, H);
+    // glass
+    jx.fillStyle = "rgba(185,173,255,0.06)";
+    jx.strokeStyle = "rgba(220,214,255,0.45)";
+    jx.lineWidth = 2.5;
+    jx.beginPath();
+    jx.moveTo(g.l + 14, g.t); jx.lineTo(g.l + 6, g.t + 14); jx.lineTo(g.l, g.t + 30); jx.lineTo(g.l, g.b - 16);
+    jx.quadraticCurveTo(g.l, g.b, g.l + 16, g.b); jx.lineTo(g.r - 16, g.b); jx.quadraticCurveTo(g.r, g.b, g.r, g.b - 16);
+    jx.lineTo(g.r, g.t + 30); jx.lineTo(g.r - 6, g.t + 14); jx.lineTo(g.r - 14, g.t);
+    jx.fill(); jx.stroke();
+    jx.fillStyle = "rgba(245,197,66,0.75)";
+    jx.fillRect(g.l + 8, g.t - 8, g.r - g.l - 16, 7);
+    coins.forEach((c) => {
+      jx.save(); jx.translate(c.x, c.y); jx.rotate(c.rot);
+      const gr = jx.createRadialGradient(-3, -4, 1, 0, 0, c.r);
+      gr.addColorStop(0, "#fff2b3"); gr.addColorStop(0.55, "#f5c542"); gr.addColorStop(1, "#b07d12");
+      jx.fillStyle = gr; jx.beginPath(); jx.arc(0, 0, c.r, 0, 7); jx.fill();
+      jx.strokeStyle = "rgba(120,80,10,0.55)"; jx.lineWidth = 1.2; jx.beginPath(); jx.arc(0, 0, c.r * 0.68, 0, 7); jx.stroke();
+      jx.restore();
+    });
+    // glass shine
+    jx.strokeStyle = "rgba(255,255,255,0.18)"; jx.lineWidth = 5; jx.beginPath(); jx.moveTo(g.l + 14, g.t + 40); jx.lineTo(g.l + 14, g.b - 30); jx.stroke();
+  }
+  function jarLoop() {
+    const g = geo();
+    let awake = false;
+    for (let it = 0; it < 2; it++) {
+      coins.forEach((c) => {
+        c.vy += 0.35; c.x += c.vx; c.y += c.vy; c.rot += c.vx * 0.05;
+        if (c.y > g.b - c.r - 2) { c.y = g.b - c.r - 2; c.vy *= -0.32; c.vx *= 0.9; }
+        if (c.y > g.t + 30) {
+          if (c.x < g.l + c.r + 2) { c.x = g.l + c.r + 2; c.vx *= -0.4; }
+          if (c.x > g.r - c.r - 2) { c.x = g.r - c.r - 2; c.vx *= -0.4; }
+        }
+      });
+      for (let i = 0; i < coins.length; i++) for (let j = i + 1; j < coins.length; j++) {
+        const a = coins[i], b = coins[j];
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, m = a.r + b.r;
+        if (d < m) {
+          const o = (m - d) / 2, nx = dx / d, ny = dy / d;
+          a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
+          const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (rv < 0) { const imp = -rv * 0.6; a.vx -= imp * nx * 0.5; a.vy -= imp * ny * 0.5; b.vx += imp * nx * 0.5; b.vy += imp * ny * 0.5; }
+        }
+      }
+    }
+    coins.forEach((c) => { if (Math.abs(c.vx) + Math.abs(c.vy) > 0.15) awake = true; });
+    drawJar();
+    jarRaf = awake ? requestAnimationFrame(jarLoop) : 0;
+  }
+  function addCoin() {
+    const g = geo();
+    if (coins.length > 70) coins.shift();
+    coins.push({ x: W / 2 + (Math.random() - 0.5) * 40, y: -10, vx: (Math.random() - 0.5) * 2.2, vy: 2, r: 11 + Math.random() * 3, rot: Math.random() * 6 });
+    xp += 10; $("#xp").textContent = xp;
+    if (!jarRaf) jarRaf = requestAnimationFrame(jarLoop);
+  }
+  addEventListener("resize", fitJar);
+  fitJar();
+  $("#coinBtn").addEventListener("click", addCoin);
+  jw.addEventListener("click", addCoin);
+  const jarIO = new IntersectionObserver((es) => { if (es[0].isIntersecting) { jarIO.disconnect(); for (let i = 0; i < 6; i++) setTimeout(addCoin, 200 + i * 260); } }, { threshold: 0.5 });
+  jarIO.observe(jw);
+
+  /* ---------- rooms gallery ---------- */
+  const rooms = [
+    ["board.gif", "Boards that feel alive", "Lists, labels, WIP limits, covers.", "Your own lists in a normal note, the same format the Kanban plugin uses. Labels, due dates, WIP limits with a fill meter, covers, repeating cards and templates."],
+    ["workshop.gif", "Algorithms on a clothesline", "Flowcharts you build by clicking.", "Every Mermaid flowchart in your vault hangs up as a blueprint. Edit one by clicking its steps: the next step, a fork, a link. Or build one from zero."],
+    ["walk.gif", "Walk through a flowchart", "It asks, you answer.", "Made for the moment a situation is happening: an upset customer, a hard morning, a decision. The path lights up as you click your answers."],
+    ["whiteboard.gif", "A Miro-style whiteboard", "Stickies, shapes, connectors, a pen.", "An endless board saved as a normal Obsidian .canvas file. Pull a connector into empty space and a new sticky grows there."],
+    ["bookshelf.gif", "A bookshelf with weight", "Notes with an author become books.", "Carry a book and the others lean, slide and knock like dominoes. Gather notes into a book of your own."],
+    ["path.gif", "Your Path", "Goals, today, a weekly review.", "Cards tagged #goal with progress rings, everything due today from all boards, and XP falling as coins into a jar."],
+    ["caret.gif", "Write with light", "The caret glows, the page leans in.", "While you type, the caret glows like a bar of light and the page leans in to follow your words. Stop, and it steps back so you see the whole page."],
+  ];
+  const tabs = $("#tabs"), screen = $("#screen"), cap = $("#screenCap");
+  let cur = 0, timer = 0;
+  rooms.forEach(([g, t, s], i) => {
+    const b = document.createElement("button");
+    b.className = "tab"; b.innerHTML = "<b>" + t + "</b><small>" + s + "</small><span class='prog'></span>";
+    b.addEventListener("click", () => show(i, true));
+    tabs.appendChild(b);
+    const im = document.createElement("img"); im.alt = t; im.loading = "lazy"; im.dataset.src = "media/" + g;
+    screen.appendChild(im);
+  });
+  function show(i, user) {
+    cur = i;
+    $$(".tab", tabs).forEach((b, k) => { b.classList.toggle("on", k === i); if (k === i) { const p = $(".prog", b); p.style.animation = "none"; void p.offsetWidth; p.style.animation = user ? "none" : ""; } });
+    $$("img", screen).forEach((im, k) => { if (k === i && !im.src) im.src = im.dataset.src; im.classList.toggle("on", k === i); });
+    cap.textContent = rooms[i][3];
+    clearTimeout(timer);
+    if (!user) timer = setTimeout(() => show((cur + 1) % rooms.length), 7000);
+  }
+  const roomsIO = new IntersectionObserver((es) => { if (es[0].isIntersecting) { roomsIO.disconnect(); show(0); } }, { threshold: 0.2 });
+  roomsIO.observe(screen);
+
+  /* ---------- the roastery: tilt, steam, pour ---------- */
+  const tiers = $$(".tier");
+  tiers.forEach((t) => {
+    t.addEventListener("pointermove", (e) => {
+      if (still || e.pointerType !== "mouse") return;
+      const r = t.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      t.style.transform = "rotateY(" + (x * 10).toFixed(2) + "deg) rotateX(" + (-y * 10).toFixed(2) + "deg) translateY(-4px)";
+    });
+    t.addEventListener("pointerleave", () => { t.style.transform = ""; });
+    t.addEventListener("click", () => {
+      tiers.forEach((o) => o.classList.toggle("sel", o === t));
+      $("#coName").innerHTML = t.dataset.name;
+      $("#coPrice").textContent = t.dataset.price;
+      $("#coBtn").href = t.dataset.url;
+      const btn = $("#coBtn");
+      btn.animate([{ transform: "scale(1)" }, { transform: "scale(1.07)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.3,1.6,.5,1)" });
+    });
+  });
+})();
+</script>
 </body>
 </html>

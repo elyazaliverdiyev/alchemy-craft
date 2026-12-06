@@ -19166,6 +19166,19 @@ input.ac-gt-on, textarea.ac-gt-on { caret-color: transparent; }
 /* the field's own placeholder stays hidden while the examples play (the board sets it again on every redraw) */
 input.ac-gt-on:not(#ac-i)::placeholder, textarea.ac-gt-on:not(#ac-i)::placeholder{ color: transparent; opacity: 0; }
 
+/* typing zoom: the camera leans in on the caret while you type */
+.ac-tz-host {
+  overflow: hidden;
+}
+.view-content.ac-tz-host > :not(.ac-tz-on):not(#ac-i) {
+  opacity: 0;
+  pointer-events: none;
+}
+.view-content > .acf-rail:not(#ac-i),
+.view-content > .artcraft-task-progress-wrap:not(#ac-i) {
+  transition: opacity 0.3s ease;
+}
+
 /* quote card window */
 .acq-modal { width: min(720px, 92vw); }
 .acq-preview { display: flex; justify-content: center; padding: 14px; margin-bottom: 14px; border-radius: 14px; background: var(--background-secondary); }

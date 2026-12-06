@@ -14,9 +14,16 @@
 | **A Miro-style whiteboard.** Stickies, shapes, connectors (pull one into empty space and a sticky grows), frames, a pen, pictures. Saved as Obsidian `.canvas`. | ![Whiteboard](media/whiteboard.gif) |
 | **A bookshelf with weight.** Notes with an `author` stand as spines; carry a book and the others lean, slide and knock like dominoes. Make a book out of notes. | ![Bookshelf](media/bookshelf.gif) |
 | **Your Path.** Cards tagged `#goal` with progress rings, everything due today from all boards, a weekly review, and XP as coins falling into a jar. | ![Path](media/path.gif) |
-| **The luminous caret.** The caret glows while you type, empty fields type their own examples. | ![Caret](media/caret.gif) |
+| **Write with light.** The caret glows while you type and the page leans in to follow your words; stop, and it steps back so you see the whole page. | ![Caret](media/caret.gif) |
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
+
+## What's new in 5.29.0
+
+- **Typing zoom.** While you type in a note, the page leans in (about 1.9×) and follows the caret; a moment after you stop it steps back quickly, so you see what you wrote from a distance. The side panels fade away while it is close. A click or a scroll pulls it back at once. Command "Typing zoom: on / off".
+- **Fix: the text size was lost after a restart.** Obsidian keeps the size per device and reads that first; the plugin now saves it there too.
+- **A new website** you can play with: cards that swing on their pins, a shelf, a coin jar and the coffee cups.
+- The promo video shows the typing zoom.
 
 ## What's new in 5.28.3
 

@@ -19560,6 +19560,9 @@ const AC_SURFACE_TILES = [
 
 Object.assign(AlchemyFlowPlugin.prototype, {
   currentTextSize() {
+    try {
+      if (typeof this.app.getBaseFontSize === "function") return Math.round(this.app.getBaseFontSize());
+    } catch (e) {}
     const v = parseFloat(getComputedStyle(document.body).getPropertyValue("--font-text-size"));
     return Number.isFinite(v) ? Math.round(v) : Number(this.app.vault.getConfig("baseFontSize")) || 16;
   },
@@ -19569,6 +19572,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const n = Math.max(10, Math.min(30, Math.round(px)));
     try {
       this.app.vault.setConfig("baseFontSize", n);
+      // Obsidian 1.8+ keeps the size per device in localStorage and reads it first on start,
+      // so writing only the vault config was lost after a restart.
+      if (typeof this.app.saveLocalStorage === "function") this.app.saveLocalStorage("base-font-size", n);
       if (typeof this.app.updateFontSize === "function") this.app.updateFontSize();
     } catch (e) {}
     document.body.style.setProperty("--font-text-size", n + "px");
@@ -31752,6 +31758,131 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     await _onload.apply(this, arguments);
     try {
       this.setupSectionTags();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
+// 5.29.0: Typing zoom. While you type, the camera leans in on the caret and follows it;
+// a moment after you stop it pulls back quickly, so you see what you wrote from a distance.
+Object.assign(AlchemyFlowPlugin.prototype, {
+  setupTypingZoom() {
+    if (this.settings.typingZoom === undefined) this.settings.typingZoom = true;
+    const Z = 1.9; // how close the camera comes
+    const IDLE = 800; // ms without a key before it pulls back
+    const cam = { s: 1, tx: 0, ty: 0, el: null, keys: [], last: 0, raf: 0 };
+    const release = () => {
+      if (cam.el) {
+        cam.el.style.removeProperty("transform");
+        cam.el.style.removeProperty("transform-origin");
+        cam.el.style.removeProperty("will-change");
+        cam.el.removeClass("ac-tz-on");
+        if (cam.el.parentElement) cam.el.parentElement.removeClass("ac-tz-host");
+      }
+      cam.el = null;
+      cam.s = 1;
+      cam.tx = 0;
+      cam.ty = 0;
+    };
+    this.register(() => {
+      if (cam.raf) cancelAnimationFrame(cam.raf);
+      release();
+    });
+    const view = () => {
+      try {
+        return this.app.workspace.getActiveViewOfType(require("obsidian").MarkdownView);
+      } catch (_) {
+        return null;
+      }
+    };
+    const loop = () => {
+      cam.raf = 0;
+      const mv = view();
+      const cm = mv && mv.editor && mv.editor.cm;
+      // only the page itself zooms; the rails and bars around it fade away meanwhile
+      const el = mv && mv.contentEl && mv.contentEl.querySelector(":scope > .markdown-source-view");
+      if (cam.el && cam.el !== el) release();
+      if (!el || !cm) return release();
+      const typing = performance.now() - cam.last < IDLE && (cm.hasFocus || cm.contentDOM.contains(document.activeElement));
+      let ts = 1;
+      let ttx = 0;
+      let tty = 0;
+      if (typing) {
+        const c = cm.coordsAtPos(cm.state.selection.main.head);
+        if (c) {
+          // with the origin at the top left corner, the scale does not move that corner
+          const er = el.getBoundingClientRect();
+          const bx = er.left - cam.tx;
+          const by = er.top - cam.ty;
+          // the caret in the note's own (unzoomed) coordinates
+          const lx = (c.left - bx - cam.tx) / cam.s;
+          const ly = ((c.top + c.bottom) / 2 - by - cam.ty) / cam.s;
+          const W = el.offsetWidth;
+          const H = el.offsetHeight;
+          ts = Z;
+          // keep the caret a little left of centre, so the words grow to its right
+          ttx = Math.min(0, Math.max(W - W * ts, W * 0.42 - lx * ts));
+          tty = H * 0.46 - ly * ts;
+        }
+      }
+      const k = ts > cam.s ? 0.07 : 0.12; // lean in softly, pull back quickly
+      cam.s += (ts - cam.s) * k;
+      cam.tx += (ttx - cam.tx) * k;
+      cam.ty += (tty - cam.ty) * k;
+      const done = !typing && Math.abs(cam.s - 1) < 0.003 && Math.abs(cam.tx) < 0.5 && Math.abs(cam.ty) < 0.5;
+      if (done) return release();
+      if (cam.el !== el) {
+        cam.el = el;
+        el.addClass("ac-tz-on");
+        if (el.parentElement) el.parentElement.addClass("ac-tz-host");
+        el.style.setProperty("transform-origin", "0 0");
+      }
+      el.style.setProperty("transform", `translate(${cam.tx.toFixed(2)}px, ${cam.ty.toFixed(2)}px) scale(${cam.s.toFixed(4)})`);
+      cam.raf = requestAnimationFrame(loop);
+    };
+    this.registerDomEvent(
+      document,
+      "keydown",
+      (e) => {
+        if (!this.settings.typingZoom || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (!e.target || !e.target.closest || !e.target.closest(".workspace-leaf .cm-editor")) return;
+        if (e.target.closest(".modal, .canvas-node, .markdown-embed")) return;
+        if (e.key.length > 1 && !["Backspace", "Enter", "Tab"].includes(e.key)) return;
+        const now = performance.now();
+        cam.keys = cam.keys.filter((t) => now - t < 1500);
+        cam.keys.push(now);
+        // a single key (a fix, a shortcut) does not move the camera; a few in a row do
+        if (cam.keys.length < 3 && !cam.el) return;
+        cam.last = now;
+        if (!cam.raf) cam.raf = requestAnimationFrame(loop);
+      },
+      true
+    );
+    // a click or a scroll means you want to look around: pull back at once
+    const away = () => {
+      if (cam.el) cam.last = 0;
+    };
+    this.registerDomEvent(document, "mousedown", away, true);
+    this.registerDomEvent(document, "wheel", away, { capture: true, passive: true });
+    this.addCommand({
+      id: "toggle-typing-zoom",
+      name: "Typing zoom: on / off",
+      callback: async () => {
+        this.settings.typingZoom = !this.settings.typingZoom;
+        if (!this.settings.typingZoom) release();
+        await this.saveSettings();
+        new Notice(this.isRuUi() ? (this.settings.typingZoom ? "Приближение при наборе включено" : "Приближение при наборе выключено") : this.settings.typingZoom ? "Typing zoom on" : "Typing zoom off");
+      },
+    });
+  },
+});
+{
+  const _onload = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload.apply(this, arguments);
+    try {
+      this.setupTypingZoom();
     } catch (e) {
       console.error(e);
     }
