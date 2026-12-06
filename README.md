@@ -18,6 +18,12 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.28.3
+
+- **No crypto wallet addresses in the code.** Direct crypto transfers for Pro are gone, and so is the old testnet "record on chain" tab with its contract address. Pro is bought through Gumroad (card, PayPal, Apple Pay) or a @CryptoBot invoice in Telegram.
+- **Repository cleanup.** The Solidity contract, its artifact, the deploy guide, the old checkout page and the server function are removed. A new, simpler website.
+- **Cleaner CSS.** No `:has()`, `!important`, `clip-path` or masks in the stylesheet: the reading view tags its sections from code instead, so styles stay the same and the page is lighter.
+
 ## What's new in 5.28.2
 
 - **Fix: a board whose note is open in two panes** no longer says "The note changed" and refuses to move a card. The two editors sync a moment apart; the board now keeps to one of them.
@@ -141,7 +147,7 @@
 - **Presets.** A new user picks Reader, Focus or Life as a game on first start; anyone can switch with the command "Choose a preset".
 - **Folder colours.** Right-click a folder → Folder colour.
 - **Copy note as AI context.** Path, properties, tags, outline, tasks, links in and out and the text, in one block for Claude, ChatGPT or Cursor.
-- **Payments.** Gumroad (card, PayPal) next to crypto; crypto checks now verify token and amount.
+- **Payments.** Gumroad (card, PayPal).
 - **Lighter.** The breathing spine, spine materials and the stack of sheets are gone; decorative animations run only under the pointer; the dock flask sleeps when still. Measured on a 14,800-word note: Obsidian went from about 178% of one core to about 2%.
 - **Quieter.** Five main buttons in the tool row (the rest slide out on hover); colours, undo and redo appear in the dock only while a pen tool is on.
 - **Fixes.** Graph no longer restarts its physics every 1.2 s; the equalizer no longer mutes audio and video in notes; six windows no longer lose the last seconds of typing; Creator Studio opens; the Pro test drive can no longer unlock Pro for good.
@@ -210,46 +216,23 @@ Under every note, related notes hang as slips of paper tied by threads to the cu
 
 - Removed: "any text of 6 characters", "anything starting with IV / VIP- / AC-PRO-", and activation on a network error.
 - Built-in promo codes are stored as SHA-256 hashes instead of readable text.
-- Transfers are checked against the author's wallet, token and amount: USDT on TRON, USDT or USDC on BNB Chain and Solana.
 - A paid @CryptoBot invoice must cover the price of the chosen tier.
 - Gumroad licence keys are checked with Gumroad; a refunded or charged-back purchase is refused, and one key works on up to 3 devices.
 - Offline `ACPRO-` keys are no longer accepted: anyone could compute them from the plugin file.
-- Still open, and only a server can close it: a public crypto transaction can be reused by another person, promo codes can be shared, and `isPro` lives in `data.json`.
+- Still open, and only a server can close it: promo codes can be shared, and `isPro` lives in `data.json`.
 
 ## Network use and payments
 
-The plugin works offline. It connects to the network only when you start the optional Pro purchase yourself:
+The plugin works offline. It connects to the network only for these optional actions you start yourself:
 
 - `api.gumroad.com`: checking a Gumroad licence key you paste, and once a week whether a yearly membership is still active.
-- `a.pool.opentimestamps.org`: only when you press "Anchor in Bitcoin" in the Quest Journal. Only the SHA-256 fingerprint of that one entry is sent, never its text.
-- `tsnnckbvxokjmbgfeqdj.supabase.co`: creating a @CryptoBot invoice, checking a paid invoice, redeeming a code.
-- `api.trongrid.io`, `bsc-dataseed.binance.org`, `api.mainnet-beta.solana.com`: looking up a transaction hash you paste.
+- `tsnnckbvxokjmbgfeqdj.supabase.co`: creating and checking a @CryptoBot (Telegram) invoice, redeeming a promo code.
+- `a.pool.opentimestamps.org`: only when you press "Anchor in Bitcoin" on a journal entry. Only the SHA-256 fingerprint of that one entry is sent, never its text. This is a free timestamp, not a payment.
 - `raw.githubusercontent.com`: background previews (this repository, `wallpapers/thumbs`) when you open the background gallery, and one background picture from the Recordly repository when you click it. Nothing is sent, only downloaded.
 
-Nothing from your notes is sent anywhere. Pro features are paid; the free part needs no account.
+Nothing from your notes is sent anywhere. The free part needs no account.
 
-### Payment methods and the author's wallets
-
-Pro can be bought with a card or PayPal on Gumroad, or paid in crypto. Crypto payments go to these wallets of the author, shown in the Pro window only after you choose that method:
-
-| Network | Accepted | Address |
-|---|---|---|
-| TRON (TRC-20) | USDT | `[removed]` |
-| BNB Chain (BEP-20) | USDT, USDC | `[removed]` |
-| Solana | USDT, USDC | `[removed]` |
-
-The plugin never sends a payment by itself and never asks for a wallet, seed phrase or private key. It only reads a public transaction you paste and checks that it paid the chosen tier to one of the addresses above.
-
-**Every crypto address in the plugin code, disclosed.** Payment is always user-initiated: the addresses are shown only after you open the Pro window and pick crypto yourself. Besides the three wallets above, `main.js` contains only public addresses used to *verify* a pasted transaction; none of them receives money:
-
-| Address in `main.js` | What it is |
-|---|---|
-| `[removed]` | The same TRON wallet as above (`[removed]…`), in the hex form the TRON API returns |
-| `[removed]` | USDT token contract on BNB Chain (not a wallet) |
-| `[removed]` | USDC token contract on BNB Chain (not a wallet) |
-| `[removed]` | USDT token mint on Solana (not a wallet) |
-| `[removed]` | USDC token mint on Solana (not a wallet) |
-| `0xddf252ad…b3ef` | The standard ERC-20 `Transfer` event signature, used to read a transfer log (not an address) |
+**No wallet addresses.** Since 5.28.3 the plugin contains no crypto wallet or contract addresses and does not take direct crypto transfers. Pro is bought through Gumroad (card, PayPal, Apple Pay) or a @CryptoBot invoice in Telegram. The plugin never asks for a wallet, seed phrase or private key.
 
 ## Known limits
 

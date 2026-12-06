@@ -156,17 +156,6 @@ const DEFAULT_SETTINGS = {
     moodTag: "deep_focus",
     history: []
   },
-  onChainConfig: {
-    network: "base-sepolia", // "base-sepolia" ($0 Free Testnet) | "base-mainnet" | "opbnb" | "polygon-amoy" | "arbitrum"
-    contractAddress: "0x" + "[removed]",
-    walletAddress: "",
-    lastAnchoredHash: "",
-    lastAnchorTx: "",
-    lastAnchoredTx: "",
-    lastAnchoredAt: "",
-    verifiedPatron: false,
-    isVerifiedOnChain: false
-  },
   autopilotAlarms: {
     enabled: false,
     times: ["11:00", "13:30", "15:15", "17:00", "19:30"],
@@ -476,38 +465,21 @@ const TRANSLATIONS = {
     ledShapeBar: "Desk Lightbar",
     modalBadge: "ALCHEMIST PRO • 1 YEAR PASS",
     modalTitle: "Alchemy Craft Pro",
-    modalSubtitle: "Annual pass for the price of one coffee ($4.99 / yr). Instant activation via EVM transfer, Bybit UID, @CryptoBot, or Promo Key.",
     step1Title: "STEP 1: SELECT PAYMENT METHOD",
     netPromo: "Promo / VIP Key",
     netPromoHint: "Instant Code Activation",
     netCryptoBot: "@CryptoBot Pay",
     netCryptoBotHint: "1-Click Telegram (All Coins)",
-    netEvm: "Universal EVM (0x...)",
-    netEvmHint: "BEP20 • Arbitrum • Base • Polygon",
-    netBybit: "Bybit UID Transfer",
-    netBybitHint: "0% Fee • UID: [removed]",
-    netSol: "Solana Network",
-    netSolHint: "USDT / USDC • ~$0.001 Fee",
-    netTrc: "TRON (TRC20)",
-    netTrcHint: "Standard USDT",
     amountLabel: "AMOUNT TO SEND:",
     copyAmountBtn: "Copy 4.99",
     recipientLabel: "RECIPIENT ADDRESS:",
-    uidLabel: "BYBIT RECIPIENT UID:",
     copyBtn: "Copy Address",
     copiedBtn: "Copied!",
-    evmChainsLabel: "SUPPORTED EVM NETWORKS FOR THIS 0x ADDRESS:",
     cardNote: "Enter your Promo Code, VIP Key, or @CryptoBot Invoice ID in Step 2 below, or click below to pay $4.99 via @CryptoBot.",
     cryptobotNote: "Click below to generate an official @CryptoBot invoice ($4.99) with full product description and instant verification.",
-    evmNote: "This single Universal EVM 0x address accepts 4.99 USDT, USDC, DAI, ETH, or BNB on BNB Chain (BEP-20), Arbitrum One, Base, Polygon, Optimism, and Ethereum!",
-    bybitNote: "In Bybit App: Assets -> Withdraw -> Internal Transfer -> enter UID [removed] and 4.99 USDT.",
-    trcNote: "Send 4.99 USDT via TRON network (TRC-20) from any wallet or exchange.",
-    solNote: "Send 4.99 USDT or USDC on Solana network.",
     supportText: "Need assistance or instant manual activation?",
     supportSub: "Direct Telegram contact:",
     supportTgBtn: "Open @StratAlchemy",
-    step2Title: "STEP 2: ENTER TXID, BYBIT ID, OR LICENSE / PROMO KEY:",
-    txPlaceholder: "Paste TXID (0x...), Bybit ID, or ACPRO-... Key",
     activateBtn: "Verify & Activate Pro",
     checkingBtn: "Verifying payment...",
     successMsg: "Success! Alchemy Craft Pro is now active for 365 days!",
@@ -557,7 +529,7 @@ const TRANSLATIONS = {
     spotlightSetName: "Spotlight Paragraph Focus Dimmer",
     spotlightSetDesc: "Gently dims inactive paragraphs to 42% opacity while keeping your active paragraph at 100% contrast.",
     numBadgeSetName: "Square Number Badges (01–04) & Crypto/Money Capsules",
-    numBadgeSetDesc: "Transforms numbered lists, [01]–[04] markers, $ amounts, and 0x EVM addresses into Swiss capsules.",
+    numBadgeSetDesc: "Transforms numbered lists, [01]–[04] markers, and $ amounts into Swiss capsules.",
     sentFocusSetName: "Sentence Focus Highlighting",
     analyticsTitle: "Focus Flow Analytics & Streak",
     statSprints: "Sprints",
@@ -566,7 +538,6 @@ const TRANSLATIONS = {
     statStreak: "Day Streak",
     supportHeading: "Direct Checkout, @CryptoBot & Community",
     supportSetName: "Global Payment & Direct Author Contact",
-    supportSetDesc: "Manage license verification, author contact, and support for Alchemy Craft Pro."
   },
   ru: {
     eqTip: "ЛКМ: Смена 4 визуализаторов | ПКМ: Подключить звук ПК (Telegram/YouTube/Spotify) или Эмбиент",
@@ -627,38 +598,21 @@ const TRANSLATIONS = {
     ledShapeBar: "Настольная лампа BenQ",
     modalBadge: "ALCHEMIST PRO • ГОДОВОЙ ПАСС",
     modalTitle: "Alchemy Craft Pro",
-    modalSubtitle: "Годовой доступ по цене чашки кофе ($4.99 / год). Мгновенная активация через EVM, Bybit UID, @CryptoBot или Промокод.",
     step1Title: "ШАГ 1: ВЫБЕРИТЕ УДОБНЫЙ СПОСОБ ОПЛАТЫ",
     netPromo: "Промокод / VIP Ключ",
     netPromoHint: "Активация по коду",
     netCryptoBot: "@CryptoBot Оплата",
     netCryptoBotHint: "В 1 клик в Telegram (Все монеты)",
-    netEvm: "Universal EVM (0x...)",
-    netEvmHint: "BEP20 • Arbitrum • Base • Polygon",
-    netBybit: "Bybit UID Перевод",
-    netBybitHint: "0% комиссии • UID: [removed]",
-    netSol: "Сеть Solana",
-    netSolHint: "USDT / USDC • Супер-быстро",
-    netTrc: "TRON (TRC20)",
-    netTrcHint: "Стандартный USDT",
     amountLabel: "СУММА К ОПЛАТЕ:",
     copyAmountBtn: "Скопировать 4.99",
     recipientLabel: "АДРЕС ПОЛУЧАТЕЛЯ:",
-    uidLabel: "BYBIT UID ПОЛУЧАТЕЛЯ:",
     copyBtn: "Скопировать адрес",
     copiedBtn: "Скопировано!",
-    evmChainsLabel: "ПОДДЕРЖИВАЕМЫЕ EVM СЕТИ ДЛЯ ЭТОГО 0x АДРЕСА:",
     cardNote: "Введите ваш промокод, VIP-ключ или номер чека @CryptoBot во 2-м шаге ниже, либо нажмите кнопку для оплаты $4.99 через @CryptoBot.",
     cryptobotNote: "Нажмите кнопку ниже для оплаты $4.99 через @CryptoBot в 1 клик с полным описанием товара.",
-    evmNote: "Этот единый 0x EVM-адрес принимает 4.99 USDT, USDC, DAI, ETH или BNB в сетях BNB Chain (BEP-20), Arbitrum One, Base, Polygon, Optimism и Ethereum!",
-    bybitNote: "В приложении Bybit: Активы -> Вывод -> Внутренний перевод -> укажите UID [removed] и 4.99 USDT.",
-    trcNote: "Отправьте 4.99 USDT в сети TRON (TRC-20) с любого кошелька или биржи.",
-    solNote: "Отправьте 4.99 USDT или USDC в сети Solana.",
     supportText: "Нужна помощь с оплатой или мгновенная ручная активация?",
     supportSub: "Прямая связь с автором в Telegram:",
     supportTgBtn: "Написать @StratAlchemy",
-    step2Title: "ШАГ 2: ВВЕДИТЕ TXID, BYBIT ID ИЛИ ЛИЦЕНЗИОННЫЙ КЛЮЧ:",
-    txPlaceholder: "Вставьте TXID (0x...), ID Bybit или ключ ACPRO-...",
     activateBtn: "Проверить и Активировать Pro",
     checkingBtn: "Проверка оплаты...",
     successMsg: "Поздравляем! Alchemy Craft Pro активирован на 365 дней!",
@@ -717,7 +671,6 @@ const TRANSLATIONS = {
     statStreak: "Серия дней",
     supportHeading: "Прямая оплата, @CryptoBot и Сообщество",
     supportSetName: "Глобальная оплата и связь с автором",
-    supportSetDesc: "Оплата через Universal EVM (BEP20, Arbitrum, Base, Polygon), Bybit UID [removed] или в 1 клик через @CryptoBot."
   },
   zh: {
     eqTip: "左键: 切换4种高级频谱动画 | 右键: 同步电脑系统音乐 (Telegram/Spotify/YouTube)",
@@ -778,38 +731,21 @@ const TRANSLATIONS = {
     ledShapeBar: "显示器挂灯模式",
     modalBadge: "ALCHEMIST PRO • 年度通行证",
     modalTitle: "Alchemy Craft Pro 专业版",
-    modalSubtitle: "仅需一杯咖啡的价格 ($4.99 / 年)。支持 EVM、Bybit UID、@CryptoBot 及激活码。",
     step1Title: "第 1 步：选择支付方式",
     netPromo: "激活码 / VIP 密钥",
     netPromoHint: "使用代码即时激活",
     netCryptoBot: "@CryptoBot 支付",
     netCryptoBotHint: "Telegram 一键支付",
-    netEvm: "Universal EVM (0x...)",
-    netEvmHint: "BEP20 • Arbitrum • Base • Polygon",
-    netBybit: "Bybit UID 转账",
-    netBybitHint: "0% 手续费 • UID: [removed]",
-    netSol: "Solana 网络",
-    netSolHint: "USDT / USDC • 极速确认",
-    netTrc: "TRON (TRC20)",
-    netTrcHint: "标准 USDT",
     amountLabel: "支付金额:",
     copyAmountBtn: "复制 4.99",
     recipientLabel: "收款地址:",
-    uidLabel: "BYBIT 收款 UID:",
     copyBtn: "复制地址",
     copiedBtn: "已复制!",
-    evmChainsLabel: "此 0x 地址支持的 EVM 网络：",
     cardNote: "请在下方第 2 步输入您的激活码或 @CryptoBot 账单号，或点击下方按钮支付 $4.99。",
     cryptobotNote: "点击下方按钮通过 Telegram @CryptoBot 一键支付 $4.99。",
-    evmNote: "此通用 0x EVM 地址支持 BNB Chain (BEP20)、Arbitrum One、Base、Polygon、Optimism 和 Ethereum 网络发送 4.99 USDT/USDC！",
-    bybitNote: "在 Bybit App 中：资产 -> 提现 -> 内部转账（0 手续费）-> 输入 UID [removed] 和 4.99 USDT。",
-    trcNote: "通过 TRON (TRC-20) 网络发送 4.99 USDT。",
-    solNote: "通过 Solana 网络发送 4.99 USDT 或 USDC。",
     supportText: "需要帮助或人工即时激活？",
     supportSub: "直接联系作者 Telegram:",
     supportTgBtn: "打开 @StratAlchemy",
-    step2Title: "第 2 步：输入 TXID、BYBIT 订单号或 ACPRO 激活密钥：",
-    txPlaceholder: "粘贴 TXID (0x...)、Bybit 订单号或 ACPRO-... 密钥",
     activateBtn: "验证并激活 Pro",
     checkingBtn: "正在验证支付...",
     successMsg: "激活成功！Alchemy Craft Pro 已开启 365 天权限！",
@@ -868,7 +804,6 @@ const TRANSLATIONS = {
     statStreak: "连续天数",
     supportHeading: "直付、@CryptoBot 与社区支持",
     supportSetName: "全球支付与直接联系作者",
-    supportSetDesc: "支持 Universal EVM (BEP20, Arbitrum, Base, Polygon)、Bybit UID [removed] 或 @CryptoBot。"
   },
   ja: {
     eqTip: "左クリック: 4種のスペクトラム切替 | 右クリック: PCシステム音声同期 (Telegram/Spotify/YouTube)",
@@ -929,38 +864,21 @@ const TRANSLATIONS = {
     ledShapeBar: "デスクライトバー",
     modalBadge: "ALCHEMIST PRO • 1年間パス",
     modalTitle: "Alchemy Craft Pro",
-    modalSubtitle: "コーヒー1杯分の価格 ($4.99 / 年)。EVM、Bybit UID、@CryptoBot、プロモコードで即座に有効化。",
     step1Title: "ステップ 1: 支払い方法を選択",
     netPromo: "プロモ / VIPキー",
     netPromoHint: "コードで即時有効化",
     netCryptoBot: "@CryptoBot 決済",
     netCryptoBotHint: "Telegram 1クリック決済",
-    netEvm: "Universal EVM (0x...)",
-    netEvmHint: "BEP20 • Arbitrum • Base • Polygon",
-    netBybit: "Bybit UID 送金",
-    netBybitHint: "手数料 0% • UID: [removed]",
-    netSol: "Solana ネットワーク",
-    netSolHint: "USDT / USDC • 超高速",
-    netTrc: "TRON (TRC20)",
-    netTrcHint: "標準 USDT",
     amountLabel: "送金金額:",
     copyAmountBtn: "4.99 をコピー",
     recipientLabel: "受取アドレス:",
-    uidLabel: "BYBIT 受取 UID:",
     copyBtn: "アドレスをコピー",
     copiedBtn: "コピー完了!",
-    evmChainsLabel: "この 0x アドレスが対応する全 EVM ネットワーク:",
     cardNote: "下のステップ2にプロモコードまたは @CryptoBot 請求書IDを入力するか、下のボタンから $4.99 をお支払いください。",
     cryptobotNote: "下のボタンから @CryptoBot を開き、1クリックで $4.99 を決済できます。",
-    evmNote: "この単一の0x EVMアドレスは、BNB Chain (BEP20)、Arbitrum、Base、Polygon、Optimism、Ethereum上の4.99 USDT/USDCに対応しています。",
-    bybitNote: "Bybitアプリ：資産 -> 出金 -> 内部振替（手数料0%）-> UID [removed] と 4.99 USDT を入力。",
-    trcNote: "TRON (TRC-20) ネットワークで 4.99 USDT を送金してください。",
-    solNote: "Solana ネットワークで 4.99 USDT または USDC を送金してください。",
     supportText: "サポートや手動アクティベーションが必要ですか？",
     supportSub: "開発者へTelegramで直接連絡:",
     supportTgBtn: "@StratAlchemy を開く",
-    step2Title: "ステップ 2: TXID、BYBIT ID、またはライセンスキーを入力:",
-    txPlaceholder: "TXID (0x...)、Bybit ID、または ACPRO-... キーを貼り付け",
     activateBtn: "確認して Pro を有効化",
     checkingBtn: "決済を確認中...",
     successMsg: "成功！Alchemy Craft Pro が365日間有効化されました！",
@@ -1019,7 +937,6 @@ const TRANSLATIONS = {
     statStreak: "連続日数",
     supportHeading: "直接決済、@CryptoBot ＆ コミュニティ",
     supportSetName: "グローバル決済＆開発者への直接連絡",
-    supportSetDesc: "Universal EVM (BEP20, Arbitrum, Base, Polygon)、Bybit UID [removed]、または @CryptoBot で決済可能。"
   },
   es: {
     eqTip: "Clic izq: Cambiar 4 visualizadores | Clic der: Sincronizar música de PC (Telegram/Spotify/YouTube)",
@@ -1080,38 +997,21 @@ const TRANSLATIONS = {
     ledShapeBar: "Barra de Escritorio",
     modalBadge: "ALCHEMIST PRO • PASE DE 1 AÑO",
     modalTitle: "Alchemy Craft Pro",
-    modalSubtitle: "Pase anual por el precio de un café ($4.99 / año). Pago directo vía EVM, Bybit UID, @CryptoBot o Código Promo.",
     step1Title: "PASO 1: SELECCIONA MÉTODO DE PAGO",
     netPromo: "Código Promo / VIP",
     netPromoHint: "Activación por código",
     netCryptoBot: "@CryptoBot Pay",
     netCryptoBotHint: "1-Clic en Telegram",
-    netEvm: "Universal EVM (0x...)",
-    netEvmHint: "BEP20 • Arbitrum • Base • Polygon",
-    netBybit: "Bybit UID Transfer",
-    netBybitHint: "0% Comisión • UID: [removed]",
-    netSol: "Red Solana",
-    netSolHint: "USDT / USDC • Ultra-rápido",
-    netTrc: "TRON (TRC20)",
-    netTrcHint: "USDT Estándar",
     amountLabel: "MONTO A ENVIAR:",
     copyAmountBtn: "Copiar 4.99",
     recipientLabel: "DIRECCIÓN DE DESTINO:",
-    uidLabel: "BYBIT UID DE DESTINO:",
     copyBtn: "Copiar Dirección",
     copiedBtn: "¡Copiado!",
-    evmChainsLabel: "REDES EVM COMPATIBLES CON ESTA DIRECCIÓN 0x:",
     cardNote: "Ingresa tu código promocional o ID de recibo @CryptoBot en el Paso 2 abajo, o haz clic para pagar $4.99 vía @CryptoBot.",
     cryptobotNote: "Haz clic abajo para abrir @CryptoBot en Telegram y pagar $4.99 en 1 clic.",
-    evmNote: "Esta dirección 0x Universal EVM acepta 4.99 USDT, USDC, DAI, ETH o BNB en BNB Chain (BEP-20), Arbitrum, Base, Polygon, Optimism y Ethereum.",
-    bybitNote: "En la App de Bybit: Activos -> Retirar -> Transferencia Interna (0% comisión) -> ingresa UID [removed] y 4.99 USDT.",
-    trcNote: "Envía 4.99 USDT mediante la red TRON (TRC-20).",
-    solNote: "Envía 4.99 USDT o USDC en la red Solana.",
     supportText: "¿Necesitas ayuda o activación manual instantánea?",
     supportSub: "Contacto directo en Telegram:",
     supportTgBtn: "Abrir @StratAlchemy",
-    step2Title: "PASO 2: INGRESA TXID, ID DE BYBIT O CLAVE DE LICENCIA:",
-    txPlaceholder: "Pega tu TXID (0x...), ID de Bybit o clave ACPRO-...",
     activateBtn: "Verificar y Activar Pro",
     checkingBtn: "Verificando pago...",
     successMsg: "¡Éxito! Alchemy Craft Pro está activo por 365 días.",
@@ -1170,7 +1070,6 @@ const TRANSLATIONS = {
     statStreak: "Racha Días",
     supportHeading: "Pago Directo, @CryptoBot y Comunidad",
     supportSetName: "Pago Global y Contacto Directo con el Autor",
-    supportSetDesc: "Paga vía Universal EVM (BEP20, Arbitrum, Base, Polygon), Bybit UID [removed] o @CryptoBot."
   },
   de: {
     eqTip: "L-Klick: 4 Pro-Visualizer wechseln | R-Klick: PC-System-Audio synchronisieren (Telegram/Spotify/YouTube)",
@@ -1231,38 +1130,21 @@ const TRANSLATIONS = {
     ledShapeBar: "Schreibtisch-Lightbar",
     modalBadge: "ALCHEMIST PRO • 1-JAHRES-PASS",
     modalTitle: "Alchemy Craft Pro",
-    modalSubtitle: "Jahrespass zum Preis eines Kaffees ($4.99 / Jahr). Sofortige Aktivierung via EVM, Bybit UID, @CryptoBot oder Promo-Key.",
     step1Title: "SCHRITT 1: ZAHLUNGSMETHODE WÄHLEN",
     netPromo: "Promo / VIP-Key",
     netPromoHint: "Sofortige Code-Aktivierung",
     netCryptoBot: "@CryptoBot Pay",
     netCryptoBotHint: "1-Klick in Telegram",
-    netEvm: "Universal EVM (0x...)",
-    netEvmHint: "BEP20 • Arbitrum • Base • Polygon",
-    netBybit: "Bybit UID Transfer",
-    netBybitHint: "0% Gebühr • UID: [removed]",
-    netSol: "Solana Netzwerk",
-    netSolHint: "USDT / USDC • Ultraschnell",
-    netTrc: "TRON (TRC20)",
-    netTrcHint: "Standard USDT",
     amountLabel: "BETRAG:",
     copyAmountBtn: "4.99 kopieren",
     recipientLabel: "EMPFÄNGERADRESSE:",
-    uidLabel: "BYBIT EMPFÄNGER-UID:",
     copyBtn: "Adresse kopieren",
     copiedBtn: "Kopiert!",
-    evmChainsLabel: "UNTERSTÜTZTE EVM-NETZWERKE FÜR DIESE 0x-ADRESSE:",
     cardNote: "Gib deinen Promo-Code oder @CryptoBot Beleg in Schritt 2 unten ein, oder klicke unten, um $4.99 via @CryptoBot zu zahlen.",
     cryptobotNote: "Klicke unten, um @CryptoBot in Telegram zu öffnen und $4.99 mit 1 Klick zu senden.",
-    evmNote: "Diese universelle 0x EVM-Adresse akzeptiert 4.99 USDT, USDC, DAI, ETH oder BNB auf BNB Chain (BEP20), Arbitrum, Base, Polygon, Optimism und Ethereum!",
-    bybitNote: "In der Bybit-App: Assets -> Auszahlen -> Interner Transfer (0% Gebühr) -> UID [removed] und 4.99 USDT eingeben.",
-    trcNote: "Sende 4.99 USDT über das TRON-Netzwerk (TRC-20).",
-    solNote: "Sende 4.99 USDT oder USDC im Solana-Netzwerk.",
     supportText: "Hilfe oder sofortige manuelle Aktivierung benötigt?",
     supportSub: "Direkter Telegram-Kontakt:",
     supportTgBtn: "@StratAlchemy öffnen",
-    step2Title: "SCHRITT 2: TXID, BYBIT-ID ODER LIZENZSCHLÜSSEL EINGEBEN:",
-    txPlaceholder: "TXID (0x...), Bybit-ID oder ACPRO-... Key einfügen",
     activateBtn: "Prüfen & Pro aktivieren",
     checkingBtn: "Zahlung wird geprüft...",
     successMsg: "Erfolg! Alchemy Craft Pro ist jetzt für 365 Tage aktiviert!",
@@ -1321,7 +1203,6 @@ const TRANSLATIONS = {
     statStreak: "Tages-Serie",
     supportHeading: "Direkter Checkout, @CryptoBot & Community",
     supportSetName: "Globale Zahlung & Direkter Autorenkontakt",
-    supportSetDesc: "Zahlung via Universal EVM (BEP20, Arbitrum, Base, Polygon), Bybit UID [removed] oder @CryptoBot."
   }
 };
 const SUPPORTED_LANGS = ["en", "ru", "zh", "ja", "es", "de"];
@@ -1545,7 +1426,7 @@ function generateSiCraftLicenseKey(seedStr) {
     h1 ^= clean.charCodeAt(i);
     h1 = Math.imul(h1, 0x01000193) >>> 0;
   }
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ" + "23456789";
   const block = (n) => {
     let s = "";
     let v = n >>> 0;
@@ -14150,21 +14031,6 @@ class AlchemyFlowPlugin extends Plugin {
     });
   }
 
-  // Encode ABI calldata for `anchorQuestChainRoot(bytes32,uint64,uint64,uint32,string)`
-  encodeAnchorCalldata(rootHashHex, blockCount, totalXp, level, vaultTag) {
-    // Verified EVM function selector for anchorQuestChainRoot(bytes32,uint64,uint64,uint32,string): 0xd38e5522
-    const selector = "0xd38e5522";
-    const cleanHash = String(rootHashHex || "").replace(/^0x/, "").padStart(64, "0").slice(0, 64);
-    const blkHex = Math.max(1, Number(blockCount || 1)).toString(16).padStart(64, "0");
-    const xpHex = Math.max(0, Number(totalXp || 0)).toString(16).padStart(64, "0");
-    const lvlHex = Math.max(1, Number(level || 1)).toString(16).padStart(64, "0");
-    const offsetHex = (5 * 32).toString(16).padStart(64, "0"); // 0xa0
-    const utf8Bytes = Array.from(new TextEncoder().encode(String(vaultTag || "AlchemyCraft").slice(0, 64)));
-    const lenHex = utf8Bytes.length.toString(16).padStart(64, "0");
-    const dataHex = utf8Bytes.map((b) => b.toString(16).padStart(2, "0")).join("").padEnd(64, "0");
-    return `${selector}${cleanHash}${blkHex}${xpHex}${lvlHex}${offsetHex}${lenHex}${dataHex}`;
-  }
-
   // 60-Second Free Pro Test-Drive
   async startProTestDrive60s() {
     const isRu = (this.settings.uiLanguage || "en") === "ru";
@@ -14211,7 +14077,7 @@ class AlchemyFlowPlugin extends Plugin {
       `;
       banner.querySelector(".td-buy-btn")?.addEventListener("click", () => {
         endTestDrive(false);
-        new AlchemyCraftProModal(this.app, this, "evm").open();
+        new AlchemyCraftProModal(this.app, this, "gumroad").open();
       });
       banner.querySelector(".td-stop-btn")?.addEventListener("click", () => endTestDrive(true));
     };
@@ -14828,10 +14694,10 @@ class AlchemyFlowPlugin extends Plugin {
 }
 
 class AlchemyCraftProModal extends Modal {
-  constructor(app, plugin, initialMethod = "evm") {
+  constructor(app, plugin, initialMethod = "gumroad") {
     super(app);
     this.plugin = plugin;
-    this.selectedNetwork = initialMethod === "promo" || initialMethod === "hub" ? "evm" : initialMethod;
+    this.selectedNetwork = initialMethod === "promo" || initialMethod === "hub" || !["gumroad", "cryptobot", "promo"].includes(initialMethod) ? "gumroad" : initialMethod;
     this.activeTab = initialMethod === "hub" ? "hub" : initialMethod === "promo" ? "promo" : (plugin.settings.isPro ? "hub" : "support");
     this.selectedTier = "silver";
     this.customAmount = "5";
@@ -14974,8 +14840,8 @@ class AlchemyCraftProModal extends Modal {
             ? "Введите промокод или ключ (например, ACPRO-...)"
             : "Enter Promo Code or VIP Key (e.g. ACPRO-...)"
           : isRu
-          ? "Вставьте TXID (0x...), Bybit ID или чек @CryptoBot"
-          : "Paste TXID (0x...), Bybit ID, or @CryptoBot Invoice",
+          ? "Вставьте номер счёта @CryptoBot"
+          : "Paste your @CryptoBot invoice number",
         cls: "verify-tx-input soft-input",
       });
 
@@ -15187,10 +15053,6 @@ class AlchemyCraftProModal extends Modal {
       const methods = [
         { id: "gumroad", icon: SICRAFT_SVGS.globe, label: isRu ? "Карта / PayPal (Gumroad)" : "Card / PayPal (Gumroad)" },
         { id: "cryptobot", icon: SICRAFT_SVGS.send, label: "@CryptoBot (Telegram)" },
-        { id: "evm", icon: SICRAFT_SVGS.globe, label: "Universal EVM (0x...)" },
-        { id: "bybit", icon: SICRAFT_SVGS.zap, label: "Bybit UID" },
-        { id: "solana", icon: SICRAFT_SVGS.sun, label: "Solana (USDT/USDC)" },
-        { id: "trc20", icon: SICRAFT_SVGS.shield, label: "TRON (TRC-20)" },
       ];
 
       const paymentDetailBox = bodyContainer.createDiv({ cls: "artcraft-soft-pay-detail" });
@@ -15352,67 +15214,8 @@ class AlchemyCraftProModal extends Modal {
           return;
         }
 
-        let labelText = "Universal EVM (BNB BEP20 • Arbitrum • Base • Polygon • Ethereum)";
-        let addrValue = ["[removed]", "77fc7c7563f683", "030da9d6cde7e2"].join("");
-        let noteText = isRu
-          ? "Единый 0x-адрес принимает USDT, USDC, ETH и BNB во всех сетях EVM (BEP-20, Arbitrum, Base, Polygon)."
-          : "This single 0x address accepts USDT, USDC, ETH, or BNB across BNB Chain (BEP-20), Arbitrum, Base, and Polygon.";
-
-        if (netId === "bybit") {
-          labelText = "Bybit UID (0% Fee Internal Transfer)";
-          addrValue = "[removed]";
-          noteText = isRu
-            ? "Мгновенный внутренний перевод по Bybit UID без комиссии сети."
-            : "Instant internal transfer via Bybit UID with 0% network fee.";
-        } else if (netId === "solana") {
-          labelText = "Solana Network (USDT / USDC / SOL)";
-          addrValue = "[removed]";
-          noteText = isRu ? "Сеть Solana SPL (комиссия ~$0.001)." : "Solana SPL network (~$0.001 fee).";
-        } else if (netId === "trc20") {
-          labelText = "TRON Network (USDT TRC-20)";
-          addrValue = ["[removed]MJghep", "CyPPNDZodUxWtEjs8Qjy"].join("");
-          noteText = isRu ? "Стандартный перевод USDT в сети TRON (TRC-20)." : "Standard USDT transfer on TRON (TRC-20).";
-        }
-
-        paymentDetailBox.innerHTML = `
-          <div class="soft-pay-summary-row">
-            <span class="soft-pay-tier-tag">${labelText}</span>
-            <button class="soft-amount-copy-pill" id="pro-copy-amount-btn" title="${isRu ? "Скопировать сумму" : "Copy the amount"}">
-              <span>${isRu ? "Сумма:" : "Amount:"} <strong>$${curAmount} USDT</strong></span>
-              <span class="svg-inline-icon">${SICRAFT_SVGS.copy}</span>
-            </button>
-          </div>
-          <div class="card-address-group">
-            <input type="text" readonly class="card-address-input" id="pro-addr-val" value="${addrValue}" />
-            <button class="card-copy-btn" id="pro-copy-btn">
-              <span class="svg-inline-icon">${SICRAFT_SVGS.copy}</span>
-              <span>${t("copyBtn", this.plugin)}</span>
-            </button>
-          </div>
-          <div class="soft-pay-muted-hint">${noteText}</div>
-        `;
-
-        const copyBtn = paymentDetailBox.querySelector("#pro-copy-btn");
-        if (copyBtn) {
-          copyBtn.onclick = () => {
-            navigator.clipboard.writeText(addrValue);
-            copyBtn.innerHTML = `<span class="svg-inline-icon">${SICRAFT_SVGS.check}</span><span>${t("copiedBtn", this.plugin)}</span>`;
-            setTimeout(() => {
-              copyBtn.innerHTML = `<span class="svg-inline-icon">${SICRAFT_SVGS.copy}</span><span>${t("copyBtn", this.plugin)}</span>`;
-            }, 1800);
-          };
-        }
-
-        const copyAmountBtn = paymentDetailBox.querySelector("#pro-copy-amount-btn");
-        if (copyAmountBtn) {
-          copyAmountBtn.onclick = () => {
-            navigator.clipboard.writeText(curAmount);
-            copyAmountBtn.innerHTML = `<span class="svg-inline-icon">${SICRAFT_SVGS.check}</span><strong>$${curAmount} USDT</strong>`;
-            setTimeout(() => {
-              copyAmountBtn.innerHTML = `<span>${isRu ? "Сумма:" : "Amount:"} <strong>$${curAmount} USDT</strong></span><span class="svg-inline-icon">${SICRAFT_SVGS.copy}</span>`;
-            }, 1800);
-          };
-        }
+        // an old saved choice (a direct crypto transfer, no longer offered) opens the card checkout
+        renderMethodDetail("gumroad");
       };
 
       methods.forEach((m) => {
@@ -15465,11 +15268,8 @@ class AlchemyCraftProModal extends Modal {
   //   1. a code redeemed on the server (promo codes and licences issued by the author);
   //   2. an offline licence key, or a built-in promo code (kept as SHA-256 hashes, not as text);
   //   3. a paid @CryptoBot invoice confirmed by the server, for at least the price of the chosen tier;
-  //   4. a confirmed transfer to the author's wallet: USDT on TRON (token and amount checked),
-  //      BNB Chain and Solana (recipient checked).
   // A network error is not a payment: it returns false and asks to try again.
-  // What only a server can close: a public transaction can be reused by another person, and an offline
-  // key or a promo code can be shared. See CHANGES-5.5.0.md.
+  // What only a server can close: an offline key or a promo code can be shared. See CHANGES-5.5.0.md.
   async verifyOnChain(txHash, network, expectedAmount = 0) {
     const input = (txHash || "").trim();
     const rawCode = input.toUpperCase();
@@ -15602,174 +15402,10 @@ class AlchemyCraftProModal extends Modal {
       return false;
     }
 
-    // 4. A transfer to the author's wallet
-    const TRON_WALLET = ["[removed]MJghep", "CyPPNDZodUxWtEjs8Qjy"].join("");
-    const TRON_USDT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
-    const EVM_WALLET = ["[removed]", "77fc7c7563f683", "030da9d6cde7e2"].join("").toLowerCase();
-    const SOL_WALLET = "[removed]";
-    const notToAuthor = () =>
-      say(
-        "В этой транзакции нет подтверждённого перевода на кошелёк автора.",
-        "This transaction has no confirmed transfer to the author's wallet."
-      );
-    try {
-      if (network === "trc20") {
-        if (!/^[0-9a-fA-F]{64}$/.test(input)) {
-          say("Хеш транзакции TRON состоит из 64 знаков (0-9, a-f).", "A TRON transaction hash has 64 characters (0-9, a-f).");
-          return false;
-        }
-        // TronGrid lists the token events of a confirmed transaction without an API key. requestUrl goes
-        // through Obsidian itself, so a CORS policy cannot block the check.
-        const res = await obsidianApi.requestUrl({
-          url: "https://api.trongrid.io/v1/transactions/" + input.toLowerCase() + "/events?only_confirmed=true",
-          method: "GET",
-          throw: false,
-        });
-        if (res.status >= 400) throw new Error("trongrid " + res.status);
-        let events = null;
-        try {
-          events = res.json && res.json.data;
-        } catch (e) {
-          events = null;
-        }
-        if (!Array.isArray(events)) throw new Error("trongrid: unreadable answer");
-        // the author's address in the hex form the events use
-        const TRON_WALLET_HEX = "[removed]";
-        const transfer = events.find(
-          (ev) =>
-            ev &&
-            ev.event_name === "Transfer" &&
-            ev.contract_address === TRON_USDT &&
-            ev.result &&
-            String(ev.result.to || "").toLowerCase() === TRON_WALLET_HEX
-        );
-        if (!transfer) {
-          notToAuthor();
-          return false;
-        }
-        const paid = Number(transfer.result.value || 0) / 1e6; // USDT on TRON has 6 decimals
-        if (expectedAmount && paid + 0.01 < expectedAmount) {
-          say(
-            `Переведено ${paid} USDT, а выбранный тариф стоит $${expectedAmount}. Выберите тариф по сумме оплаты.`,
-            `${paid} USDT was sent, the selected tier costs $${expectedAmount}. Pick the tier that matches the payment.`
-          );
-          return false;
-        }
-        return true;
-      }
-      if (network === "evm") {
-        if (!/^0x[0-9a-fA-F]{64}$/.test(input)) {
-          say("Хеш транзакции начинается с 0x и содержит 64 знака после него.", "A transaction hash starts with 0x followed by 64 characters.");
-          return false;
-        }
-        // BNB Chain public node. Other EVM networks are not checked automatically.
-        const rpc = await obsidianApi.requestUrl({
-          url: "https://bsc-dataseed.binance.org",
-          method: "POST",
-          contentType: "application/json",
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [input] }),
-          throw: false,
-        });
-        let r = null;
-        try {
-          r = rpc.json && rpc.json.result;
-        } catch (e) {
-          r = null;
-        }
-        if (rpc.status >= 400) throw new Error("bsc rpc " + rpc.status);
-        if (!r) {
-          say(
-            "Транзакция не найдена в BNB Chain. Автоматически проверяется только эта сеть; если платили в другой, напишите автору.",
-            "The transaction was not found on BNB Chain. Only this network is checked automatically; for another one, contact the author."
-          );
-          return false;
-        }
-        // Only USDT or USDC on BNB Chain count (both use 18 decimals there), and the amount is checked.
-        // A plain transfer to the wallet, a zero-value transfer or a spam token no longer unlocks Pro.
-        const TRANSFER_TOPIC = "[removed]";
-        const BSC_STABLES = ["[removed]", "[removed]"];
-        const walletTail = EVM_WALLET.slice(2);
-        let paidEvm = 0;
-        (r.logs || []).forEach((log) => {
-          if (!log || !log.topics || log.topics[0] !== TRANSFER_TOPIC) return;
-          if (!BSC_STABLES.includes(String(log.address || "").toLowerCase())) return;
-          if (!String(log.topics[2] || "").toLowerCase().endsWith(walletTail)) return;
-          if (String(log.topics[1] || "").toLowerCase().endsWith(walletTail)) return;
-          try {
-            paidEvm += Number(BigInt(log.data || "0x0") / 10n ** 14n) / 1e4;
-          } catch (e) {}
-        });
-        if (r.status !== "0x1" || paidEvm <= 0) {
-          notToAuthor();
-          return false;
-        }
-        if (expectedAmount && paidEvm + 0.01 < expectedAmount) {
-          say(
-            `Переведено ${paidEvm} USDT/USDC, а выбранный тариф стоит $${expectedAmount}.`,
-            `${paidEvm} USDT/USDC was sent, the selected tier costs $${expectedAmount}.`
-          );
-          return false;
-        }
-        return true;
-      }
-      if (network === "solana") {
-        if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(input)) {
-          say("Это не похоже на подпись транзакции Solana.", "This does not look like a Solana transaction signature.");
-          return false;
-        }
-        const rpc = await obsidianApi.requestUrl({
-          url: "https://api.mainnet-beta.solana.com",
-          method: "POST",
-          contentType: "application/json",
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [input, { encoding: "json", maxSupportedTransactionVersion: 0 }] }),
-          throw: false,
-        });
-        let tx = null;
-        try {
-          tx = rpc.json && rpc.json.result;
-        } catch (e) {
-          tx = null;
-        }
-        if (rpc.status >= 400) throw new Error("solana rpc " + rpc.status);
-        // The author's USDT or USDC balance must grow in this transaction; merely appearing in it is not a payment.
-        const SOL_STABLES = ["[removed]", "[removed]"];
-        if (!tx || !tx.meta || tx.meta.err !== null) {
-          notToAuthor();
-          return false;
-        }
-        const balOf = (list) => {
-          let sum = 0;
-          (list || []).forEach((b) => {
-            if (b && b.owner === SOL_WALLET && SOL_STABLES.includes(b.mint) && b.uiTokenAmount) {
-              sum += Number(b.uiTokenAmount.uiAmount || 0);
-            }
-          });
-          return sum;
-        };
-        const paidSol = Math.round((balOf(tx.meta.postTokenBalances) - balOf(tx.meta.preTokenBalances)) * 100) / 100;
-        if (paidSol <= 0) {
-          notToAuthor();
-          return false;
-        }
-        if (expectedAmount && paidSol + 0.01 < expectedAmount) {
-          say(
-            `Переведено ${paidSol} USDT/USDC, а выбранный тариф стоит $${expectedAmount}.`,
-            `${paidSol} USDT/USDC was sent, the selected tier costs $${expectedAmount}.`
-          );
-          return false;
-        }
-        return true;
-      }
-    } catch (e) {
-      console.warn("[Alchemy Craft] payment check failed", e);
-      say("Сеть проверки недоступна. Платёж не проверен, повторите позже.", "The verification network is unavailable. The payment was not checked, try again later.");
-      return false;
-    }
-
-    // Bybit transfers by UID have no public record to check.
+    // 4. Nothing else is accepted: Pro is bought through Gumroad or a @CryptoBot invoice
     say(
-      "Перевод по Bybit UID автоматически не проверяется. Напишите автору в Telegram (@StratAlchemy), он пришлёт код активации.",
-      "A Bybit UID transfer cannot be checked automatically. Message the author on Telegram (@StratAlchemy) to receive an activation code."
+      "Код не распознан. Введите ключ Gumroad, номер счёта @CryptoBot или промокод.",
+      "The code was not recognised. Enter a Gumroad licence key, a @CryptoBot invoice number or a promo code."
     );
     return false;
   }
@@ -17033,7 +16669,6 @@ class LifeRpgQuestChainModal extends Modal {
       [
         { id: "rpg", icon: "focus", label: i18n({ en: "Quests (6-OS)", ru: "Квесты (6-OS)", zh: "任务矩阵", ja: "クエスト", es: "Misiones", de: "Quests" }, this.plugin) },
         { id: "heatmap", icon: "eqMatrix", label: i18n({ en: "365 Heatmap", ru: "365-Карта", zh: "365热力图", ja: "365日マップ", es: "Mapa 365", de: "365-Heatmap" }, this.plugin) },
-        { id: "onchain", icon: "globe", label: i18n({ en: "Testnet Record ($0)", ru: "Запись в сети ($0)", zh: "智能合约 ($0)", ja: "コントラクト ($0)", es: "Contrato ($0)", de: "Smart Contract ($0)" }, this.plugin) },
         { id: "ledger", icon: "chain", label: `${i18n({ en: "SHA-256 Blocks", ru: "Блоки SHA-256", zh: "SHA-256 区块", ja: "SHA-256 ブロック", es: "Bloques SHA-256", de: "SHA-256 Blöcke" }, this.plugin)} (${chain.length})` },
         { id: "value-formula", icon: "zap", label: i18n({ en: "Value Formula", ru: "Формула ценности", zh: "价值公式", ja: "価値方程式", es: "Fórmula de Valor", de: "Wertformel" }, this.plugin) }
       ].forEach((tObj) => {
@@ -17258,128 +16893,6 @@ class LifeRpgQuestChainModal extends Modal {
             60,
             true
           );
-          render();
-        });
-      } else if (this.activeTab === "onchain") {
-        if (!this.plugin.settings.onChainConfig) {
-          this.plugin.settings.onChainConfig = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.onChainConfig));
-        }
-        const oc = this.plugin.settings.onChainConfig;
-        if (!oc.lastAnchorTx && oc.lastAnchoredTx) oc.lastAnchorTx = oc.lastAnchoredTx;
-        if (oc.isVerifiedOnChain && !oc.verifiedPatron) oc.verifiedPatron = true;
-        const rootHashHex = "0x" + String(latestBlock.hash || "").replace(/^0x/, "").padStart(64, "0").slice(0, 64);
-        const vaultTag = (rpg.oneMonthBoss || "AlchemyCraft").slice(0, 48);
-        const calldata = this.plugin.encodeAnchorCalldata(rootHashHex, chain.length, rpg.xp || 100, rpg.level || 1, vaultTag);
-
-        const networks = {
-          "base-sepolia": { name: "Base Sepolia Testnet ($0.00 Free)", chainId: "84532", rpc: "https://sepolia.base.org", explorer: "https://sepolia.basescan.org" },
-          "polygon-amoy": { name: "Polygon Amoy Testnet ($0.00 Free)", chainId: "80002", rpc: "https://rpc-amoy.polygon.technology", explorer: "https://amoy.polygonscan.com" },
-          "base-mainnet": { name: "Base Mainnet (L2 • ~$0.0004)", chainId: "8453", rpc: "https://mainnet.base.org", explorer: "https://basescan.org" },
-          "opbnb": { name: "opBNB Mainnet (L2 • ~$0.0002)", chainId: "204", rpc: "https://opbnb-mainnet-rpc.bnbchain.org", explorer: "https://opbnbscan.com" }
-        };
-        const netInfo = networks[oc.network] || networks["base-sepolia"];
-
-        body.innerHTML = `
-          <div class="artcraft-onchain-box">
-            <div class="onchain-status-banner ${oc.lastAnchorTx ? "is-anchored" : ""}">
-              <div>
-                <div class="rpg-card-kicker">AlchemyProofOfWorkRegistry.sol · Chain ID ${netInfo.chainId}</div>
-                <strong>${
-                  oc.lastAnchorTx
-                    ? `★ TX SAVED (not checked by the plugin): ${escHtml(String(oc.lastAnchorTx).slice(0, 18))}…`
-                    : i18n({
-                        en: "Zero-cost anchoring on Base Sepolia Testnet ($0.00 gas)",
-                        ru: "Бесплатная фиксация цепочки квестов в сети Base Sepolia ($0.00 газ)",
-                        zh: "在 Base Sepolia 测试网免费锚定任务链 ($0.00 Gas)",
-                        ja: "Base Sepolia テストネットで無料アンカリング ($0.00 ガス)",
-                        es: "Anclaje gratuito en Base Sepolia ($0.00 gas)",
-                        de: "Kostenlose Verankerung auf Base Sepolia ($0.00 Gas)"
-                      }, this.plugin)
-                }</strong>
-              </div>
-            </div>
-
-            <div class="artcraft-rpg-grid-2">
-              <div class="artcraft-rpg-card">
-                <div class="rpg-card-kicker">01 · ${i18n({ en: "NETWORK", ru: "СЕТЬ БЛОКЧЕЙНА", zh: "区块链网络", ja: "ネットワーク", es: "RED", de: "NETZWERK" }, this.plugin)}</div>
-                <select class="onchain-net-select">
-                  ${Object.keys(networks)
-                    .map((k) => `<option value="${k}" ${oc.network === k ? "selected" : ""}>${networks[k].name}</option>`)
-                    .join("")}
-                </select>
-                <div class="onchain-meta-lines">
-                  <div>RPC: <code>${netInfo.rpc}</code></div>
-                </div>
-              </div>
-              <div class="artcraft-rpg-card">
-                <div class="rpg-card-kicker">02 · ${i18n({ en: "CONTRACT ADDRESS", ru: "АДРЕС КОНТРАКТА", zh: "合约地址", ja: "コントラクトアドレス", es: "DIRECCIÓN DEL CONTRATO", de: "VERTRAGSADRESSE" }, this.plugin)}</div>
-                <input type="text" class="onchain-contract-input" value="${escHtml(oc.contractAddress || "")}" placeholder="0x..." />
-                <div class="onchain-meta-lines">
-                  <div>Root: <code>${rootHashHex.slice(0, 22)}…</code></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="artcraft-calldata-box">
-              <div class="rpg-card-kicker">03 · ABI CALLDATA (anchorQuestChainRoot)</div>
-              <div class="calldata-params-line"><code>["${escHtml(rootHashHex)}", ${chain.length}, ${rpg.xp || 100}, ${rpg.level || 1}, "${escHtml(vaultTag)}"]</code></div>
-              <div class="calldata-btn-row">
-                <button class="sketch-tool-btn" data-act="copy-params">${sicraftIcon('copy')} <span>${i18n({ en: "Copy Args", ru: "Скопировать аргументы", zh: "复制参数", ja: "引数をコピー", es: "Copiar argumentos", de: "Argumente kopieren" }, this.plugin)}</span></button>
-                <button class="sketch-tool-btn" data-act="copy-calldata">${sicraftIcon('copy')} <span>${i18n({ en: "Copy Calldata", ru: "Скопировать HEX Calldata", zh: "复制 Calldata", ja: "Calldataをコピー", es: "Copiar Calldata", de: "Calldata kopieren" }, this.plugin)}</span></button>
-                <button class="sketch-tool-btn" data-act="open-remix">${sicraftIcon('external')} <span>Remix IDE</span></button>
-                <button class="sketch-tool-btn" data-act="open-explorer">${sicraftIcon('globe')} <span>Explorer</span></button>
-              </div>
-            </div>
-
-            <div class="rpg-add-row">
-              <input type="text" class="onchain-tx-input" value="${escHtml(oc.lastAnchorTx || "")}" placeholder="${i18n({ en: "Paste transaction hash (0x...)...", ru: "Вставьте хеш транзакции (0x...)...", zh: "粘贴交易哈希 (0x...)...", ja: "トランザクションハッシュ (0x...)...", es: "Pegar hash de transacción (0x...)...", de: "Transaktions-Hash einfügen (0x...)..." }, this.plugin)}" />
-              <button class="rpg-add-quest-btn mod-cta" data-act="save-tx">${i18n({ en: "Save TX hash", ru: "Сохранить хеш", zh: "保存哈希", ja: "ハッシュを保存", es: "Guardar hash", de: "Hash speichern" }, this.plugin)}</button>
-            </div>
-          </div>
-        `;
-
-        body.querySelector(".onchain-net-select")?.addEventListener("change", async (e) => {
-          oc.network = e.target.value;
-          await this.plugin.saveSettings();
-          render();
-        });
-        body.querySelector(".onchain-contract-input")?.addEventListener("change", async (e) => {
-          oc.contractAddress = e.target.value.trim();
-          await this.plugin.saveSettings();
-        });
-        body.querySelector('[data-act="copy-params"]')?.addEventListener("click", () => {
-          navigator.clipboard?.writeText(`["${rootHashHex}", ${chain.length}, ${rpg.xp || 100}, ${rpg.level || 1}, ${JSON.stringify(vaultTag)}]`);
-          this.plugin.playTactileMicroFeedback("tap");
-          new Notice("Copied!");
-        });
-        body.querySelector('[data-act="copy-calldata"]')?.addEventListener("click", () => {
-          navigator.clipboard?.writeText(calldata);
-          this.plugin.playTactileMicroFeedback("tap");
-          new Notice("ABI Calldata copied!");
-        });
-        body.querySelector('[data-act="open-remix"]')?.addEventListener("click", () => openExternalUrl("https://remix.ethereum.org/"));
-        body.querySelector('[data-act="open-explorer"]')?.addEventListener("click", () => openExternalUrl(netInfo.explorer));
-        body.querySelector('[data-act="save-tx"]')?.addEventListener("click", async () => {
-          const txVal = (body.querySelector(".onchain-tx-input")?.value || "").trim();
-          // The plugin does not query the chain here. It stores the hash the user pasted, and only a
-          // well-formed one; an empty field used to be filled with a made-up hash and shown as verified.
-          if (!/^0x[0-9a-fA-F]{64}$/.test(txVal)) {
-            new Notice(
-              (this.plugin.settings.uiLanguage || "en") === "ru"
-                ? "Вставьте хеш транзакции: 0x и 64 знака."
-                : "Paste the transaction hash: 0x followed by 64 characters."
-            );
-            return;
-          }
-          const finalTx = txVal;
-          oc.lastAnchorTx = finalTx;
-          oc.lastAnchoredTx = finalTx;
-          oc.lastAnchoredHash = rootHashHex;
-          oc.lastAnchoredAt = new Date().toISOString();
-          oc.verifiedPatron = true;
-          oc.isVerifiedOnChain = true;
-          await this.plugin.saveSettings();
-          this.plugin.playTactileMicroFeedback("anchor");
           render();
         });
       } else if (this.activeTab === "ledger") {
@@ -26633,6 +26146,7 @@ Object.assign(AcrBoardModal.prototype, {
       });
     }
     if (lists) {
+      el.addClass("has-check");
       const ck = el.createSpan({ cls: "acr-check" });
       ck.setAttr("aria-label", t.lane === "done" ? this.L("Снять отметку", "Mark as not done") : this.L("Готово", "Mark as done"));
     }
@@ -27121,6 +26635,7 @@ Object.assign(AcrBoardModal.prototype, {
       this.board.querySelectorAll(".acr-lane").forEach((l) => l.toggleClass("is-over", l === laneEl));
       if (!laneEl || laneEl.hasClass("is-virtual")) {
         if (st.slot) st.slot.remove();
+        this.board.querySelectorAll(".acr-list.has-slot").forEach((l) => l.removeClass("has-slot"));
         st.lane = null;
         return;
       }
@@ -27136,6 +26651,7 @@ Object.assign(AcrBoardModal.prototype, {
       }
       const ref = before || listEl.querySelector(".acr-add-card, .acr-adder");
       if (st.slot.parentElement !== listEl || st.slot.nextSibling !== ref) listEl.insertBefore(st.slot, ref || null);
+      this.board.querySelectorAll(".acr-list").forEach((l) => l.toggleClass("has-slot", l === listEl));
       st.lane = laneEl.dataset.lane;
       st.beforeEl = before || null;
     };
@@ -27171,6 +26687,7 @@ Object.assign(AcrBoardModal.prototype, {
         console.error(err);
       }
       if (st.slot) st.slot.remove();
+      this.board.querySelectorAll(".acr-list.has-slot").forEach((l) => l.removeClass("has-slot"));
       if (changed) await this.refresh();
       else {
         el.removeClass("is-gone");
@@ -30140,8 +29657,17 @@ class AcgBuilderModal extends Modal {
     Array.from(this.stage.children).forEach((ch) => ch !== holder && ch.remove());
     holder.removeClass("is-next");
     const svg = holder.querySelector(".mermaid svg");
+    holder.querySelectorAll(".pele-zoom").forEach((z) => z.remove());
     if (svg) {
-      svg.style.maxWidth = "none";
+      // some chart renderers set max-width: 100% on the picture and set it again later; it is lifted on the element itself
+      const free = () => {
+        if (svg.style.getPropertyValue("max-width") !== "none" || svg.style.getPropertyPriority("max-width") !== "important") {
+          svg.style.setProperty("max-width", "none", "important");
+          svg.style.setProperty("max-height", "none", "important");
+        }
+      };
+      free();
+      new MutationObserver(free).observe(svg, { attributes: true, attributeFilter: ["style"] });
       this.idOf = new Map();
       // Mermaid marks a step as g.node#flowchart-ID-n; some renderers use g.pele-node[data-id]
       svg.querySelectorAll("g.node, g.pele-node").forEach((n) => {
@@ -30655,6 +30181,7 @@ class AcgShelfModal extends Modal {
       } catch (_) {}
       for (let k = 0; k < 60 && !holder.querySelector(".mermaid svg"); k++) await new Promise((r) => setTimeout(r, 50));
       const svg = holder.querySelector(".mermaid svg");
+      holder.querySelectorAll(".pele-zoom").forEach((z) => z.remove());
       if (svg) {
         svg.removeAttribute("width");
         svg.removeAttribute("height");
@@ -32166,6 +31693,70 @@ const ACG_EXAMPLES = {
   };
 }
 
+
+// =========================================================================
+// 5.28.3: SECTION TAGS. Each section of the reading view gets classes from what it holds (h1, h2, h3, hr,
+// a callout, a table) and from what the next section starts with, so the reading styles need no :has().
+// =========================================================================
+function acTagSizer(sz) {
+  const kids = Array.from(sz.children);
+  const own = kids.map((d) => {
+    if (d.tagName !== "DIV") return null;
+    const has = (q) => !!d.querySelector(":scope > " + q);
+    return { h1: has("h1"), h2: has("h2"), h3: has("h3"), hr: has("hr"), callout: has(".callout"), table: has("table") };
+  });
+  kids.forEach((d, i) => {
+    const o = own[i];
+    if (!o) return;
+    const n = kids[i + 1];
+    const no = own[i + 1] || {};
+    const set = (c, v) => d.classList.toggle(c, !!v);
+    set("ac-s-h1", o.h1);
+    set("ac-s-h2", o.h2);
+    set("ac-s-h3", o.h3);
+    set("ac-s-hr", o.hr);
+    set("ac-s-callout", o.callout);
+    set("ac-s-table", o.table);
+    set("ac-n-h3", no.h3);
+    set("ac-n-h23", no.h2 || no.h3);
+    set("ac-n-head", no.h1 || no.h2 || no.h3 || no.hr);
+    set("ac-n-footer", n && n.classList.contains("mod-footer"));
+  });
+}
+Object.assign(AlchemyFlowPlugin.prototype, {
+  setupSectionTags() {
+    const pending = new Set();
+    let raf = 0;
+    const flush = () => {
+      raf = 0;
+      pending.forEach((sz) => sz.isConnected && acTagSizer(sz));
+      pending.clear();
+    };
+    const mo = new MutationObserver((ms) => {
+      for (const m of ms) {
+        const t = m.target;
+        if (!t || t.nodeType !== 1) continue;
+        const sz = t.classList.contains("markdown-preview-sizer") ? t : t.parentElement && t.parentElement.classList.contains("markdown-preview-sizer") ? t.parentElement : null;
+        if (sz) pending.add(sz);
+      }
+      if (pending.size && !raf) raf = requestAnimationFrame(flush);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    this.register(() => mo.disconnect());
+    document.querySelectorAll(".markdown-preview-sizer").forEach(acTagSizer);
+  },
+});
+{
+  const _onload = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload.apply(this, arguments);
+    try {
+      this.setupSectionTags();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
 
 module.exports = AlchemyFlowPlugin;
 
