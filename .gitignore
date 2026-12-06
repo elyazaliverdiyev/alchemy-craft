@@ -1,5 +1,29 @@
-node_modules/
-.DS_Store
+# Only the plugin and its website live in this repository.
+# Everything is ignored by default, so a stray note, export or secret cannot be committed by accident.
+# To add a new kind of file on purpose, add a "!" line for it below.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/CONTRIBUTING.md
+!/manifest.json
+!/main.js
+!/styles.css
+!/index.html
+
+# images and video for the README and the website
+!/media/
+/media/*
+!/media/*.gif
+!/media/*.png
+!/media/*.mp4
+
+# background previews the plugin downloads in its gallery
+!/wallpapers/
+/wallpapers/*
+!/wallpapers/thumbs/
+
+# never, even inside allowed folders
 data.json
-.obsidian/
 *.log
+.DS_Store
