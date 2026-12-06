@@ -19228,6 +19228,17 @@ body.theme-dark .view-content.ac-tz-dark > .ac-tz-on {
 .acv-section-writing .acv-swatch { width: 10px; height: 10px; border-radius: 50%; }
 .ac-settings-writing { margin-bottom: 18px; }
 
+/* the caret trail: one screen-wide canvas above the page, it never takes a click */
+.ac-trail {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 41;
+}
+
 /* quote card window */
 .acq-modal { width: min(720px, 92vw); }
 .acq-preview { display: flex; justify-content: center; padding: 14px; margin-bottom: 14px; border-radius: 14px; background: var(--background-secondary); }

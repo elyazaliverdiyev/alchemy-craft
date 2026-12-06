@@ -18,6 +18,11 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.30.1
+
+- **Livelier caret trails.** The particles now live on their own across the screen instead of vanishing together when you stop typing. Sakura petals pop out, turn over in the air and drift down; ink drops fly in an arc and splash into blots with droplets; stars burst and twinkle; fireflies wander and pulse; embers rise and cool from yellow to red; snowflakes swirl, the big ones with six arms. In the dark ("lights off while typing") they glow.
+- **Fix:** switching the trail while particles were still in the air could stop the trail until a restart.
+
 ## What's new in 5.30.0
 
 - **Choose how you write.** View panel → "While you write" (and the plugin settings): the luminous caret on or off; its trail: light, sakura petals, stars, fireflies, embers, snow or ink; typing zoom off, gentle 1.5×, close 1.9× or very close 2.4×.

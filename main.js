@@ -31542,6 +31542,327 @@ class AcBeam {
   }
 }
 
+// 5.30.1: the caret trail lives on its own screen-wide canvas. Every particle has its own life and physics,
+// so petals flutter down, ink drops splash, embers rise and cool, instead of all vanishing together when
+// you stop typing. The loop runs only while something is still in the air.
+class AcTrail {
+  constructor() {
+    this.cv = document.body.createEl("canvas", { cls: "ac-trail" });
+    this.ctx = this.cv.getContext("2d");
+    this.parts = [];
+    this.raf = 0;
+    this.t = 0;
+    this.last = 0;
+    this.fit = () => {
+      const d = window.devicePixelRatio || 1;
+      this.W = window.innerWidth;
+      this.H = window.innerHeight;
+      this.cv.width = Math.round(this.W * d);
+      this.cv.height = Math.round(this.H * d);
+      this.ctx.setTransform(d, 0, 0, d, 0, 0);
+    };
+    this.fit();
+    window.addEventListener("resize", this.fit);
+  }
+  destroy() {
+    window.removeEventListener("resize", this.fit);
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.cv.remove();
+  }
+  // a few particles at the caret (x, y = its middle, h = its height on screen)
+  burst(x, y, h, n) {
+    const st = acCaretStyle();
+    const R = Math.random;
+    const k = Math.max(0.7, Math.min(2.2, h / 22));
+    const add = (p) => {
+      p.age = 0;
+      p.ph = R() * 6.283;
+      p.st = st;
+      this.parts.push(p);
+    };
+    if (st === "sakura") {
+      for (let i = 0; i < Math.max(1, Math.round(n * 0.6 + R() * 0.8)); i++)
+        add({ x: x + R() * 6, y: y + (R() - 0.5) * h * 0.5, vx: 0.3 + R() * 2, vy: -1 - R() * 1.9, s: k * (4.2 + R() * 3), rot: R() * 6.283, vr: (R() - 0.5) * 0.06, flip: R() * 6.283, vf: 0.06 + R() * 0.08, sway: 0.5 + R() * 0.6, life: 150 + R() * 110 });
+    } else if (st === "stars") {
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (R() - 0.2) * 1.9;
+        const sp = 1.8 + R() * 2.6;
+        add({ x, y, vx: Math.cos(a) * sp + 0.8, vy: Math.sin(a) * sp, s: k * (2 + R() * 2.2), rot: R() * 6.283, life: 70 + R() * 60 });
+      }
+    } else if (st === "fireflies") {
+      for (let i = 0; i < Math.max(1, Math.round(n * 0.5)); i++)
+        add({ x: x + R() * 6, y: y + (R() - 0.5) * h, vx: 0.3 + R() * 0.6, vy: -0.2 - R() * 0.4, dir: -0.4 + (R() - 0.5), sp: 0.35 + R() * 0.45, s: k * (1.6 + R() * 1.4), life: 170 + R() * 120 });
+    } else if (st === "embers") {
+      for (let i = 0; i < n; i++)
+        add({ x: x + R() * 3, y: y + (R() - 0.5) * h * 0.4, vx: -0.3 + R() * 2, vy: -0.7 - R() * 1.5, s: k * (1 + R() * 1.1), px: x, py: y, life: 70 + R() * 60 });
+    } else if (st === "snow") {
+      for (let i = 0; i < n; i++)
+        add({ x: x + R() * 8, y: y - h * (0.2 + R() * 0.6), vx: 0.2 + R() * 0.7, vy: -0.4 + R() * 0.3, s: k * (1.8 + R() * 2.6), rot: R() * 6.283, vr: (R() - 0.5) * 0.02, sway: 0.3 + R() * 0.5, life: 190 + R() * 140 });
+    } else if (st === "ink") {
+      add({ x, y, vx: 0.9 + R() * 2, vy: -1.4 - R() * 1.4, s: k * (2.2 + R() * 1.4), land: 14 + R() * 14, splat: 0, rr: 0, R: k * (6 + R() * 6), life: 130 + R() * 70 });
+    } else {
+      for (let i = 0; i < n + 1; i++)
+        add({ x: x + R() * 3, y: y + (R() - 0.5) * h * 0.6, vx: 0.6 + R() * 2.2, vy: (R() - 0.6) * 0.9, s: k * (1 + R() * 1.4), life: 70 + R() * 60 });
+    }
+    if (this.parts.length > 180) this.parts.splice(0, this.parts.length - 180);
+    if (!this.raf) {
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(this.loop);
+    }
+  }
+  loop = (now) => {
+    try {
+      this.step(now);
+    } catch (e) {
+      console.error(e);
+      this.parts = [];
+      this.fit(); // a fresh canvas state if a frame broke halfway through a save()/restore()
+    }
+    this.raf = this.parts.length ? requestAnimationFrame(this.loop) : 0;
+    if (!this.raf) this.ctx.clearRect(0, 0, this.W, this.H);
+  };
+  step(now) {
+    const k = Math.min(3, Math.max(0.25, (now - this.last) / 16.667));
+    this.last = now;
+    this.t += k;
+    const c = this.ctx;
+    c.clearRect(0, 0, this.W, this.H);
+    const dark = acDark();
+    const R = Math.random;
+    const born = [];
+    let alive = 0;
+    for (let i = 0; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      const st = p.st;
+      p.age += k;
+      const u = p.age / p.life;
+      if (u >= 1 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      // soft in, long soft out
+      const a = Math.min(1, p.age / 6) * (u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4);
+      this.parts[alive++] = p;
+      c.globalCompositeOperation = dark && st !== "ink" ? "lighter" : "source-over";
+      if (st === "sakura") {
+        p.vy += 0.032 * k;
+        p.vx += Math.sin(this.t * 0.035 + p.ph) * 0.018 * p.sway * k;
+        p.vx *= Math.pow(0.985, k);
+        p.vy = Math.min(p.vy, 0.9 + p.sway * 0.4) * Math.pow(0.995, k);
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        p.rot += p.vr * k + Math.sin(p.flip) * 0.01;
+        p.flip += p.vf * k;
+        const s = p.s;
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.rot);
+        // the petal turns over as it falls
+        c.scale(0.25 + 0.75 * Math.abs(Math.cos(p.flip)), 1);
+        if (dark) {
+          c.globalAlpha = a * 0.13;
+          c.fillStyle = "#FF8FB8";
+          c.beginPath();
+          c.arc(0, 0, s * 1.5, 0, 6.283);
+          c.fill();
+          c.globalCompositeOperation = "source-over";
+        }
+        const g = c.createLinearGradient(0, s, 0, -s);
+        g.addColorStop(0, dark ? "#FFF0F5" : "#FFE6EF");
+        g.addColorStop(1, dark ? "#FF9EC2" : "#F07AA6");
+        c.globalAlpha = a * 0.95;
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(0, s);
+        c.bezierCurveTo(s * 0.95, s * 0.55, s * 0.85, -s * 0.55, s * 0.28, -s);
+        c.lineTo(0, -s * 0.74);
+        c.lineTo(-s * 0.28, -s);
+        c.bezierCurveTo(-s * 0.85, -s * 0.55, -s * 0.95, s * 0.55, 0, s);
+        c.fill();
+        c.globalAlpha = a * 0.35;
+        c.strokeStyle = dark ? "#FFFFFF" : "#E2588E";
+        c.lineWidth = Math.max(0.5, s * 0.08);
+        c.beginPath();
+        c.moveTo(0, s * 0.8);
+        c.lineTo(0, -s * 0.5);
+        c.stroke();
+        c.restore();
+      } else if (st === "stars") {
+        p.vx *= Math.pow(0.965, k);
+        p.vy = p.vy * Math.pow(0.965, k) + 0.01 * k;
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        p.rot += 0.01 * k;
+        const tw = 0.6 + 0.4 * Math.sin(p.age * 0.32 + p.ph);
+        const s = p.s * tw;
+        const glow = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 2.6);
+        glow.addColorStop(0, dark ? "rgba(255,226,140,0.28)" : "rgba(245,190,40,0.22)");
+        glow.addColorStop(1, "rgba(255,210,90,0)");
+        c.globalAlpha = a;
+        c.fillStyle = glow;
+        c.beginPath();
+        c.arc(p.x, p.y, s * 2.6, 0, 6.283);
+        c.fill();
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.rot);
+        c.fillStyle = dark ? "#FFF6D6" : "#E0A100";
+        c.beginPath();
+        for (let j = 0; j < 4; j++) {
+          const ang = (j * Math.PI) / 2;
+          const long = s * (2.2 + tw);
+          c.lineTo(Math.cos(ang) * long, Math.sin(ang) * long);
+          c.lineTo(Math.cos(ang + Math.PI / 4) * s * 0.42, Math.sin(ang + Math.PI / 4) * s * 0.42);
+        }
+        c.closePath();
+        c.fill();
+        c.restore();
+      } else if (st === "fireflies") {
+        // a firefly wanders: its heading drifts a little every frame
+        p.dir += (R() - 0.5) * 0.22 * k;
+        p.vx += (Math.cos(p.dir) * p.sp - p.vx) * 0.05 * k;
+        p.vy += (Math.sin(p.dir) * p.sp - 0.12 - p.vy) * 0.05 * k;
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        const pulse = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(p.age * 0.09 + p.ph), 2);
+        const r = p.s * 5;
+        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, dark ? "rgba(230,255,150,0.95)" : "rgba(140,190,20,0.85)");
+        g.addColorStop(0.25, dark ? "rgba(190,240,90,0.45)" : "rgba(150,200,40,0.35)");
+        g.addColorStop(1, "rgba(160,220,60,0)");
+        c.globalAlpha = a * pulse;
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(p.x, p.y, r, 0, 6.283);
+        c.fill();
+      } else if (st === "embers") {
+        p.px = p.x;
+        p.py = p.y;
+        p.vy -= 0.01 * k;
+        p.vx += (R() - 0.5) * 0.14 * k;
+        p.vx *= Math.pow(0.97, k);
+        p.vy *= Math.pow(0.985, k);
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        const col = u < 0.3 ? "255,236,170" : u < 0.65 ? "255,150,60" : "220,70,40";
+        const flick = 0.75 + 0.25 * Math.sin(p.age * 0.9 + p.ph);
+        c.globalAlpha = a * flick;
+        c.strokeStyle = "rgba(" + col + ",1)";
+        c.lineWidth = p.s;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(p.px - p.vx * 2.5, p.py - p.vy * 2.5);
+        c.lineTo(p.x, p.y);
+        c.stroke();
+        c.globalAlpha = a * flick * 0.16;
+        c.fillStyle = "rgba(" + col + ",1)";
+        c.beginPath();
+        c.arc(p.x, p.y, p.s * 1.7, 0, 6.283);
+        c.fill();
+      } else if (st === "snow") {
+        p.vy = Math.min(p.vy + 0.012 * k, 0.45 + p.s * 0.12);
+        p.vx = p.vx * Math.pow(0.99, k) + Math.sin(this.t * 0.03 + p.ph) * 0.012 * p.sway * k;
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        p.rot += p.vr * k;
+        c.globalAlpha = a * 0.95;
+        if (p.s > 2.6) {
+          // a bigger flake shows its six arms
+          c.save();
+          c.translate(p.x, p.y);
+          c.rotate(p.rot);
+          c.strokeStyle = dark ? "#F4FAFF" : "#6FB6EA";
+          c.lineWidth = Math.max(0.7, p.s * 0.22);
+          c.lineCap = "round";
+          c.beginPath();
+          for (let j = 0; j < 6; j++) {
+            const ang = (j * Math.PI) / 3;
+            const ex = Math.cos(ang) * p.s * 1.6;
+            const ey = Math.sin(ang) * p.s * 1.6;
+            c.moveTo(0, 0);
+            c.lineTo(ex, ey);
+            c.moveTo(ex * 0.6 + Math.cos(ang + 0.7) * p.s * 0.5, ey * 0.6 + Math.sin(ang + 0.7) * p.s * 0.5);
+            c.lineTo(ex * 0.6, ey * 0.6);
+            c.lineTo(ex * 0.6 + Math.cos(ang - 0.7) * p.s * 0.5, ey * 0.6 + Math.sin(ang - 0.7) * p.s * 0.5);
+          }
+          c.stroke();
+          c.restore();
+        } else {
+          const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.s * 1.6);
+          g.addColorStop(0, dark ? "rgba(255,255,255,1)" : "rgba(120,185,235,0.95)");
+          g.addColorStop(0.45, dark ? "rgba(255,255,255,0.85)" : "rgba(120,185,235,0.8)");
+          g.addColorStop(1, dark ? "rgba(220,240,255,0)" : "rgba(140,200,245,0)");
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(p.x, p.y, p.s * 1.6, 0, 6.283);
+          c.fill();
+        }
+      } else if (st === "ink") {
+        const col = dark ? "226,218,255" : "40,33,62";
+        if (!p.splat) {
+          p.vy += 0.16 * k;
+          p.x += p.vx * k;
+          p.y += p.vy * k;
+          c.globalAlpha = Math.min(1, a) * 0.9;
+          c.fillStyle = "rgba(" + col + ",1)";
+          c.beginPath();
+          c.ellipse(p.x, p.y, p.s, p.s * (1 + Math.min(1.2, Math.abs(p.vy) * 0.3)), Math.atan2(p.vy, p.vx) - Math.PI / 2, 0, 6.283);
+          c.fill();
+          if (p.age >= p.land) {
+            // the drop lands: a blot spreads and a few droplets jump out
+            p.splat = p.age;
+            p.blob = Array.from({ length: 7 }, () => 0.75 + R() * 0.45);
+            for (let j = 0; j < 4; j++)
+              born.push({ st: "ink", x: p.x, y: p.y, vx: (R() - 0.3) * 2.6, vy: -0.7 - R() * 1.4, s: p.s * (0.3 + R() * 0.3), land: 6 + R() * 9, splat: 0, R: p.s * (1 + R() * 1.1), life: 70 + R() * 40, age: 0, ph: R() * 6.283 });
+          }
+        } else {
+          const g2 = Math.min(1, (p.age - p.splat) / 18);
+          const e = 1 - Math.pow(1 - g2, 3);
+          const r = p.R * e;
+          c.globalAlpha = a * 0.75;
+          c.fillStyle = "rgba(" + col + ",1)";
+          c.beginPath();
+          // an uneven blot, not a perfect circle
+          const n = p.blob.length;
+          for (let j = 0; j <= n; j++) {
+            const ang = (j / n) * 6.283 + p.ph;
+            const rr = r * p.blob[j % n];
+            const px = p.x + Math.cos(ang) * rr;
+            const py = p.y + Math.sin(ang) * rr * 0.8;
+            if (j === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+          }
+          c.closePath();
+          c.fill();
+          if (dark) {
+            c.globalCompositeOperation = "lighter";
+            c.globalAlpha = a * 0.25;
+            c.beginPath();
+            c.arc(p.x, p.y, r * 1.8, 0, 6.283);
+            c.fill();
+          }
+        }
+      } else {
+        p.vx *= Math.pow(0.975, k);
+        p.vy = p.vy * Math.pow(0.97, k) - 0.004 * k;
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        const r = p.s * 3;
+        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, dark ? "rgba(246,244,255,1)" : "rgba(108,92,231,0.95)");
+        g.addColorStop(0.35, dark ? "rgba(214,206,255,0.7)" : "rgba(124,108,242,0.55)");
+        g.addColorStop(1, dark ? "rgba(180,165,255,0)" : "rgba(124,108,242,0)");
+        c.globalAlpha = a * (0.6 + 0.4 * Math.sin(p.age * 0.2 + p.ph));
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(p.x, p.y, r, 0, 6.283);
+        c.fill();
+      }
+    }
+    this.parts.length = alive;
+    born.forEach((b) => this.parts.push(b));
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+  }
+}
+
 Object.assign(AlchemyFlowPlugin.prototype, {
   // ---------- the caret in the editor ----------
   setupGlowCaret() {
@@ -31554,6 +31875,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
     const beam = new AcBeam(document.body, true);
     this.register(() => beam.el.remove());
+    const trail = new AcTrail();
+    this.register(() => trail.destroy());
+    let pending = 0;
     let raf = 0;
     const loop = () => {
       beam.energy *= 0.968;
@@ -31562,17 +31886,21 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       try {
         const mv = this.app.workspace.getActiveViewOfType(require("obsidian").MarkdownView);
         const cm = mv && mv.editor && mv.editor.cm;
-        if (cm && cm.hasFocus) {
+        if (cm && (cm.hasFocus || cm.contentDOM.contains(document.activeElement))) {
           const c = cm.coordsAtPos(cm.state.selection.main.head);
           if (c) rect = { left: c.left, top: c.top, height: c.bottom - c.top };
         }
       } catch (_) {}
       const cur = rect;
+      if (cur && pending) {
+        // the particles are born at the caret and then live on their own
+        trail.burst(cur.left, cur.top + cur.height / 2, cur.height || 18, pending);
+        pending = 0;
+      }
       if (!cur || beam.energy < 0.02) {
         beam.el.style.opacity = "0";
         if (beam.energy < 0.02) {
           raf = 0;
-          beam.parts = [];
           return;
         }
       } else {
@@ -31581,7 +31909,6 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         beam.size(h);
         beam.el.style.transform = `translate(${Math.round(r.left - 1)}px, ${Math.round(r.top + r.height / 2 - beam.H / 2)}px)`;
         beam.el.style.opacity = Math.min(1, beam.energy).toFixed(3);
-        beam.draw();
       }
       raf = requestAnimationFrame(loop);
     };
@@ -31593,7 +31920,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         if (!e.target || !e.target.closest || !e.target.closest(".cm-editor")) return;
         if (e.key.length > 1 && !["Backspace", "Delete", "Enter", "Tab"].includes(e.key)) return;
         beam.energy = Math.min(1.25, beam.energy + 0.32);
-        beam.kick(e.key === " " ? 4 : 2);
+        pending += e.key === " " || e.key === "Enter" ? 3 : 2;
         if (!raf) raf = requestAnimationFrame(loop);
       },
       true
