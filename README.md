@@ -18,6 +18,14 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.32.1
+
+- **Flow is on from the first start.** New users see the plugin's reading look right away (if you switched it off, it stays off).
+- **Quick sketch:** a solid sheet (no more drawing over a see-through page), Ctrl + wheel zooms at the mouse, the wheel or Space + drag moves the sheet, Ctrl+0 resets; the sheet follows the window and the sidebars when they change.
+- **Reading view too:** right-click a paragraph for Sketch / Flowchart / Whiteboard here; it goes right after that block.
+- **Fix:** flowcharts were hidden inside a code window in the editor; their buttons no longer cover the chart.
+- **The fox's light blade:** the ray is brighter and stops at the edge of the lamp's light, so the two lights no longer pile up.
+
 ## What's new in 5.32.0
 
 - **Quick sketch.** Right-click in a note → "Sketch here", the Focus tools, or the "Quick sketch" command: a big sheet opens right over the note with a small toolbar (pen with pressure, marker, line, arrow, rectangle, ellipse, eraser, colours, sizes, undo / redo). Ctrl+Enter puts the drawing where the cursor was, cropped to what you drew, as a picture of its own. Esc closes and keeps the drawing for next time.

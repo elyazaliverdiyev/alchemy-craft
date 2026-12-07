@@ -19680,16 +19680,19 @@ canvas.ac-fox-blade { position: fixed; left: 0; top: 0; width: 100vw; height: 10
 .modal.artcraft-view-modal button.acv-blade-dot.is-on { box-shadow: 0 0 0 2px var(--text-normal), 0 0 12px 0 var(--c); }
 
 /* ---------- 5.32: quick sketch over the note ---------- */
-.ac-qs { position: fixed; inset: 0; z-index: 10001; background: rgba(15, 14, 12, 0.18); animation: ac-qs-in 0.16s ease both; }
+.ac-qs { position: fixed; inset: 0; z-index: 10001; background: rgba(15, 14, 12, 0.42); animation: ac-qs-in 0.16s ease both; }
 @keyframes ac-qs-in { from { opacity: 0; } }
 .ac-qs-board {
   position: fixed; border-radius: 18px; overflow: hidden; cursor: crosshair;
-  background: rgba(255, 255, 255, 0.72); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 30px 80px -30px rgba(0, 0, 0, 0.5);
+  background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 30px 80px -30px rgba(0, 0, 0, 0.5);
 }
-body.theme-dark .ac-qs-board, body[data-ac-pg-theme="dark"] .ac-qs-board { background: rgba(28, 29, 33, 0.78); }
+body.theme-dark .ac-qs-board, body[data-ac-pg-theme="dark"] .ac-qs-board { background: #1E1F23; }
 .ac-qs-board.is-bg-paper { background: #FCFAF5; }
 .ac-qs-board.is-bg-dots { background: radial-gradient(#D4D4D8 1px, transparent 1.3px) 0 0 / 20px 20px, #FFFFFF; }
 .ac-qs-board.is-erasing { cursor: cell; }
+.ac-qs-board.is-grab { cursor: grab; }
+.ac-qs-board.is-panning { cursor: grabbing; }
+button.ac-qs-zoom { min-width: 52px; font-variant-numeric: tabular-nums; }
 .ac-qs-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .ac-qs-bar {
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2; cursor: default;
@@ -19721,3 +19724,5 @@ button.ac-embed-open {
 }
 .internal-embed:hover > button.ac-embed-open { opacity: 1; }
 .cm-preview-code-block.acg-host { position: relative; }
+/* the walk-through / edit buttons sit in the corner, off the chart */
+.acg-host > .acg-bar:not(#ac-i) { left: auto; right: 8px; }

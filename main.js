@@ -30,6 +30,7 @@ const NOTE_STYLE_LABELS = {
 };
 
 const DEFAULT_SETTINGS = {
+  readingFlow: true, // 5.32.1: Flow is on from the first start
   uiLanguage: "en", // "en" | "ru" | "zh" | "ja" | "es" | "de" (auto-detected on first load from Obsidian language)
   artcraftTheme: true,
   headerTagText: "STRATALCHEMY // KNOWLEDGE BRIEF",
@@ -10367,6 +10368,7 @@ class AlchemyFlowPlugin extends Plugin {
       if (pre.dataset.artcraftIdeEnhanced === "true") return;
       const codeEl = pre.querySelector("code");
       if (!codeEl) return;
+      if (codeEl.classList.contains("language-mermaid") || pre.closest(".cm-lang-mermaid, .block-language-mermaid")) return;
 
       pre.dataset.artcraftIdeEnhanced = "true";
       pre.classList.add("artcraft-ide-code-window");
@@ -32957,37 +32959,50 @@ class AcFoxBlade {
     const fast = this.play || Math.abs(this.va) > 0.03;
     if (!fast) this.trail.length = Math.min(this.trail.length, 1);
     else busy = true;
-    // the ray: from the tip to the lit spot, only with the lamp on
+    // the ray: from the tip to the edge of the lit spot, only with the lamp on. It stops where the lamp's
+    // own light begins, so the two lights never pile up on each other.
     if (this.lampOn() && this.len > 0.6) {
-      const R = (this.p.settings.lampRadius || 310) * 0.3;
+      const spot = (this.p.settings.lampRadius || 310) * 0.55;
       const dx = this.mx - tipX;
       const dy = this.my - tipY;
       const dist = Math.hypot(dx, dy) || 1;
-      const nx = -dy / dist;
-      const ny = dx / dist;
-      c.save();
-      c.globalCompositeOperation = "lighter";
-      const g = c.createLinearGradient(tipX, tipY, this.mx, this.my);
-      g.addColorStop(0, this.rgba(col, 0.26));
-      g.addColorStop(0.35, this.rgba(col, 0.09));
-      g.addColorStop(1, this.rgba(col, 0.025));
-      c.fillStyle = g;
-      c.beginPath();
-      c.moveTo(tipX + nx * 2.5 * s, tipY + ny * 2.5 * s);
-      c.lineTo(this.mx + nx * R, this.my + ny * R);
-      c.lineTo(this.mx - nx * R, this.my - ny * R);
-      c.lineTo(tipX - nx * 2.5 * s, tipY - ny * 2.5 * s);
-      c.closePath();
-      c.fill();
-      // the spot itself takes the blade's colour
-      const sg = c.createRadialGradient(this.mx, this.my, 0, this.mx, this.my, R * 1.15);
-      sg.addColorStop(0, this.rgba(col, 0.12));
-      sg.addColorStop(1, this.rgba(col, 0));
-      c.fillStyle = sg;
-      c.beginPath();
-      c.arc(this.mx, this.my, R * 1.15, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
+      const reach = dist - spot;
+      if (reach > 24) {
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const ex = tipX + ux * reach;
+        const ey = tipY + uy * reach;
+        const nx = -uy;
+        const ny = ux;
+        const R = spot * 0.75;
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        const g = c.createLinearGradient(tipX, tipY, ex, ey);
+        g.addColorStop(0, this.rgba(col, 0.5));
+        g.addColorStop(0.25, this.rgba(col, 0.24));
+        g.addColorStop(0.8, this.rgba(col, 0.1));
+        g.addColorStop(1, this.rgba(col, 0));
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(tipX + nx * 2 * s, tipY + ny * 2 * s);
+        c.lineTo(ex + nx * R, ey + ny * R);
+        c.lineTo(ex - nx * R, ey - ny * R);
+        c.lineTo(tipX - nx * 2 * s, tipY - ny * 2 * s);
+        c.closePath();
+        c.fill();
+        // a bright core along the middle of the ray
+        const g2 = c.createLinearGradient(tipX, tipY, ex, ey);
+        g2.addColorStop(0, this.rgba(col, 0.55));
+        g2.addColorStop(1, this.rgba(col, 0));
+        c.strokeStyle = g2;
+        c.lineWidth = 2.2 * s;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(tipX, tipY);
+        c.lineTo(ex, ey);
+        c.stroke();
+        c.restore();
+      }
     }
     // trail ghosts, oldest first
     for (let i = this.trail.length - 1; i >= 1; i--) this.drawBlade(c, pv, this.trail[i].a, L, s, col, 0.28 * (1 - i / this.trail.length), false);
@@ -33223,6 +33238,10 @@ class AcQuickSketch {
     this.size = (d && d.size) || 3;
     this.bg = plugin.settings.qsBg || "none";
     this.cur = null;
+    // the view: Ctrl + wheel zooms at the mouse, the wheel or the middle button (or Space + drag) moves the sheet
+    this.zoom = (d && d.zoom) || 1;
+    this.ox = (d && d.ox) || 0;
+    this.oy = (d && d.oy) || 0;
     this.build();
   }
   L(a, b) {
@@ -33279,6 +33298,15 @@ class AcQuickSketch {
     };
     act("undo-2", this.L("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)"), () => this.undo());
     act("redo-2", this.L("Вернуть (Ctrl+Y)", "Redo (Ctrl+Y)"), () => this.redoIt());
+    this.zoomBtn = bar.createEl("button", { cls: "ac-qs-bgbtn ac-qs-zoom" });
+    this.zoomBtn.setAttr("aria-label", this.L("Масштаб: Ctrl + колесо. Клик — 100%", "Zoom: Ctrl + wheel. Click: 100%"));
+    this.zoomBtn.onclick = () => {
+      this.zoom = 1;
+      this.ox = 0;
+      this.oy = 0;
+      this.paint();
+      this.paintBar();
+    };
     act("trash-2", this.L("Очистить", "Clear"), () => {
       if (!this.shapes.length) return;
       this.redo = [{ clear: this.shapes }];
@@ -33298,7 +33326,10 @@ class AcQuickSketch {
     const foot = this.board.createDiv({ cls: "ac-qs-foot" });
     foot.createSpan({
       cls: "ac-qs-hint",
-      text: this.L("Shift — ровная линия · Ctrl+Z — отменить · Esc — закрыть, рисунок сохранится", "Shift: straight · Ctrl+Z: undo · Esc: close, the drawing is kept"),
+      text: this.L(
+        "Shift — ровная линия · Ctrl + колесо — масштаб · колесо или пробел + мышь — двигать лист · Esc — закрыть, рисунок сохранится",
+        "Shift: straight · Ctrl + wheel: zoom · wheel or Space + drag: move the sheet · Esc: close, the drawing is kept"
+      ),
     });
     const cancel = foot.createEl("button", { cls: "ac-qs-cancel", text: this.L("Закрыть", "Close") });
     cancel.onclick = () => this.close(true);
@@ -33310,14 +33341,20 @@ class AcQuickSketch {
     this.paint();
     this.bind();
   }
+  place() {
+    const r = this.view.contentEl.getBoundingClientRect();
+    const m = 14;
+    if (r.width < 60 || r.height < 60) return;
+    Object.assign(this.board.style, { left: r.left + m + "px", top: r.top + m + "px", width: r.width - 2 * m + "px", height: r.height - 2 * m + "px" });
+  }
   fit() {
     const d = window.devicePixelRatio || 1;
     const r = this.board.getBoundingClientRect();
+    this.d = d;
     this.W = r.width;
     this.H = r.height;
-    this.cv.width = Math.round(r.width * d);
-    this.cv.height = Math.round(r.height * d);
-    this.ctx.setTransform(d, 0, 0, d, 0, 0);
+    this.cv.width = Math.max(1, Math.round(r.width * d));
+    this.cv.height = Math.max(1, Math.round(r.height * d));
   }
   setTool(id) {
     this.tool = id;
@@ -33330,15 +33367,47 @@ class AcQuickSketch {
     const names = { none: this.L("Фон: прозрачный", "Background: none"), paper: this.L("Фон: бумага", "Background: paper"), dots: this.L("Фон: точки", "Background: dots") };
     this.bgBtn.setText(names[this.bg]);
     this.board.toggleClass("is-erasing", this.tool === "eraser");
+    if (this.zoomBtn) this.zoomBtn.setText(Math.round(this.zoom * 100) + "%");
     this.okBtn && this.okBtn.toggleClass("is-empty", !this.shapes.length);
   }
   pt(e) {
     const r = this.cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top, w: e.pointerType === "pen" && e.pressure ? 0.4 + e.pressure * 1.2 : 1 };
+    return {
+      x: (e.clientX - r.left - this.ox) / this.zoom,
+      y: (e.clientY - r.top - this.oy) / this.zoom,
+      w: e.pointerType === "pen" && e.pressure ? 0.4 + e.pressure * 1.2 : 1,
+    };
   }
   bind() {
     let down = false;
+    let pan = null;
+    let space = false;
+    this.cv.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const r = this.cv.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) {
+        const mx = e.clientX - r.left;
+        const my = e.clientY - r.top;
+        const z = Math.max(0.25, Math.min(4, this.zoom * Math.exp(-e.deltaY * 0.0025)));
+        // keep the point under the mouse where it is
+        this.ox = mx - ((mx - this.ox) / this.zoom) * z;
+        this.oy = my - ((my - this.oy) / this.zoom) * z;
+        this.zoom = z;
+      } else {
+        this.ox -= e.shiftKey ? e.deltaY : e.deltaX;
+        this.oy -= e.shiftKey ? 0 : e.deltaY;
+      }
+      this.paint();
+      this.paintBar();
+    }, { passive: false });
     this.cv.addEventListener("pointerdown", (e) => {
+      if (e.button === 1 || (e.button === 0 && space)) {
+        e.preventDefault();
+        pan = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy };
+        this.cv.setPointerCapture(e.pointerId);
+        this.board.addClass("is-panning");
+        return;
+      }
       if (e.button !== 0) return;
       down = true;
       this.cv.setPointerCapture(e.pointerId);
@@ -33349,6 +33418,12 @@ class AcQuickSketch {
       this.paint();
     });
     this.cv.addEventListener("pointermove", (e) => {
+      if (pan) {
+        this.ox = pan.ox + e.clientX - pan.x;
+        this.oy = pan.oy + e.clientY - pan.y;
+        this.paint();
+        return;
+      }
       if (!down) return;
       const q = this.pt(e);
       if (this.tool === "eraser") return this.eraseAt(q);
@@ -33364,6 +33439,11 @@ class AcQuickSketch {
       this.paint();
     });
     const up = () => {
+      if (pan) {
+        pan = null;
+        this.board.removeClass("is-panning");
+        return;
+      }
       if (!down) return;
       down = false;
       if (this.cur) {
@@ -33384,8 +33464,37 @@ class AcQuickSketch {
     };
     this.cv.addEventListener("pointerup", up);
     this.cv.addEventListener("pointercancel", up);
+    this.onKeyUp = (e) => {
+      if (e.code === "Space") {
+        space = false;
+        this.board.removeClass("is-grab");
+      }
+    };
+    window.addEventListener("keyup", this.onKeyUp, true);
     this.onKey = (e) => {
       const mod = e.ctrlKey || e.metaKey;
+      if (e.code === "Space") {
+        e.preventDefault();
+        space = true;
+        this.board.addClass("is-grab");
+        return;
+      }
+      if (mod && (e.key === "0" || e.key === "=" || e.key === "-")) {
+        e.preventDefault();
+        if (e.key === "0") {
+          this.zoom = 1;
+          this.ox = 0;
+          this.oy = 0;
+        } else {
+          const z = Math.max(0.25, Math.min(4, this.zoom * (e.key === "-" ? 0.8 : 1.25)));
+          this.ox = this.W / 2 - ((this.W / 2 - this.ox) / this.zoom) * z;
+          this.oy = this.H / 2 - ((this.H / 2 - this.oy) / this.zoom) * z;
+          this.zoom = z;
+        }
+        this.paint();
+        this.paintBar();
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -33412,14 +33521,23 @@ class AcQuickSketch {
       }
     };
     window.addEventListener("keydown", this.onKey, true);
+    // the window, the sidebars or Obsidian's zoom change the room: the sheet follows, the drawing stays put
+    let rq = 0;
     this.onResize = () => {
-      const r = this.view.contentEl.getBoundingClientRect();
-      const m = 14;
-      Object.assign(this.board.style, { left: r.left + m + "px", top: r.top + m + "px", width: r.width - 2 * m + "px", height: r.height - 2 * m + "px" });
-      this.fit();
-      this.paint();
+      if (rq) return;
+      rq = requestAnimationFrame(() => {
+        rq = 0;
+        if (!this.el.isConnected) return;
+        this.place();
+        this.fit();
+        this.paint();
+      });
     };
     window.addEventListener("resize", this.onResize);
+    if (window.ResizeObserver) {
+      this.ro = new ResizeObserver(this.onResize);
+      this.ro.observe(this.view.contentEl);
+    }
   }
   eraseAt(q) {
     const hit = (s) => {
@@ -33427,7 +33545,7 @@ class AcQuickSketch {
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i];
         const b = pts[i + 1] || a;
-        if (this.segDist(q, a, b) < s.size / 2 + 8) return true;
+        if (this.segDist(q, a, b) < s.size / 2 + 8 / this.zoom) return true;
       }
       return false;
     };
@@ -33535,7 +33653,10 @@ class AcQuickSketch {
   }
   paint() {
     const c = this.ctx;
-    c.clearRect(0, 0, this.W, this.H);
+    const d = this.d || 1;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, this.cv.width, this.cv.height);
+    c.setTransform(d * this.zoom, 0, 0, d * this.zoom, d * this.ox, d * this.oy);
     this.shapes.forEach((s) => this.drawShape(c, s));
     if (this.cur) {
       const s = this.cur.free && this.cur.straight ? { ...this.cur, pts: [this.cur.pts[0], this.cur.b] } : this.cur;
@@ -33604,15 +33725,17 @@ class AcQuickSketch {
       const gen = this.p.app.fileManager.generateMarkdownLink(img, this.file.path);
       if (gen && gen.startsWith("![[") && gen.endsWith("]]")) link = gen.slice(0, -2) + "|" + Math.min(w, 720) + "]]";
     } catch (e) {}
-    await this.p.acInsertAtCursor(this.view, this.cursor, link);
+    await this.p.acInsertAtCursor(this.view, this.cursor, link, this.afterLine);
     this.p._qsDraft = null;
     this.close(false);
     new Notice(this.L("Рисунок вставлен", "Drawing inserted"));
   }
   close(keep) {
-    if (keep && this.shapes.length) this.p._qsDraft = { file: this.file.path, shapes: this.shapes, tool: this.tool, color: this.color, size: this.size };
+    if (keep && this.shapes.length) this.p._qsDraft = { file: this.file.path, shapes: this.shapes, tool: this.tool, color: this.color, size: this.size, zoom: this.zoom, ox: this.ox, oy: this.oy };
     window.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("keyup", this.onKeyUp, true);
     window.removeEventListener("resize", this.onResize);
+    if (this.ro) this.ro.disconnect();
     this.el.remove();
     if (this.p._qs === this) this.p._qs = null;
     try {
@@ -33627,8 +33750,22 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     return this.app.workspace.getActiveViewOfType(MarkdownView);
   },
   // puts text on its own lines at the cursor (live preview / source), or at the end in reading view
-  async acInsertAtCursor(view, cursor, text) {
+  async acInsertAtCursor(view, cursor, text, afterLine) {
     const ed = view && view.editor;
+    if (Number.isFinite(afterLine) && view.getMode && view.getMode() === "preview") {
+      // reading view: right after the block that was right-clicked
+      await this.app.vault.process(view.file, (t) => {
+        const lines = t.split("\n");
+        const at = Math.min(lines.length, afterLine + 1);
+        const add = [];
+        if (at > 0 && lines[at - 1].trim()) add.push("");
+        add.push(text);
+        if (at < lines.length && lines[at].trim()) add.push("");
+        lines.splice(at, 0, ...add);
+        return lines.join("\n");
+      });
+      return true;
+    }
     if (ed && view.getMode && view.getMode() === "source") {
       let pos = cursor || ed.getCursor("to");
       const line = ed.getLine(pos.line) || "";
@@ -33651,7 +33788,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     await this.app.vault.process(view.file, (t) => t.replace(/\s*$/, "") + "\n\n" + text + "\n");
     return true;
   },
-  openQuickSketch() {
+  openQuickSketch(afterLine) {
     const view = this.acActiveMarkdown();
     if (!view || !view.file) {
       new Notice(this.isRuUi() ? "Откройте заметку, чтобы рисовать в ней" : "Open a note to draw in it");
@@ -33659,17 +33796,18 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     }
     if (this._qs) this._qs.close(true);
     this._qs = new AcQuickSketch(this, view);
+    this._qs.afterLine = afterLine;
   },
-  async insertAlgorithmHere() {
+  async insertAlgorithmHere(afterLine) {
     const ru = this.isRuUi();
     if (this.pgNeedPro(ru ? "Схема прямо в заметке" : "A flowchart right in the note")) return;
     const view = this.acActiveMarkdown();
     if (!view || !view.file) return new Notice(ru ? "Откройте заметку" : "Open a note");
     const code = 'flowchart TD\n    n1(["' + (ru ? "Начало: что случилось?" : "Start: what happened?") + '"])';
-    await this.acInsertAtCursor(view, null, "```mermaid\n" + code + "\n```");
+    await this.acInsertAtCursor(view, null, "```mermaid\n" + code + "\n```", afterLine);
     this.openAlgorithm(view.file, code, view.file.basename, false);
   },
-  async insertWhiteboardHere() {
+  async insertWhiteboardHere(afterLine) {
     const ru = this.isRuUi();
     if (this.pgNeedPro(ru ? "Доска прямо в заметке" : "A whiteboard right in the note")) return;
     const view = this.acActiveMarkdown();
@@ -33679,7 +33817,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     let path = dir + "/" + view.file.basename.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + (ru ? " — доска" : " — board") + ".canvas";
     for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.canvas$/, " " + k + ".canvas");
     const f = await this.app.vault.create(path, JSON.stringify({ nodes: [], edges: [] }, null, "\t"));
-    await this.acInsertAtCursor(view, null, `![[${f.path}]]`);
+    await this.acInsertAtCursor(view, null, `![[${f.path}]]`, afterLine);
     this.openWhiteboard(f);
   },
   // in the editor too: hover a board or a flowchart and its buttons appear
@@ -33769,6 +33907,30 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       })
     );
     this.setupEmbedButtons();
+    // reading view: each block remembers its last line, and a right click offers the same three tools,
+    // which then go in right after the clicked block
+    this.registerMarkdownPostProcessor((el, ctx) => {
+      const info = ctx.getSectionInfo && ctx.getSectionInfo(el);
+      if (info) el.dataset.acLineEnd = String(info.lineEnd);
+    });
+    this.registerDomEvent(document, "contextmenu", (e) => {
+      const t = e.target;
+      if (!t || !t.closest || !t.closest(".markdown-reading-view")) return;
+      if (t.closest("a, input, textarea, .acf-rail")) return;
+      const sel = window.getSelection && String(window.getSelection() || "");
+      if (sel.trim()) return;
+      const view = this.acActiveMarkdown();
+      if (!view || view.getMode() !== "preview" || !view.contentEl.contains(t)) return;
+      const blk = t.closest("[data-ac-line-end]");
+      const line = blk ? Number(blk.dataset.acLineEnd) : NaN;
+      e.preventDefault();
+      const { Menu } = require("obsidian");
+      const m = new Menu();
+      m.addItem((i) => i.setTitle(ru ? "Нарисовать здесь" : "Sketch here").setIcon("pencil").onClick(() => this.openQuickSketch(line)));
+      m.addItem((i) => i.setTitle((ru ? "Схема-алгоритм здесь" : "Flowchart here") + " · Pro").setIcon("git-fork").onClick(() => this.insertAlgorithmHere(line)));
+      m.addItem((i) => i.setTitle((ru ? "Доска здесь" : "Whiteboard here") + " · Pro").setIcon("layout-dashboard").onClick(() => this.insertWhiteboardHere(line)));
+      m.showAtMouseEvent(e);
+    });
     this.register(() => this._qs && this._qs.close(false));
     return r;
   };
