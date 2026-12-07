@@ -8997,6 +8997,7 @@ class AlchemyFlowPlugin extends Plugin {
         { act: "sketchpad", icon: "palette", title: isRu ? "Быстрый скетч (в место курсора)" : "Quick sketch (at the cursor)" },
         { act: "insert-algo", icon: "chain", title: isRu ? "Схема-алгоритм в заметку · Pro" : "Flowchart into the note · Pro" },
         { act: "insert-board", icon: "columns", title: isRu ? "Доска в заметку · Pro" : "Whiteboard into the note · Pro" },
+        { act: "show-tour", icon: "spark", title: isRu ? "Показать, что умеет плагин" : "Show me around" },
         { act: "autopilot-bell", icon: "timer", title: isRu ? "Напоминание о фокусе" : "Mindful Check-In" },
         { act: "pro-test-drive", icon: "diamond", title: isRu ? "Тест-Драйв Pro (60 сек)" : "Pro Test-Drive (60s)" }
       ];
@@ -9284,6 +9285,8 @@ class AlchemyFlowPlugin extends Plugin {
             this.insertAlgorithmHere();
           } else if (act === "insert-board") {
             this.insertWhiteboardHere();
+          } else if (act === "show-tour") {
+            this.showGhostTour();
           } else if (act === "creator-os") {
             this.openCreatorOsModal();
           } else if (act === "autopilot-bell") {
@@ -33933,6 +33936,44 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
     this.register(() => this._qs && this._qs.close(false));
     return r;
+  };
+}
+
+// 5.32.2: the guided tour is offered once, a few seconds after the first start, so nobody has to
+// find it in a menu; it also lives in Focus → Tools and the command palette.
+{
+  const origLoad = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    const r = await origLoad.apply(this, arguments);
+    this.app.workspace.onLayoutReady(() => {
+      if (this.settings.liveTourOffered) return;
+      const t = window.setTimeout(() => this.offerTour(), 4500);
+      this.register(() => window.clearTimeout(t));
+    });
+    return r;
+  };
+  // the old first-start notice (a link to the tour note) gives way to the live tour card
+  AlchemyFlowPlugin.prototype.offerInteractiveTourOnce = async function () {};
+  AlchemyFlowPlugin.prototype.offerTour = function () {
+    if (this.settings.liveTourOffered || document.querySelector(".ac-tour-offer")) return;
+    const ru = this.isRuUi();
+    const card = document.body.createDiv({ cls: "ac-tour-offer" });
+    card.createDiv({ cls: "ac-tour-offer-title", text: ru ? "Привет! Я Кицу 🦊" : "Hi! I'm Kitsu 🦊" });
+    card.createDiv({
+      cls: "ac-tour-offer-text",
+      text: ru ? "Показать за минуту, что умеет Alchemy Craft? Живые курсоры проведут по главному." : "Want a one-minute look at what Alchemy Craft can do? Live cursors will walk you through it.",
+    });
+    const row = card.createDiv({ cls: "ac-tour-offer-row" });
+    const done = async (go) => {
+      this.settings.liveTourOffered = true;
+      await this.saveSettings();
+      card.addClass("is-out");
+      window.setTimeout(() => card.remove(), 300);
+      if (go) this.showGhostTour();
+    };
+    row.createEl("button", { cls: "mod-cta", text: ru ? "Показать" : "Show me around" }).onclick = () => done(true);
+    row.createEl("button", { text: ru ? "Не сейчас" : "Not now" }).onclick = () => done(false);
+    this.register(() => card.remove());
   };
 }
 

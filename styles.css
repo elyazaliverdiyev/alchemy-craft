@@ -19726,3 +19726,17 @@ button.ac-embed-open {
 .cm-preview-code-block.acg-host { position: relative; }
 /* the walk-through / edit buttons sit in the corner, off the chart */
 .acg-host > .acg-bar:not(#ac-i) { left: auto; right: 8px; }
+
+/* ---------- 5.32.2: the one-time tour offer ---------- */
+.ac-tour-offer {
+  position: fixed; right: 24px; bottom: 110px; z-index: 10002; width: 300px; padding: 16px 18px; border-radius: 16px;
+  background: var(--background-primary); color: var(--text-normal);
+  box-shadow: 0 0 0 1px var(--background-modifier-border), 0 24px 50px -20px rgba(0, 0, 0, 0.5);
+  animation: ac-tour-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.ac-tour-offer.is-out { opacity: 0; transform: translateY(8px); transition: opacity 0.25s ease, transform 0.25s ease; }
+@keyframes ac-tour-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+.ac-tour-offer-title { font-weight: 750; font-size: 15px; margin-bottom: 4px; }
+.ac-tour-offer-text { font-size: 13px; line-height: 1.45; color: var(--text-muted); margin-bottom: 12px; }
+.ac-tour-offer-row { display: flex; gap: 8px; }
+.ac-tour-offer-row button { height: 32px; padding: 0 14px; border-radius: 9px; cursor: pointer; }

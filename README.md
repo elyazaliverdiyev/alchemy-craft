@@ -18,6 +18,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.32.2
+
+- **A guided first start.** A few seconds after the first start Kitsu offers a one-minute tour with live cursors ("Show me around"). It is also in Focus → Tools and the command palette.
+
 ## What's new in 5.32.1
 
 - **Flow is on from the first start.** New users see the plugin's reading look right away (if you switched it off, it stays off).
