@@ -31685,7 +31685,8 @@ class AcTrail {
   burst(x, y, h, n) {
     const st = acCaretStyle();
     const R = Math.random;
-    const k = 0.85; // the same size at any zoom
+    // 5.41: particles scale with the line (a little larger than before), and each keystroke sends a small stream
+    const k = Math.max(1.3, Math.min(2.4, h / 14));
     const add = (p) => {
       p.age = 0;
       p.ph = R() * 6.283;
@@ -31693,11 +31694,13 @@ class AcTrail {
       this.parts.push(p);
     };
     const near = () => ({ x: x - 1 + R() * 4, y: y + (R() - 0.5) * h * 0.5 });
-    const chance = (q) => R() < q * (n / 2);
+    const chance = (q) => R() < Math.min(0.95, q * 1.5);
+    const reps = st === "light" || !st ? 1 : 2 + (n > 2 ? 1 : 0);
+    for (let rep = 0; rep < reps; rep++) {
     if (st === "sakura") {
       if (chance(0.45)) add({ ...near(), vx: 0.3 + R() * 0.6, vy: -0.45 - R() * 0.35, s: k * (2 + R() * 0.9), rot: R() * 6.283, vr: (R() - 0.5) * 0.05, flip: R() * 6.283, vf: 0.07 + R() * 0.06, life: 75 + R() * 35 });
     } else if (st === "stars") {
-      if (chance(0.6)) add({ ...near(), vx: 0.2 + R() * 0.5, vy: -0.3 + R() * 0.25, s: k * (0.9 + R() * 0.6), rot: R() * 6.283, life: 45 + R() * 30 });
+      if (chance(0.6)) add({ x: x - 1 - R() * 4, y: y - h * 0.32 + (R() - 0.5) * h * 0.3, vx: -0.6 - R() * 1.1, vy: -0.35 - R() * 0.55, s: k * (0.85 + R() * 0.7), rot: R() * 6.283, life: 85 + R() * 45 });
     } else if (st === "fireflies") {
       if (chance(0.35)) add({ ...near(), vx: 0.15, vy: -0.1, dir: -0.5 + (R() - 0.5), sp: 0.18 + R() * 0.15, s: k * (0.8 + R() * 0.4), life: 80 + R() * 40 });
     } else if (st === "embers") {
@@ -31707,9 +31710,21 @@ class AcTrail {
     } else if (st === "ink") {
       if (chance(0.4)) add({ ...near(), vx: 0.5 + R() * 0.7, vy: -0.7 - R() * 0.4, s: k * (0.8 + R() * 0.4), land: 7 + R() * 5, splat: 0, R: k * (1.8 + R() * 1.3), life: 55 + R() * 30 });
     } else {
-      for (let i = 0; i < (n > 2 ? 2 : 1); i++) add({ ...near(), vx: 0.3 + R() * 0.7, vy: -0.25 + R() * 0.35, s: k * (0.6 + R() * 0.45), spark: R() < 0.12, life: 38 + R() * 25 });
+      // 5.41: "Light" is a flowing stream: motes left behind the caret drift back and up on a gentle wave,
+      // most of them small bright points, some soft out-of-focus orbs, now and then a twinkle
+      const sc = k * 0.85;
+      const m = Math.min(6, 3 + Math.round(n * 0.8));
+      for (let i = 0; i < m; i++) {
+        const kind = R();
+        const base = { x: x - 1 - R() * 4, y: y - h * 0.3 + (R() - 0.5) * h * 0.3, vx: -0.55 - R() * 1.1, vy: -0.3 - R() * 0.5, amp: 0.15 + R() * 0.25, wf: 0.05 + R() * 0.05 };
+        if (kind < 0.18) add({ ...base, s: sc * (2.6 + R() * 2.6), orb: true, life: 70 + R() * 45 });
+        else if (kind < 0.28) add({ ...base, s: sc * (1.1 + R() * 0.6), spark: true, life: 60 + R() * 40 });
+        else add({ ...base, s: sc * (0.9 + R() * 1.1), life: 75 + R() * 55 });
+      }
     }
-    if (this.parts.length > 90) this.parts.splice(0, this.parts.length - 90);
+    }
+    const cap = 170;
+    if (this.parts.length > cap) this.parts.splice(0, this.parts.length - cap);
     if (this.parts.length && !this.raf) {
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.loop);
@@ -31784,11 +31799,20 @@ class AcTrail {
         c.fill();
         c.restore();
       } else if (st === "stars") {
-        p.vx *= Math.pow(0.97, k);
-        p.vy *= Math.pow(0.97, k);
+        p.vx *= Math.pow(0.985, k);
+        p.vy *= Math.pow(0.983, k);
         p.x += p.vx * k;
-        p.y += p.vy * k;
+        p.y += (p.vy + Math.sin(p.age * 0.07 + p.ph) * 0.18) * k;
         const tw = 0.55 + 0.45 * Math.sin(p.age * 0.35 + p.ph);
+        // a soft glow under each star, so the stream reads as light, not as specks
+        const gr = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.s * 2.6);
+        gr.addColorStop(0, dark ? "rgba(255,226,140," + 0.24 * a + ")" : "rgba(245,190,40," + 0.18 * a + ")");
+        gr.addColorStop(1, "rgba(255,226,140,0)");
+        c.globalAlpha = 1;
+        c.fillStyle = gr;
+        c.beginPath();
+        c.arc(p.x, p.y, p.s * 2.6, 0, 6.283);
+        c.fill();
         c.globalAlpha = a * (0.5 + 0.5 * tw);
         c.fillStyle = dark ? "#FFF1C2" : "#E3A300";
         this.twinkle(c, p.x, p.y, p.s * (0.7 + 0.5 * tw), p.rot + p.age * 0.01);
@@ -31889,16 +31913,35 @@ class AcTrail {
           c.fill();
         }
       } else {
-        p.vx *= Math.pow(0.96, k);
-        p.vy *= Math.pow(0.96, k);
+        // the stream: drift with a soft wave, colour cooling from violet to lavender as it fades
+        p.vx *= Math.pow(0.985, k);
+        p.vy *= Math.pow(0.99, k);
         p.x += p.vx * k;
-        p.y += p.vy * k;
-        c.globalAlpha = a;
-        c.fillStyle = dark ? "#F1EEFF" : "#6C5CE7";
-        if (p.spark) {
+        p.y += (p.vy + Math.sin(p.age * (p.wf || 0.06) + p.ph) * (p.amp || 0.2)) * k;
+        const cr = dark ? [241 - 40 * u, 238 - 50 * u, 255] : [108 + 60 * u, 92 + 70 * u, 231 + 15 * u];
+        const col = "rgb(" + (cr[0] | 0) + "," + (cr[1] | 0) + "," + (cr[2] | 0) + ")";
+        if (p.orb) {
+          const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.s);
+          g.addColorStop(0, "rgba(" + (cr[0] | 0) + "," + (cr[1] | 0) + "," + (cr[2] | 0) + "," + (dark ? 0.32 : 0.26) * a + ")");
+          g.addColorStop(1, "rgba(" + (cr[0] | 0) + "," + (cr[1] | 0) + "," + (cr[2] | 0) + ",0)");
+          c.globalAlpha = 1;
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(p.x, p.y, p.s, 0, 6.283);
+          c.fill();
+        } else if (p.spark) {
           // now and then a speck catches the light
-          this.twinkle(c, p.x, p.y, p.s * (0.8 + 0.4 * Math.sin(p.age * 0.4)), p.ph);
+          c.globalAlpha = a;
+          c.fillStyle = col;
+          this.twinkle(c, p.x, p.y, p.s * (0.8 + 0.45 * Math.sin(p.age * 0.35 + p.ph)), p.ph);
         } else {
+          // a bright core with a faint halo
+          c.globalAlpha = a * (dark ? 0.35 : 0.22);
+          c.fillStyle = col;
+          c.beginPath();
+          c.arc(p.x, p.y, p.s * 2.4, 0, 6.283);
+          c.fill();
+          c.globalAlpha = a * (dark ? 0.95 : 0.85);
           c.beginPath();
           c.arc(p.x, p.y, p.s, 0, 6.283);
           c.fill();
@@ -31907,7 +31950,7 @@ class AcTrail {
     }
     this.parts.length = alive;
     born.forEach((b) => this.parts.push(b));
-    if (this.parts.length > 90) this.parts.splice(0, this.parts.length - 90);
+    if (this.parts.length > 170) this.parts.splice(0, this.parts.length - 170);
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }

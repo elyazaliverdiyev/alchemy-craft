@@ -18,6 +18,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.41.0
+
+**The writing trail is a stream again.** Every caret style now sends a small, steady stream behind the words instead of a stray speck: particles are sized to the line (larger than before), each keystroke releases two or three, and they drift back and up away from the line, so the text you are writing stays clear. Stars twinkle with a soft glow and travel about a hundred pixels on a gentle wave; Light flows as bright points, soft out-of-focus orbs and the odd twinkle, cooling from violet to lavender.
+
 ## What's new in 5.40.0
 
 **Dust when text lands (Pro).** Paste or drop a block of text (30+ characters) and it lands like a stone set down in a dusty room: the lines drop into place with a small bounce, a soft ring runs out around them, fine dust sprays sideways along the floor and from the corners, slows in the air and settles, and two small clouds roll out from the lower corners. Warm grey on a light page, pale on a dark one; off with "reduce motion". Toggle in View → While you write.
