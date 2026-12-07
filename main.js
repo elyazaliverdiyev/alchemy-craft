@@ -22229,7 +22229,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         if (!el || !el.isConnected) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
-        const tx = step.select ? r.left + 4 : r.left + r.width * 0.55;
+        // a wide target (a line of text, a panel) is pointed at near its start, where the words are
+        const tx = step.select ? r.left + 4 : r.left + Math.min(r.width * 0.55, 120);
         const ty = step.select ? r.top + Math.min(r.height, 22) * 0.6 : r.top + r.height * 0.55;
         await moveTo(tx, ty, 900 + Math.random() * 400);
         cur.toggleClass("is-up", ty > window.innerHeight - 110);
@@ -32962,51 +32963,7 @@ class AcFoxBlade {
     const fast = this.play || Math.abs(this.va) > 0.03;
     if (!fast) this.trail.length = Math.min(this.trail.length, 1);
     else busy = true;
-    // the ray: from the tip to the edge of the lit spot, only with the lamp on. It stops where the lamp's
-    // own light begins, so the two lights never pile up on each other.
-    if (this.lampOn() && this.len > 0.6) {
-      const spot = (this.p.settings.lampRadius || 310) * 0.55;
-      const dx = this.mx - tipX;
-      const dy = this.my - tipY;
-      const dist = Math.hypot(dx, dy) || 1;
-      const reach = dist - spot;
-      if (reach > 24) {
-        const ux = dx / dist;
-        const uy = dy / dist;
-        const ex = tipX + ux * reach;
-        const ey = tipY + uy * reach;
-        const nx = -uy;
-        const ny = ux;
-        const R = spot * 0.75;
-        c.save();
-        c.globalCompositeOperation = "lighter";
-        const g = c.createLinearGradient(tipX, tipY, ex, ey);
-        g.addColorStop(0, this.rgba(col, 0.5));
-        g.addColorStop(0.25, this.rgba(col, 0.24));
-        g.addColorStop(0.8, this.rgba(col, 0.1));
-        g.addColorStop(1, this.rgba(col, 0));
-        c.fillStyle = g;
-        c.beginPath();
-        c.moveTo(tipX + nx * 2 * s, tipY + ny * 2 * s);
-        c.lineTo(ex + nx * R, ey + ny * R);
-        c.lineTo(ex - nx * R, ey - ny * R);
-        c.lineTo(tipX - nx * 2 * s, tipY - ny * 2 * s);
-        c.closePath();
-        c.fill();
-        // a bright core along the middle of the ray
-        const g2 = c.createLinearGradient(tipX, tipY, ex, ey);
-        g2.addColorStop(0, this.rgba(col, 0.55));
-        g2.addColorStop(1, this.rgba(col, 0));
-        c.strokeStyle = g2;
-        c.lineWidth = 2.2 * s;
-        c.lineCap = "round";
-        c.beginPath();
-        c.moveTo(tipX, tipY);
-        c.lineTo(ex, ey);
-        c.stroke();
-        c.restore();
-      }
-    }
+    // (5.32.3: no ray any more: with the lamp on she simply points the blade at the light)
     // trail ghosts, oldest first
     for (let i = this.trail.length - 1; i >= 1; i--) this.drawBlade(c, pv, this.trail[i].a, L, s, col, 0.28 * (1 - i / this.trail.length), false);
     this.drawBlade(c, pv, this.a, L, s, col, 1, true);
@@ -33976,6 +33933,54 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.register(() => card.remove());
   };
 }
+
+// 5.32.3: the tour is one guide, Kitsu, walking through the plugin step by step. Three cursors moving at
+// once pointed at three things while only one of them was talking, which read as cursors going astray.
+AlchemyFlowPlugin.prototype.ghostScripts = function () {
+  const ru = (this.settings.uiLanguage || "en") === "ru";
+  const L = (r, e) => (ru ? r : e);
+  const dock = (sel) => () => this.dockEl && this.dockEl.querySelector(sel);
+  const ribbon = (label) => () => Array.from(document.querySelectorAll(".side-dock-ribbon-action")).find((r) => (r.getAttribute("aria-label") || "") === label);
+  const dockBtn = (re) => () => this.dockEl && Array.from(this.dockEl.querySelectorAll(".artcraft-dock-btn, [class*='pill']")).find((b) => re.test(b.getAttribute("aria-label") || b.title || "") && b.getBoundingClientRect().width > 0);
+  const leaf = () => document.querySelector(".workspace-leaf.mod-active");
+  const inLeaf = (sel) => () => {
+    const l = leaf();
+    const el = l && l.querySelector(sel);
+    return el && el.getBoundingClientRect().width > 0 ? el : null;
+  };
+  const line = () => {
+    const l = leaf();
+    if (!l) return null;
+    const all = Array.from(l.querySelectorAll(".markdown-preview-sizer p, .cm-content .cm-line"));
+    return all.find((n) => {
+      const r = n.getBoundingClientRect();
+      // a real paragraph: not the properties block, not a heading
+      if (n.closest(".metadata-container") || /HyperMD-(frontmatter|header|codeblock)/.test(n.className)) return false;
+      return r.width > 160 && r.top > 160 && r.bottom < window.innerHeight - 200 && (n.textContent || "").trim().length > 30;
+    });
+  };
+  return [
+    {
+      name: "Kitsu",
+      color: "#F08A4B",
+      from: [window.innerWidth * 0.5, -40],
+      steps: [
+        { el: ribbon("Alchemy Craft: how notes look"), say: L("Вид заметок: стиль текста, бумага, ширина и тёмная страница", "How notes look: text style, paper, width and a dark page") },
+        { el: inLeaf(".acf-rail-left"), say: L("Карта заметки: заголовки и сколько прочитано", "Note map: the headings and how far you have read") },
+        { el: inLeaf(".acf-rail-right"), say: L("На полях: всё, что вы выделили, и ваши заметки к тексту", "In the margin: everything you highlight, and your notes on it") },
+        { el: line, select: true, say: L("Выделите текст: цвета, заметка и карточка с цитатой", "Select text: colours, a note and a quote card") },
+        { el: line, say: L("Правый клик в заметке: нарисовать, схема или доска прямо здесь", "Right-click in a note: a sketch, a flowchart or a whiteboard right here") },
+        { el: dockBtn(/^Focus menu|^Меню фокуса/), say: L("Фокус: предложение, абзац или книжная страница", "Focus: a sentence, a paragraph or a book page") },
+        { el: dock(".artcraft-dock-btn.is-full-row"), say: L("Лампа: мягкий свет там, где вы читаете", "Lamp: a soft light where you read") },
+        { el: dock(".artcraft-timer-pill"), say: L("Таймер фокуса. Клик: старт, правый клик: пресеты", "Focus timer. Click to start, right-click for presets") },
+        { el: dock(".artcraft-dock-eq-pill"), say: L("Звуки и эквалайзер. Колесо мыши: громкость", "Sounds and the equalizer. Scroll for volume") },
+        { el: dock(".ac-dock-more-btn"), say: L("Ещё: лазерная указка, рисование, дзен", "More: laser pointer, drawing, zen") },
+        { el: ribbon("Alchemy Craft: read aloud"), say: L("Читаю заметку вслух и подсвечиваю каждое слово", "Reads the note aloud and highlights every word") },
+        { el: dock("[class*='artcraft-dock-colla']"), say: L("Свернуть всё в уголок ко мне", "Tuck everything into the corner with me") },
+      ],
+    },
+  ];
+};
 
 module.exports = AlchemyFlowPlugin;
 

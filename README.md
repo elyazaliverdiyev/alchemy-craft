@@ -18,6 +18,11 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.32.3
+
+- **A clearer tour.** "Show me around" is now one guide, Kitsu, going step by step: how notes look, the note map, the margin, selecting text, right-click tools, focus, the lamp, the timer, sounds, more tools, read aloud. Bigger captions, and every pointer lands on what it talks about.
+- **The fox's light blade** no longer casts a ray: with the lamp on she just points the blade at the light.
+
 ## What's new in 5.32.2
 
 - **A guided first start.** A few seconds after the first start Kitsu offers a one-minute tour with live cursors ("Show me around"). It is also in Focus → Tools and the command palette.
