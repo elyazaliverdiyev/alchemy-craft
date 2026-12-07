@@ -18,6 +18,13 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.32.0
+
+- **Quick sketch.** Right-click in a note → "Sketch here", the Focus tools, or the "Quick sketch" command: a big sheet opens right over the note with a small toolbar (pen with pressure, marker, line, arrow, rectangle, ellipse, eraser, colours, sizes, undo / redo). Ctrl+Enter puts the drawing where the cursor was, cropped to what you drew, as a picture of its own. Esc closes and keeps the drawing for next time.
+- **Flowcharts and whiteboards right in the note (Pro).** "Flowchart here" and "Whiteboard here" (right-click, Focus tools or commands) put them at the cursor and open the editor at once. In the editor, hover a board for "Open the board" and a flowchart for "Walk through / Edit".
+- **The fox's light blade (Pro).** View panel → Companion: Kitsu holds a glowing blade (five colours). With the lamp on she shines it wherever you move the mouse, with a soft ray from the blade to the light; with the lamp off she twirls it now and then. She puts it out when she falls asleep.
+- **Fix:** the side panels could hide for no reason after inserting something into the note.
+
 ## What's new in 5.31.0
 
 - **A new page.** In Flow the note is now one sheet of paper on the desk or the wallpaper: no more cards inside a sheet, no white strips that stop at a picture. "Full" width really is full now, and the side panels get their own lanes beside the sheet instead of hiding or covering the text.

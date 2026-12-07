@@ -8993,7 +8993,9 @@ class AlchemyFlowPlugin extends Plugin {
         { act: "wax-seal", icon: "stamp", title: isRu ? "Капсула времени (Сургуч)" : "Time Capsule Seal" },
         { act: "two-page", icon: "columns", title: isRu ? "Разворот на 2 страницы" : "2-Page Side-by-Side" },
         { act: "quest-chain", icon: "chain", title: isRu ? "Путь: цели и итог недели" : "Path: goals and the week" },
-        { act: "sketchpad", icon: "palette", title: isRu ? "Рисование на полях" : "Margin Sketchpad" },
+        { act: "sketchpad", icon: "palette", title: isRu ? "Быстрый скетч (в место курсора)" : "Quick sketch (at the cursor)" },
+        { act: "insert-algo", icon: "chain", title: isRu ? "Схема-алгоритм в заметку · Pro" : "Flowchart into the note · Pro" },
+        { act: "insert-board", icon: "columns", title: isRu ? "Доска в заметку · Pro" : "Whiteboard into the note · Pro" },
         { act: "autopilot-bell", icon: "timer", title: isRu ? "Напоминание о фокусе" : "Mindful Check-In" },
         { act: "pro-test-drive", icon: "diamond", title: isRu ? "Тест-Драйв Pro (60 сек)" : "Pro Test-Drive (60s)" }
       ];
@@ -9277,6 +9279,10 @@ class AlchemyFlowPlugin extends Plugin {
             this.openBioFlowModal();
           } else if (act === "sketchpad") {
             this.openCreativeSketchModal();
+          } else if (act === "insert-algo") {
+            this.insertAlgorithmHere();
+          } else if (act === "insert-board") {
+            this.insertWhiteboardHere();
           } else if (act === "creator-os") {
             this.openCreatorOsModal();
           } else if (act === "autopilot-bell") {
@@ -32731,13 +32737,43 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const r = this.acRails;
     if (!r) return;
     const host = r.host;
-    const full = (this.settings.pageWidthMode || "book") === "full";
+    const mode = this.settings.pageWidthMode || "book";
+    const full = mode === "full";
+    const hw = host.clientWidth;
     if (!full) {
       host.style.removeProperty("--pg-gl");
       host.style.removeProperty("--pg-gr");
-      return origLayout.call(this);
+      if (!document.body.hasClass("ac-pg")) return origLayout.call(this);
+      // the sheet's width is known from the chosen width, so nothing is measured mid-change
+      const pgW = mode === "wide" ? 1100 : mode === "expanded" ? 1280 : 860;
+      const side = (hw - Math.min(pgW, hw - 48)) / 2;
+      const G = 28;
+      const w = Math.min(300, Math.floor(side - 2 * G));
+      host.style.setProperty("--acf-rail-w", Math.max(200, w) + "px");
+      [
+        ["left", r.left],
+        ["right", r.right],
+      ].forEach(([sideName, el]) => {
+        const st = this.railState(sideName);
+        el.toggleClass("is-collapsed", !!st.collapsed);
+        el.toggleClass("is-closed", !!st.hidden);
+        if (st.free) {
+          const ew = el.offsetWidth || 260;
+          const hh = host.clientHeight;
+          el.addClass("is-free");
+          el.style.left = Math.round(Math.max(0, Math.min(hw - ew, st.x * hw))) + "px";
+          el.style.top = Math.round(Math.max(0, Math.min(hh - 44, st.y * hh))) + "px";
+          el.style.right = "auto";
+          el.toggleClass("is-squeezed", false);
+        } else {
+          el.removeClass("is-free");
+          el.style.left = el.style.top = el.style.right = "";
+          el.style.setProperty("--acf-rail-off", Math.max(12, Math.floor(side - Math.max(200, w) - G)) + "px");
+          el.toggleClass("is-squeezed", w < 200);
+        }
+      });
+      return;
     }
-    const hw = host.clientWidth;
     const GAP = 20;
     const W = hw >= 1500 ? 280 : 240;
     // room for both panels and still a sheet of at least 620px; else the panels step aside
@@ -32758,6 +32794,983 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       const lane = fits && !st.hidden;
       host.style.setProperty(v, lane ? W + 2 * GAP + "px" : "24px");
     });
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// 5.32: the fox's light blade (Pro). Kitsu holds a glowing blade in her paw. With the lamp on she
+// points it where the cursor goes and a soft ray runs from the tip to the lit spot, so it is plain
+// that the light is hers. With the lamp off she plays with it now and then: a twirl, a couple of
+// swings, a trail behind the blade. She puts it out when she falls asleep and lights it on waking.
+// One transparent canvas over the window, drawn only while something moves (nothing runs at rest).
+// ---------------------------------------------------------------------------------------------
+const AC_BLADE_COLORS = [
+  { id: "azure", ru: "Лазурный", en: "Azure", c: "#4FC3FF" },
+  { id: "emerald", ru: "Изумрудный", en: "Emerald", c: "#4ADE80" },
+  { id: "violet", ru: "Фиолетовый", en: "Violet", c: "#B57BFF" },
+  { id: "amber", ru: "Янтарный", en: "Amber", c: "#FFB547" },
+  { id: "crimson", ru: "Алый", en: "Crimson", c: "#FF4D5E" },
+];
+
+class AcFoxBlade {
+  constructor(plugin) {
+    this.p = plugin;
+    this.cv = document.body.createEl("canvas", { cls: "ac-fox-blade" });
+    this.ctx = this.cv.getContext("2d");
+    this.a = -1.95; // the blade's angle (radians, screen space; -PI/2 is straight up)
+    this.va = 0;
+    this.len = 0; // 0..1, how far the blade is lit
+    this.on = false;
+    this.mx = window.innerWidth / 2;
+    this.my = window.innerHeight / 2;
+    this.trail = [];
+    this.play = null; // a running flourish: { t0, dur, from }
+    this.raf = 0;
+    this.last = 0;
+    this.fit = () => {
+      const d = window.devicePixelRatio || 1;
+      this.W = window.innerWidth;
+      this.H = window.innerHeight;
+      this.cv.width = Math.round(this.W * d);
+      this.cv.height = Math.round(this.H * d);
+      this.ctx.setTransform(d, 0, 0, d, 0, 0);
+      this.kick();
+    };
+    this.fit();
+    window.addEventListener("resize", this.fit);
+  }
+  destroy() {
+    window.removeEventListener("resize", this.fit);
+    if (this.raf) cancelAnimationFrame(this.raf);
+    clearTimeout(this.idleT);
+    this.cv.remove();
+  }
+  color() {
+    const id = this.p.settings.foxBladeColor || "azure";
+    return (AC_BLADE_COLORS.find((x) => x.id === id) || AC_BLADE_COLORS[0]).c;
+  }
+  lampOn() {
+    return !!(this.p.settings.magicLamp && this.p.lampWrapEl && this.p.lampWrapEl.style.display !== "none");
+  }
+  // the paw: where the hilt sits, from the fox drawn in the dock
+  pivot() {
+    const el = this.p.foxEl;
+    if (!el || !el.isConnected) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return { x: r.left + r.width * 0.36, y: r.top + r.height * 0.8, s: r.height / 70 };
+  }
+  // the wanted angle: at the cursor with the lamp on, a relaxed upright pose otherwise
+  target(pv) {
+    if (this.lampOn()) return Math.atan2(this.my - pv.y, this.mx - pv.x);
+    return -1.95 + Math.sin(performance.now() / 1400) * 0.05;
+  }
+  setOn(v) {
+    v = !!v;
+    if (v === this.on) return;
+    this.on = v;
+    if (v) this.flash = 1;
+    this.kick();
+    this.scheduleIdle();
+  }
+  move(x, y) {
+    this.mx = x;
+    this.my = y;
+    if (this.on && this.lampOn()) this.kick();
+  }
+  // a little show: a twirl and two swings, with a trail
+  flourish() {
+    if (!this.on || this.lampOn() || this.play || this.len < 0.95) return;
+    this.play = { t0: performance.now(), dur: 1500, from: this.a };
+    this.kick();
+  }
+  scheduleIdle() {
+    clearTimeout(this.idleT);
+    if (!this.on) return;
+    this.idleT = setTimeout(() => {
+      const idle = Date.now() - (this.p._foxLastInput || 0);
+      // never in the middle of typing, never while the page is hidden
+      if (!document.hidden && idle > 1500 && !this.p._foxAsleep) this.flourish();
+      this.scheduleIdle();
+    }, 9000 + Math.random() * 8000);
+  }
+  kick() {
+    if (this.raf) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+  loop = (now) => {
+    this.raf = 0;
+    let busy = false;
+    try {
+      busy = this.step(now);
+    } catch (e) {
+      console.error(e);
+      this.play = null;
+    }
+    if (busy) this.raf = requestAnimationFrame(this.loop);
+  };
+  step(now) {
+    const k = Math.min(3, Math.max(0.25, (now - this.last) / 16.667));
+    this.last = now;
+    const c = this.ctx;
+    c.clearRect(0, 0, this.W, this.H);
+    const pv = this.pivot();
+    // light up / put out
+    const want = this.on ? 1 : 0;
+    this.len += (want - this.len) * (want ? 0.2 : 0.28) * k;
+    if (Math.abs(want - this.len) < 0.01) this.len = want;
+    if (!pv || this.len <= 0.001) {
+      this.trail.length = 0;
+      return this.len !== want;
+    }
+    let busy = this.len !== want;
+    // where the blade points
+    if (this.play) {
+      const u = Math.min(1, (now - this.play.t0) / this.play.dur);
+      const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      // one full turn, then a swing out and back, ending where it started
+      this.a = this.play.from - e * Math.PI * 2 + Math.sin(u * Math.PI * 3) * 0.55 * (1 - u);
+      this.va = 0;
+      if (u >= 1) {
+        this.play = null;
+      }
+      busy = true;
+    } else {
+      let d = this.target(pv) - this.a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      // a light spring: follows the cursor with a small, lively lag
+      this.va += d * 0.16 * k;
+      this.va *= Math.pow(0.62, k);
+      this.a += this.va * k;
+      if (Math.abs(d) > 0.004 || Math.abs(this.va) > 0.002) busy = true;
+    }
+    const s = Math.max(0.7, pv.s);
+    const L = 58 * s * this.len;
+    const tipX = pv.x + Math.cos(this.a) * (L + 7 * s);
+    const tipY = pv.y + Math.sin(this.a) * (L + 7 * s);
+    const col = this.color();
+    // a fading trail while it moves fast
+    this.trail.unshift({ a: this.a });
+    if (this.trail.length > 7) this.trail.length = 7;
+    const fast = this.play || Math.abs(this.va) > 0.03;
+    if (!fast) this.trail.length = Math.min(this.trail.length, 1);
+    else busy = true;
+    // the ray: from the tip to the lit spot, only with the lamp on
+    if (this.lampOn() && this.len > 0.6) {
+      const R = (this.p.settings.lampRadius || 310) * 0.3;
+      const dx = this.mx - tipX;
+      const dy = this.my - tipY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      const g = c.createLinearGradient(tipX, tipY, this.mx, this.my);
+      g.addColorStop(0, this.rgba(col, 0.26));
+      g.addColorStop(0.35, this.rgba(col, 0.09));
+      g.addColorStop(1, this.rgba(col, 0.025));
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(tipX + nx * 2.5 * s, tipY + ny * 2.5 * s);
+      c.lineTo(this.mx + nx * R, this.my + ny * R);
+      c.lineTo(this.mx - nx * R, this.my - ny * R);
+      c.lineTo(tipX - nx * 2.5 * s, tipY - ny * 2.5 * s);
+      c.closePath();
+      c.fill();
+      // the spot itself takes the blade's colour
+      const sg = c.createRadialGradient(this.mx, this.my, 0, this.mx, this.my, R * 1.15);
+      sg.addColorStop(0, this.rgba(col, 0.12));
+      sg.addColorStop(1, this.rgba(col, 0));
+      c.fillStyle = sg;
+      c.beginPath();
+      c.arc(this.mx, this.my, R * 1.15, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    // trail ghosts, oldest first
+    for (let i = this.trail.length - 1; i >= 1; i--) this.drawBlade(c, pv, this.trail[i].a, L, s, col, 0.28 * (1 - i / this.trail.length), false);
+    this.drawBlade(c, pv, this.a, L, s, col, 1, true);
+    // the flash of lighting up
+    if (this.flash > 0.01) {
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      const fg = c.createRadialGradient(pv.x, pv.y, 0, pv.x, pv.y, 70 * s);
+      fg.addColorStop(0, this.rgba(col, 0.45 * this.flash));
+      fg.addColorStop(1, this.rgba(col, 0));
+      c.fillStyle = fg;
+      c.beginPath();
+      c.arc(pv.x, pv.y, 70 * s, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      this.flash *= Math.pow(0.86, k);
+      busy = true;
+    }
+    return busy;
+  }
+  drawBlade(c, pv, a, L, s, col, alpha, hilt) {
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const hx = pv.x + ca * 7 * s; // the emitter, end of the hilt
+    const hy = pv.y + sa * 7 * s;
+    const bx = hx + ca * L;
+    const by = hy + sa * L;
+    c.save();
+    c.lineCap = "round";
+    if (L > 0.5) {
+      // glow, colour, white core
+      c.globalCompositeOperation = "lighter";
+      c.globalAlpha = alpha;
+      c.strokeStyle = this.rgba(col, 0.35);
+      c.lineWidth = 9 * s;
+      c.shadowColor = col;
+      c.shadowBlur = 14 * s;
+      c.beginPath();
+      c.moveTo(hx, hy);
+      c.lineTo(bx, by);
+      c.stroke();
+      c.shadowBlur = 6 * s;
+      c.strokeStyle = col;
+      c.lineWidth = 4.2 * s;
+      c.stroke();
+      c.shadowBlur = 0;
+      c.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      c.lineWidth = 1.8 * s;
+      c.stroke();
+    }
+    if (hilt) {
+      // the hilt: dark metal, a grip, a ring at the emitter
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = 1;
+      c.translate(pv.x, pv.y);
+      c.rotate(a);
+      const hl = 13 * s;
+      const hw = 3.6 * s;
+      const g = c.createLinearGradient(0, -hw, 0, hw);
+      g.addColorStop(0, "#9AA3AE");
+      g.addColorStop(0.45, "#4A515B");
+      g.addColorStop(1, "#23272D");
+      c.fillStyle = g;
+      c.beginPath();
+      c.roundRect(-6 * s, -hw / 2, hl, hw, 1.2 * s);
+      c.fill();
+      c.fillStyle = "#1A1D22";
+      for (let i = 0; i < 3; i++) c.fillRect((-4 + i * 2.2) * s, -hw / 2, 0.9 * s, hw);
+      c.fillStyle = "#C9D0D8";
+      c.fillRect(hl - 7.6 * s, -hw / 2 - 0.5 * s, 1.6 * s, hw + 1 * s);
+    }
+    c.restore();
+  }
+  rgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  foxBladeWanted() {
+    return !!(this.settings.foxBlade && this.settings.isPro && this.isFoxMode() && !this._foxAsleep && this.foxEl);
+  },
+  syncFoxBlade() {
+    if (!this.acBlade) return;
+    this.acBlade.setOn(this.foxBladeWanted());
+    this.acBlade.kick();
+  },
+  setupFoxBlade() {
+    if (this.acBlade) return;
+    this.acBlade = new AcFoxBlade(this);
+    this.register(() => {
+      if (this.acBlade) this.acBlade.destroy();
+      this.acBlade = null;
+    });
+    this.registerDomEvent(window, "mousemove", (e) => this.acBlade && this.acBlade.move(e.clientX, e.clientY));
+    // the dock can move or fold: check where the fox is now and then
+    this.registerInterval(window.setInterval(() => this.syncFoxBlade(), 1500));
+    this.syncFoxBlade();
+  },
+  async setFoxBlade(on, color) {
+    const ru = (this.settings.uiLanguage || "en") === "ru";
+    if (on && this.pgNeedPro(ru ? "Световой клинок лисы" : "The fox's light blade")) return false;
+    this.settings.foxBlade = !!on;
+    if (color) this.settings.foxBladeColor = color;
+    await this.saveSettings();
+    this.syncFoxBlade();
+    if (this.acBlade && on) this.acBlade.flash = 1;
+    return true;
+  },
+});
+
+{
+  // she puts the blade out when she sleeps and lights it again on waking; lamp and dock changes resync
+  ["foxSleep", "foxWake", "mountFox", "toggleMagicLamp", "updateLampGpuStyle"].forEach((name) => {
+    const orig = AlchemyFlowPlugin.prototype[name];
+    if (typeof orig !== "function") return;
+    AlchemyFlowPlugin.prototype[name] = function () {
+      const r = orig.apply(this, arguments);
+      const after = () => {
+        try {
+          this.syncFoxBlade && this.syncFoxBlade();
+        } catch (e) {}
+      };
+      if (r && typeof r.then === "function") r.then(after);
+      else after();
+      return r;
+    };
+  });
+  // a pat on the head, or a finished task: a twirl
+  const origPlay = AlchemyFlowPlugin.prototype.foxPlay;
+  AlchemyFlowPlugin.prototype.foxPlay = function (kind) {
+    const r = origPlay.apply(this, arguments);
+    if ((kind === "celebrate" || kind === "hop") && this.acBlade) this.acBlade.flourish();
+    return r;
+  };
+  const origPet = AlchemyFlowPlugin.prototype.foxPetStart;
+  if (typeof origPet === "function")
+    AlchemyFlowPlugin.prototype.foxPetStart = function () {
+      const r = origPet.apply(this, arguments);
+      if (this.acBlade) this.acBlade.flourish();
+      return r;
+    };
+  const origLoad = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    const r = await origLoad.apply(this, arguments);
+    this.app.workspace.onLayoutReady(() => this.setupFoxBlade());
+    this.addCommand({
+      id: "toggle-fox-blade",
+      name: "Fox: light blade on / off (Pro)",
+      callback: () => this.setFoxBlade(!this.settings.foxBlade),
+    });
+    return r;
+  };
+  // View panel → "Companion in the corner": the blade and its colour
+  const origRender = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    const r = origRender.apply(this, arguments);
+    try {
+      const p = this.plugin;
+      const s = p.settings;
+      const ru = (s.uiLanguage || "en") === "ru";
+      const L = (a, b) => (ru ? a : b);
+      const sec = [...this.contentEl.querySelectorAll(".acv-section")].find((x) => {
+        const l = x.querySelector(".acv-label");
+        return l && /Компаньон|Companion/.test(l.textContent);
+      });
+      if (sec && p.isFoxMode()) {
+        const row = sec.createDiv({ cls: "acv-page-row acv-blade-row" });
+        const on = !!s.foxBlade && !!s.isPro;
+        const b = row.createEl("button", { cls: "acv-chip" + (on ? " is-on" : "") + (!s.isPro ? " is-locked" : "") });
+        b.createSpan({ text: on ? L("Световой клинок: вкл", "Light blade: on") : L("Световой клинок: выкл", "Light blade: off") });
+        b.createSpan({ cls: "acv-pro-tag", text: "PRO" });
+        b.onclick = async () => {
+          await p.setFoxBlade(!on);
+          this.render();
+        };
+        AC_BLADE_COLORS.forEach((bc) => {
+          const d = row.createEl("button", { cls: "acv-blade-dot" + ((s.foxBladeColor || "azure") === bc.id ? " is-on" : "") });
+          d.style.setProperty("--c", bc.c);
+          d.setAttr("aria-label", L(bc.ru, bc.en));
+          d.onclick = async () => {
+            await p.setFoxBlade(true, bc.id);
+            this.render();
+          };
+        });
+        sec.createDiv({
+          cls: "acv-hint",
+          text: L(
+            "Лиса держит светящийся клинок. С включённой лампой она светит им туда, куда вы ведёте мышь, а без лампы иногда с ним играет.",
+            "The fox holds a glowing blade. With the lamp on she shines it wherever you move the mouse; with the lamp off she plays with it now and then."
+          ),
+        });
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return r;
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// 5.32: quick tools for the note.
+// Quick sketch: a big sheet right over the note, a small toolbar, one button (or Ctrl+Enter) puts
+// the drawing where the cursor was, cropped to what you drew. Esc keeps the drawing as a draft.
+// Algorithms and whiteboards go into the note at the cursor too (Pro), and in the editor they get
+// the same "walk through / edit" and "open the board" buttons the reading view has.
+// ---------------------------------------------------------------------------------------------
+const AC_QS_TOOLS = [
+  { id: "pen", key: "p", ru: "Ручка", en: "Pen", icon: "pencil" },
+  { id: "marker", key: "m", ru: "Маркер", en: "Marker", icon: "highlighter" },
+  { id: "line", key: "l", ru: "Линия", en: "Line", icon: "minus" },
+  { id: "arrow", key: "a", ru: "Стрелка", en: "Arrow", icon: "move-up-right" },
+  { id: "rect", key: "r", ru: "Прямоугольник", en: "Rectangle", icon: "square" },
+  { id: "ellipse", key: "o", ru: "Овал", en: "Ellipse", icon: "circle" },
+  { id: "eraser", key: "e", ru: "Ластик", en: "Eraser", icon: "eraser" },
+];
+
+class AcQuickSketch {
+  constructor(plugin, view) {
+    this.p = plugin;
+    this.view = view;
+    this.file = view.file;
+    this.cursor = view.editor ? view.editor.getCursor("to") : null;
+    const dark = document.body.getAttribute("data-ac-pg-theme") === "dark" || document.body.classList.contains("theme-dark");
+    this.colors = dark ? ["#ECE8E1", "#7CB7FF", "#6EE7A0", "#FFC56B", "#FF7A7A", "#C9A2FF"] : ["#1F2328", "#2563EB", "#16A34A", "#D97706", "#DC2626", "#7C3AED"];
+    const d = plugin._qsDraft && plugin._qsDraft.file === this.file.path ? plugin._qsDraft : null;
+    this.shapes = d ? d.shapes : [];
+    this.redo = [];
+    this.tool = (d && d.tool) || "pen";
+    this.color = (d && d.color) || this.colors[0];
+    this.size = (d && d.size) || 3;
+    this.bg = plugin.settings.qsBg || "none";
+    this.cur = null;
+    this.build();
+  }
+  L(a, b) {
+    return this.p.isRuUi() ? a : b;
+  }
+  build() {
+    const { setIcon } = require("obsidian");
+    this.el = document.body.createDiv({ cls: "ac-qs" });
+    const r = this.view.contentEl.getBoundingClientRect();
+    this.board = this.el.createDiv({ cls: "ac-qs-board is-bg-" + this.bg });
+    const m = 14;
+    Object.assign(this.board.style, { left: r.left + m + "px", top: r.top + m + "px", width: r.width - 2 * m + "px", height: r.height - 2 * m + "px" });
+    this.cv = this.board.createEl("canvas", { cls: "ac-qs-canvas" });
+    this.ctx = this.cv.getContext("2d");
+    // the toolbar
+    const bar = this.board.createDiv({ cls: "ac-qs-bar" });
+    this.toolBtns = {};
+    AC_QS_TOOLS.forEach((t) => {
+      const b = bar.createEl("button", { cls: "ac-qs-btn" });
+      setIcon(b, t.icon);
+      b.setAttr("aria-label", this.L(t.ru, t.en) + " (" + t.key.toUpperCase() + ")");
+      b.onclick = () => this.setTool(t.id);
+      this.toolBtns[t.id] = b;
+    });
+    bar.createSpan({ cls: "ac-qs-sep" });
+    this.colorBtns = this.colors.map((c) => {
+      const b = bar.createEl("button", { cls: "ac-qs-color" });
+      b.style.setProperty("--c", c);
+      b.onclick = () => {
+        this.color = c;
+        if (this.tool === "eraser") this.setTool("pen");
+        this.paintBar();
+      };
+      return b;
+    });
+    bar.createSpan({ cls: "ac-qs-sep" });
+    this.sizeBtns = [2, 3, 6].map((s) => {
+      const b = bar.createEl("button", { cls: "ac-qs-size" });
+      b.createSpan().style.setProperty("--s", s * 1.6 + 2 + "px");
+      b.onclick = () => {
+        this.size = s;
+        this.paintBar();
+      };
+      b.dataset.s = s;
+      return b;
+    });
+    bar.createSpan({ cls: "ac-qs-sep" });
+    const act = (icon, tip, fn) => {
+      const b = bar.createEl("button", { cls: "ac-qs-btn" });
+      setIcon(b, icon);
+      b.setAttr("aria-label", tip);
+      b.onclick = fn;
+      return b;
+    };
+    act("undo-2", this.L("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)"), () => this.undo());
+    act("redo-2", this.L("Вернуть (Ctrl+Y)", "Redo (Ctrl+Y)"), () => this.redoIt());
+    act("trash-2", this.L("Очистить", "Clear"), () => {
+      if (!this.shapes.length) return;
+      this.redo = [{ clear: this.shapes }];
+      this.shapes = [];
+      this.paint();
+    });
+    this.bgBtn = bar.createEl("button", { cls: "ac-qs-bgbtn" });
+    this.bgBtn.onclick = () => {
+      const order = ["none", "paper", "dots"];
+      this.bg = order[(order.indexOf(this.bg) + 1) % order.length];
+      this.p.settings.qsBg = this.bg;
+      this.p.saveSettings();
+      this.board.className = "ac-qs-board is-bg-" + this.bg;
+      this.paintBar();
+    };
+    // the footer
+    const foot = this.board.createDiv({ cls: "ac-qs-foot" });
+    foot.createSpan({
+      cls: "ac-qs-hint",
+      text: this.L("Shift — ровная линия · Ctrl+Z — отменить · Esc — закрыть, рисунок сохранится", "Shift: straight · Ctrl+Z: undo · Esc: close, the drawing is kept"),
+    });
+    const cancel = foot.createEl("button", { cls: "ac-qs-cancel", text: this.L("Закрыть", "Close") });
+    cancel.onclick = () => this.close(true);
+    const ok = foot.createEl("button", { cls: "mod-cta ac-qs-ok", text: this.L("Вставить в заметку", "Insert into the note") + "  Ctrl+↵" });
+    ok.onclick = () => this.insert();
+    this.okBtn = ok;
+    this.fit();
+    this.paintBar();
+    this.paint();
+    this.bind();
+  }
+  fit() {
+    const d = window.devicePixelRatio || 1;
+    const r = this.board.getBoundingClientRect();
+    this.W = r.width;
+    this.H = r.height;
+    this.cv.width = Math.round(r.width * d);
+    this.cv.height = Math.round(r.height * d);
+    this.ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  setTool(id) {
+    this.tool = id;
+    this.paintBar();
+  }
+  paintBar() {
+    Object.entries(this.toolBtns).forEach(([id, b]) => b.toggleClass("is-on", id === this.tool));
+    this.colorBtns.forEach((b, i) => b.toggleClass("is-on", this.colors[i] === this.color && this.tool !== "eraser"));
+    this.sizeBtns.forEach((b) => b.toggleClass("is-on", Number(b.dataset.s) === this.size));
+    const names = { none: this.L("Фон: прозрачный", "Background: none"), paper: this.L("Фон: бумага", "Background: paper"), dots: this.L("Фон: точки", "Background: dots") };
+    this.bgBtn.setText(names[this.bg]);
+    this.board.toggleClass("is-erasing", this.tool === "eraser");
+    this.okBtn && this.okBtn.toggleClass("is-empty", !this.shapes.length);
+  }
+  pt(e) {
+    const r = this.cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top, w: e.pointerType === "pen" && e.pressure ? 0.4 + e.pressure * 1.2 : 1 };
+  }
+  bind() {
+    let down = false;
+    this.cv.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      down = true;
+      this.cv.setPointerCapture(e.pointerId);
+      const q = this.pt(e);
+      if (this.tool === "eraser") return this.eraseAt(q);
+      const free = this.tool === "pen" || this.tool === "marker";
+      this.cur = { type: this.tool, color: this.color, size: this.tool === "marker" ? this.size * 4 + 6 : this.size, pts: [q], a: q, b: q, free };
+      this.paint();
+    });
+    this.cv.addEventListener("pointermove", (e) => {
+      if (!down) return;
+      const q = this.pt(e);
+      if (this.tool === "eraser") return this.eraseAt(q);
+      if (!this.cur) return;
+      if (this.cur.free && !e.shiftKey) {
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        evs.forEach((ce) => this.cur.pts.push(this.pt(ce)));
+        this.cur.straight = false;
+      } else {
+        this.cur.b = q;
+        if (this.cur.free) this.cur.straight = true;
+      }
+      this.paint();
+    });
+    const up = () => {
+      if (!down) return;
+      down = false;
+      if (this.cur) {
+        const c = this.cur;
+        this.cur = null;
+        if (c.free && c.straight) {
+          c.pts = [c.pts[0], c.b];
+          c.free = true;
+        }
+        const tiny = !c.free && Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y) < 3;
+        if (!tiny) {
+          this.shapes.push(c);
+          this.redo = [];
+        }
+      }
+      this.paint();
+      this.paintBar();
+    };
+    this.cv.addEventListener("pointerup", up);
+    this.cv.addEventListener("pointercancel", up);
+    this.onKey = (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        return this.close(true);
+      }
+      if (mod && e.key === "Enter") {
+        e.preventDefault();
+        return this.insert();
+      }
+      if (mod && (e.key === "z" || e.key === "Z" || e.key === "я")) {
+        e.preventDefault();
+        return e.shiftKey ? this.redoIt() : this.undo();
+      }
+      if (mod && (e.key === "y" || e.key === "н")) {
+        e.preventDefault();
+        return this.redoIt();
+      }
+      if (!mod && !e.altKey) {
+        const t = AC_QS_TOOLS.find((x) => x.key === e.key.toLowerCase());
+        if (t) {
+          e.preventDefault();
+          this.setTool(t.id);
+        }
+      }
+    };
+    window.addEventListener("keydown", this.onKey, true);
+    this.onResize = () => {
+      const r = this.view.contentEl.getBoundingClientRect();
+      const m = 14;
+      Object.assign(this.board.style, { left: r.left + m + "px", top: r.top + m + "px", width: r.width - 2 * m + "px", height: r.height - 2 * m + "px" });
+      this.fit();
+      this.paint();
+    };
+    window.addEventListener("resize", this.onResize);
+  }
+  eraseAt(q) {
+    const hit = (s) => {
+      const pts = s.free ? s.pts : this.outline(s);
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[i + 1] || a;
+        if (this.segDist(q, a, b) < s.size / 2 + 8) return true;
+      }
+      return false;
+    };
+    for (let i = this.shapes.length - 1; i >= 0; i--) {
+      if (hit(this.shapes[i])) {
+        this.redo = [{ restore: this.shapes[i], at: i }];
+        this.shapes.splice(i, 1);
+        this.paint();
+        this.paintBar();
+        return;
+      }
+    }
+  }
+  segDist(p, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l = dx * dx + dy * dy;
+    let t = l ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  outline(s) {
+    const { a, b } = s;
+    if (s.type === "rect") return [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }, a];
+    if (s.type === "ellipse") {
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const rx = Math.abs(b.x - a.x) / 2;
+      const ry = Math.abs(b.y - a.y) / 2;
+      const out = [];
+      for (let i = 0; i <= 32; i++) out.push({ x: cx + Math.cos((i / 32) * Math.PI * 2) * rx, y: cy + Math.sin((i / 32) * Math.PI * 2) * ry });
+      return out;
+    }
+    return [a, b];
+  }
+  undo() {
+    const s = this.shapes.pop();
+    if (s) this.redo.push(s);
+    this.paint();
+    this.paintBar();
+  }
+  redoIt() {
+    const s = this.redo.pop();
+    if (!s) return;
+    if (s.clear) this.shapes = s.clear;
+    else if (s.restore) this.shapes.splice(s.at, 0, s.restore);
+    else this.shapes.push(s);
+    this.paint();
+    this.paintBar();
+  }
+  drawShape(c, s) {
+    c.save();
+    c.strokeStyle = s.color;
+    c.fillStyle = s.color;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.lineWidth = s.size;
+    if (s.type === "marker") c.globalAlpha = 0.38;
+    if (s.free) {
+      const p = s.pts;
+      if (p.length === 1) {
+        c.beginPath();
+        c.arc(p[0].x, p[0].y, s.size / 2, 0, Math.PI * 2);
+        c.fill();
+      } else if (p.some((q) => q.w !== 1) && s.type === "pen") {
+        // pressure from a pen: draw the stroke in short pieces of changing width
+        for (let i = 1; i < p.length; i++) {
+          c.lineWidth = s.size * (p[i].w + p[i - 1].w) / 2;
+          c.beginPath();
+          c.moveTo(p[i - 1].x, p[i - 1].y);
+          c.lineTo(p[i].x, p[i].y);
+          c.stroke();
+        }
+      } else {
+        c.beginPath();
+        c.moveTo(p[0].x, p[0].y);
+        for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i].x, p[i].y, (p[i].x + p[i + 1].x) / 2, (p[i].y + p[i + 1].y) / 2);
+        c.lineTo(p[p.length - 1].x, p[p.length - 1].y);
+        c.stroke();
+      }
+    } else {
+      const { a, b } = s;
+      c.beginPath();
+      if (s.type === "rect") {
+        c.roundRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y), 6);
+      } else if (s.type === "ellipse") {
+        c.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 0, Math.PI * 2);
+      } else {
+        c.moveTo(a.x, a.y);
+        c.lineTo(b.x, b.y);
+      }
+      c.stroke();
+      if (s.type === "arrow") {
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const h = 10 + s.size * 2.2;
+        c.beginPath();
+        c.moveTo(b.x, b.y);
+        c.lineTo(b.x - Math.cos(ang - 0.45) * h, b.y - Math.sin(ang - 0.45) * h);
+        c.moveTo(b.x, b.y);
+        c.lineTo(b.x - Math.cos(ang + 0.45) * h, b.y - Math.sin(ang + 0.45) * h);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  paint() {
+    const c = this.ctx;
+    c.clearRect(0, 0, this.W, this.H);
+    this.shapes.forEach((s) => this.drawShape(c, s));
+    if (this.cur) {
+      const s = this.cur.free && this.cur.straight ? { ...this.cur, pts: [this.cur.pts[0], this.cur.b] } : this.cur;
+      this.drawShape(c, s);
+    }
+  }
+  bounds() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    this.shapes.forEach((s) => {
+      const pts = s.free ? s.pts : this.outline(s);
+      const pad = s.size + (s.type === "arrow" ? 14 + s.size * 2.2 : 0);
+      pts.forEach((q) => {
+        x0 = Math.min(x0, q.x - pad);
+        y0 = Math.min(y0, q.y - pad);
+        x1 = Math.max(x1, q.x + pad);
+        y1 = Math.max(y1, q.y + pad);
+      });
+    });
+    return { x0, y0, x1, y1 };
+  }
+  async insert() {
+    if (!this.shapes.length) {
+      new Notice(this.L("Сначала нарисуйте что-нибудь", "Draw something first"));
+      return;
+    }
+    const obsidian = require("obsidian");
+    const b = this.bounds();
+    const PAD = 22;
+    const w = Math.ceil(b.x1 - b.x0 + PAD * 2);
+    const h = Math.ceil(b.y1 - b.y0 + PAD * 2);
+    const K = 2;
+    const out = document.createElement("canvas");
+    out.width = w * K;
+    out.height = h * K;
+    const c = out.getContext("2d");
+    c.scale(K, K);
+    if (this.bg !== "none") {
+      c.fillStyle = this.bg === "paper" ? "#FCFAF5" : "#FFFFFF";
+      c.beginPath();
+      c.roundRect(0, 0, w, h, 14);
+      c.fill();
+      if (this.bg === "dots") {
+        c.fillStyle = "#D4D4D8";
+        for (let x = 12; x < w; x += 20) for (let y = 12; y < h; y += 20) c.fillRect(x, y, 1.6, 1.6);
+      }
+    }
+    c.translate(PAD - b.x0, PAD - b.y0);
+    this.shapes.forEach((s) => this.drawShape(c, s));
+    const blob = await new Promise((r) => out.toBlob(r, "image/png"));
+    if (!blob) return new Notice(this.L("Не удалось сохранить рисунок", "Could not save the drawing"));
+    const stamp = new Date().toISOString().replace(/[-:.]/g, "").replace("T", "-").slice(0, 15);
+    let path = null;
+    try {
+      path = await this.p.app.fileManager.getAvailablePathForAttachment(`sketch-${stamp}.png`, this.file.path);
+    } catch (e) {}
+    if (!path) path = obsidian.normalizePath(`sketch-${stamp}-${Date.now() % 10000}.png`);
+    let img;
+    try {
+      img = await this.p.app.vault.createBinary(path, await blob.arrayBuffer());
+    } catch (e) {
+      console.error(e);
+      return new Notice(this.L("Не удалось сохранить рисунок", "Could not save the drawing"));
+    }
+    let link = `![[${img.path}|${Math.min(w, 720)}]]`;
+    try {
+      const gen = this.p.app.fileManager.generateMarkdownLink(img, this.file.path);
+      if (gen && gen.startsWith("![[") && gen.endsWith("]]")) link = gen.slice(0, -2) + "|" + Math.min(w, 720) + "]]";
+    } catch (e) {}
+    await this.p.acInsertAtCursor(this.view, this.cursor, link);
+    this.p._qsDraft = null;
+    this.close(false);
+    new Notice(this.L("Рисунок вставлен", "Drawing inserted"));
+  }
+  close(keep) {
+    if (keep && this.shapes.length) this.p._qsDraft = { file: this.file.path, shapes: this.shapes, tool: this.tool, color: this.color, size: this.size };
+    window.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("resize", this.onResize);
+    this.el.remove();
+    if (this.p._qs === this) this.p._qs = null;
+    try {
+      this.view.editor && this.view.editor.focus();
+    } catch (e) {}
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  acActiveMarkdown() {
+    const { MarkdownView } = require("obsidian");
+    return this.app.workspace.getActiveViewOfType(MarkdownView);
+  },
+  // puts text on its own lines at the cursor (live preview / source), or at the end in reading view
+  async acInsertAtCursor(view, cursor, text) {
+    const ed = view && view.editor;
+    if (ed && view.getMode && view.getMode() === "source") {
+      let pos = cursor || ed.getCursor("to");
+      const line = ed.getLine(pos.line) || "";
+      // always a paragraph of its own: right after a quote or a list it would join them otherwise
+      if (line.trim() && pos.ch > 0) pos = { line: pos.line, ch: line.length };
+      const prev = pos.line > 0 ? ed.getLine(pos.line - 1) : "";
+      const next = pos.line + 1 < ed.lineCount() ? ed.getLine(pos.line + 1) : "";
+      let before = "";
+      if (line.trim()) before = pos.ch > 0 ? "\n\n" : "";
+      else if (prev.trim()) before = "\n";
+      const after = line.trim() && pos.ch === 0 ? "\n\n" : next.trim() ? "\n" : "";
+      ed.replaceRange(before + text + after, pos);
+      const lines = (before + text).split("\n");
+      ed.setCursor({ line: pos.line + lines.length, ch: 0 });
+      try {
+        await view.save();
+      } catch (e) {}
+      return true;
+    }
+    await this.app.vault.process(view.file, (t) => t.replace(/\s*$/, "") + "\n\n" + text + "\n");
+    return true;
+  },
+  openQuickSketch() {
+    const view = this.acActiveMarkdown();
+    if (!view || !view.file) {
+      new Notice(this.isRuUi() ? "Откройте заметку, чтобы рисовать в ней" : "Open a note to draw in it");
+      return;
+    }
+    if (this._qs) this._qs.close(true);
+    this._qs = new AcQuickSketch(this, view);
+  },
+  async insertAlgorithmHere() {
+    const ru = this.isRuUi();
+    if (this.pgNeedPro(ru ? "Схема прямо в заметке" : "A flowchart right in the note")) return;
+    const view = this.acActiveMarkdown();
+    if (!view || !view.file) return new Notice(ru ? "Откройте заметку" : "Open a note");
+    const code = 'flowchart TD\n    n1(["' + (ru ? "Начало: что случилось?" : "Start: what happened?") + '"])';
+    await this.acInsertAtCursor(view, null, "```mermaid\n" + code + "\n```");
+    this.openAlgorithm(view.file, code, view.file.basename, false);
+  },
+  async insertWhiteboardHere() {
+    const ru = this.isRuUi();
+    if (this.pgNeedPro(ru ? "Доска прямо в заметке" : "A whiteboard right in the note")) return;
+    const view = this.acActiveMarkdown();
+    if (!view || !view.file) return new Notice(ru ? "Откройте заметку" : "Open a note");
+    const dir = ru ? "Холсты" : "Whiteboards";
+    if (!this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir);
+    let path = dir + "/" + view.file.basename.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() + (ru ? " — доска" : " — board") + ".canvas";
+    for (let k = 2; this.app.vault.getAbstractFileByPath(path); k++) path = path.replace(/( \d+)?\.canvas$/, " " + k + ".canvas");
+    const f = await this.app.vault.create(path, JSON.stringify({ nodes: [], edges: [] }, null, "\t"));
+    await this.acInsertAtCursor(view, null, `![[${f.path}]]`);
+    this.openWhiteboard(f);
+  },
+  // in the editor too: hover a board or a flowchart and its buttons appear
+  setupEmbedButtons() {
+    const ru = this.isRuUi();
+    this.registerDomEvent(document, "mouseover", (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      const emb = t.closest(".internal-embed");
+      if (emb && /\.canvas$/i.test(emb.getAttribute("src") || "") && !emb.querySelector(":scope > .ac-embed-open")) {
+        const b = emb.createEl("button", { cls: "ac-embed-open", text: "✎ " + (ru ? "Открыть доску" : "Open the board") });
+        b.onclick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const src = emb.getAttribute("src");
+          const from = (this.app.workspace.getActiveFile() || {}).path || "";
+          const f = this.app.metadataCache.getFirstLinkpathDest(src, from);
+          if (f) this.openWhiteboard(f);
+        };
+      }
+      const blk = t.closest(".cm-preview-code-block");
+      if (blk && blk.querySelector(".mermaid, .block-language-mermaid") && !blk.querySelector(":scope .acg-bar")) {
+        const view = this.acActiveMarkdown();
+        if (!view || !view.editor || !view.editor.cm) return;
+        const code = this.acMermaidAt(view, blk);
+        if (!code || !/^\s*(flowchart|graph)\b/i.test(code)) return;
+        blk.addClass("acg-host");
+        const bar = blk.createDiv({ cls: "acg-bar" });
+        const w = bar.createEl("button", { text: "▶ " + (ru ? "Пройти" : "Walk through") });
+        w.onclick = (ev) => {
+          ev.stopPropagation();
+          this.openAlgorithm(view.file, this.acMermaidAt(view, blk) || code, view.file.basename, true);
+        };
+        const ed = bar.createEl("button", { text: "✎ " + (ru ? "Править" : "Edit") });
+        ed.onclick = (ev) => {
+          ev.stopPropagation();
+          this.openAlgorithm(view.file, this.acMermaidAt(view, blk) || code, view.file.basename, false);
+        };
+      }
+    });
+  },
+  // the mermaid code of a rendered block in live preview
+  acMermaidAt(view, blk) {
+    try {
+      const cm = view.editor.cm;
+      const pos = cm.posAtDOM(blk);
+      const doc = cm.state.doc;
+      let ln = doc.lineAt(pos).number;
+      // the widget sits at the block's first line; find the fence around it
+      const re = /^\s*```mermaid\s*$/;
+      let start = ln;
+      while (start >= 1 && ln - start < 400 && !re.test(doc.line(start).text)) start--;
+      if (start < 1 || !re.test(doc.line(start).text)) {
+        start = ln;
+        while (start <= doc.lines && !re.test(doc.line(start).text)) start++;
+        if (start > doc.lines) return null;
+      }
+      let end = start + 1;
+      while (end <= doc.lines && !/^\s*```\s*$/.test(doc.line(end).text)) end++;
+      const out = [];
+      for (let i = start + 1; i < end; i++) out.push(doc.line(i).text);
+      return out.join("\n");
+    } catch (e) {
+      return null;
+    }
+  },
+});
+
+{
+  // every old way into the sketchpad now opens the quick sketch
+  AlchemyFlowPlugin.prototype.openCreativeSketchModal = function () {
+    this.openQuickSketch();
+  };
+  const origLoad = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    const r = await origLoad.apply(this, arguments);
+    const ru = this.isRuUi();
+    this.addCommand({ id: "quick-sketch", name: "Quick sketch: draw and insert at the cursor", callback: () => this.openQuickSketch() });
+    this.addCommand({ id: "insert-algorithm-here", name: "Insert a flowchart (algorithm) at the cursor (Pro)", callback: () => this.insertAlgorithmHere() });
+    this.addCommand({ id: "insert-whiteboard-here", name: "Insert a whiteboard at the cursor (Pro)", callback: () => this.insertWhiteboardHere() });
+    this.registerEvent(
+      this.app.workspace.on("editor-menu", (menu) => {
+        menu.addSeparator();
+        menu.addItem((i) => i.setTitle(ru ? "Нарисовать здесь" : "Sketch here").setIcon("pencil").onClick(() => this.openQuickSketch()));
+        menu.addItem((i) => i.setTitle((ru ? "Схема-алгоритм здесь" : "Flowchart here") + " · Pro").setIcon("git-fork").onClick(() => this.insertAlgorithmHere()));
+        menu.addItem((i) => i.setTitle((ru ? "Доска здесь" : "Whiteboard here") + " · Pro").setIcon("layout-dashboard").onClick(() => this.insertWhiteboardHere()));
+      })
+    );
+    this.setupEmbedButtons();
+    this.register(() => this._qs && this._qs.close(false));
+    return r;
   };
 }
 
