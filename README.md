@@ -18,6 +18,17 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.36.0
+
+**The flow of reading.** One typographic system so the eye glides through a note:
+- A refined text face (Segoe UI Variable on Windows, Inter elsewhere), a touch larger, with one vertical rhythm for paragraphs and headings.
+- Emoji are words again: text-sized and on the baseline, instead of huge pictures that broke the lines.
+- Numbered lists hang a clean accent number instead of a coloured coin; bullet lists step from dot to ring to dash.
+- Links are colour plus a hairline underline, with a small ↗ for outside links; no trailing gap.
+- Highlights are a soft marker that follows the line; quotes are a quiet aside in readable ink.
+- No boxes jumping under the mouse while reading, and blocks finish fading in before you reach them.
+- The note map is one colour with your place marked; the file list is set like a table of contents.
+
 ## What's new in 5.35.1
 
 The quiet page, finished element by element and checked against its brief:
