@@ -20367,3 +20367,68 @@ html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-contai
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%); margin: 0; width: 14px;
 }
 html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .artcraft-folder-count-pill:not(#ac-i):not(#ac-j):not(#ac-k) { display: none; }
+
+/* =========================================================================
+   5.36.3: the text gets the file list's craft: soft panels, tinted tiles, one edge
+   ========================================================================= */
+/* properties: a compact soft panel instead of rows floating above the text */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container:not(#ac-i):not(#ac-j) {
+  background: color-mix(in srgb, var(--pg-ink) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pg-ink) 8%, transparent);
+  border-radius: 12px; padding: 8px 12px 6px; margin: 0.2em 0 1.6em;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-properties-heading:not(#ac-i):not(#ac-j) { margin: 0 0 2px; padding: 2px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.09em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property:not(#ac-i):not(#ac-j) { padding: 0; min-height: 0; font-size: 0.84em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property-key:not(#ac-i):not(#ac-j) { color: var(--pg-faint); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property-icon:not(#ac-i):not(#ac-j) { opacity: 0.55; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property-value:not(#ac-i):not(#ac-j) { color: var(--pg-ink); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-add-button:not(#ac-i):not(#ac-j) { display: none; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container:not(#ac-i):hover .metadata-add-button { display: flex; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > .mod-header + div:not(#ac-i):not(#ac-j) { margin-top: 0; padding-top: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > .mod-header + div > :first-child:not(#ac-i):not(#ac-j) { margin-top: 0; }
+
+/* tags and pills: tinted chips with a hairline, like the folder tiles */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered a.tag, .metadata-container .multi-select-pill):not(#ac-i):not(#ac-j) {
+  background: color-mix(in srgb, var(--pg-accent) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 18%, transparent);
+  color: var(--pg-link, var(--pg-accent)); border: 0; border-radius: 7px; padding: 0.08em 0.5em; font-weight: 500;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .multi-select-pill .multi-select-pill-remove-button:not(#ac-i) { opacity: 0.5; }
+/* inline code: the same soft chip */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :not(pre) > code:not(#ac-i):not(#ac-j) {
+  background: color-mix(in srgb, var(--pg-ink) 5%, transparent); border: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-ink) 9%, transparent); border-radius: 6px; padding: 0.1em 0.4em; color: var(--pg-head);
+}
+
+/* callouts: a soft tinted panel with the sign in its own tile */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:not(#ac-i):not(#ac-j) {
+  border: 1px solid color-mix(in srgb, var(--pg-co) 20%, transparent); border-radius: 12px;
+  background: color-mix(in srgb, var(--pg-co) 6%, var(--pg-paper)); padding: 0.85em 1.1em 0.95em;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-title:not(#ac-i):not(#ac-j) { align-items: center; gap: 0.55em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-title:not(#ac-i):not(#ac-j)::before {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 1.55em; height: 1.55em; border-radius: 7px; font-size: 0.86em; line-height: 1;
+  background: color-mix(in srgb, var(--pg-co) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-co) 20%, transparent);
+  color: color-mix(in srgb, var(--pg-co) 75%, var(--pg-head));
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-content:not(#ac-i):not(#ac-j) { margin-top: 0.45em; padding-left: calc(1.55em * 0.86 + 0.55em); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] .callout:not(#ac-i):not(#ac-j) { background: color-mix(in srgb, var(--pg-co) 11%, var(--pg-paper)); border-color: color-mix(in srgb, var(--pg-co) 28%, transparent); }
+/* callouts close neatly: no trailing paragraph gap, the copy button floats in the corner */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-content > :is(p, ul, ol, blockquote):last-of-type:not(#ac-i):not(#ac-j):not(#ac-k) { margin-bottom: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:not(#ac-i):not(#ac-j) { position: relative; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .admonition-content-copy:not(#ac-i):not(#ac-j) { position: absolute; top: 8px; right: 8px; margin: 0; }
+/* the section rule spans the text column, not the margins */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.el-h2:not(#ac-i):not(#ac-j) {
+  border-top: 0;
+  background-image: linear-gradient(var(--pg-rule), var(--pg-rule)); background-repeat: no-repeat;
+  background-origin: content-box; background-clip: border-box; background-size: 100% 1px; background-position: 0 -1.5em;
+}
+/* property rows sit close, like a little table */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property:not(#ac-i):not(#ac-j) { --input-height: 26px; }
+/* bullets and task circles sit inside the text column, like the numbers do */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div > ul:not(#ac-i):not(#ac-j) { padding-inline-start: 1.45em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div > ul.contains-task-list:not(#ac-i):not(#ac-j) { padding-inline-start: 1.6em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-content > ul:not(#ac-i):not(#ac-j) { padding-inline-start: 1.2em; }
+/* the backlinks footer stays inside the sheet */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > .mod-footer:not(#ac-i):not(#ac-j) { width: auto; max-width: 100%; box-sizing: border-box; }

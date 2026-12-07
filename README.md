@@ -18,6 +18,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.36.3
+
+**The text gets the file list's craft:**
+- Properties sit on a compact soft panel instead of floating above the text; "Add property" shows on hover.
+- Callouts are soft tinted panels with their sign in a small tile of their own colour; they close neatly, and the copy button floats in the corner.
+- Tags, property pills and inline code are matching chips with a hairline.
+- Section rules span the text column, not the margins.
+- Bullets and task circles sit inside the text column, like the numbers do.
+- The backlinks footer stays inside the sheet.
+
 ## What's new in 5.36.2
 
 **The file list as a table of contents:**
