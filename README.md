@@ -18,6 +18,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.31.0
+
+- **A new page.** In Flow the note is now one sheet of paper on the desk or the wallpaper: no more cards inside a sheet, no white strips that stop at a picture. "Full" width really is full now, and the side panels get their own lanes beside the sheet instead of hiding or covering the text.
+- **Text styles that look different.** Alchemy, Book (justified text, a drop cap, small-caps sections), Magazine (a big headline, red kickers, pull quotes), Minimal, Notebook (ruled paper, marker-highlighted headings) and Night (a warm, low-blue page for late reading). New in Pro: Studio, Letter, Terminal and Scholar.
+- **A full dark page.** Page theme: as Obsidian, light, or dark (Pro). Everything follows the page: tables, code, quotes, properties and the side panels.
+- **Papers.** White, Cream and Paper, plus Linen, Dot grid, Ruled, Kraft and Mist in Pro, each with its own dark version.
+- **Side panels stay put.** Note map and In the margin sit at the same height beside the note; a small accidental drag no longer pulls one loose, and a short drag puts it back.
+- **Laser and draw no longer switch off by accident.** Only a strong, deliberate left-right shake turns them off now, and the shake can be switched off in the laser and draw menus (Esc and the middle mouse button always work).
+- **Pro:** everything that was free stays free; the new styles, papers, the dark page and the caret trails beyond Light are Pro.
+
 ## What's new in 5.30.2
 
 - **Small, quiet trails.** The caret trails are tiny again: a few specks right behind the caret that melt within a second, the same size at any zoom. Each style keeps its character: a little sakura petal turns over, stars twinkle, now and then a speck of light catches a spark, an ink drop lands as a small blot.

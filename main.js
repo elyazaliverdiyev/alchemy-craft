@@ -3846,7 +3846,8 @@ class AlchemyFlowPlugin extends Plugin {
             </div>
           `).join("")}
         </div>
-        <div class="artcraft-pop-hint">${isRu ? "Быстрое выключение: СКМ (колёсико), встряхните мышь влево-вправо или Esc" : "Quick off: Middle-click, shake mouse left-right, or Esc"}</div>
+        <div class="artcraft-pop-hint">${isRu ? "Быстрое выключение: СКМ (колёсико) или Esc" : "Quick off: Middle-click or Esc"}${this.settings.shakeToExit !== false ? (isRu ? ", или сильно встряхните мышь влево-вправо" : ", or a strong left-right shake of the mouse") : ""}.</div>
+        <button class="pomo-pop-chip artcraft-shake-chip ${this.settings.shakeToExit !== false ? "is-active" : ""}" data-shake-toggle="1">${isRu ? "Встряска выключает: " : "Shake to turn off: "}${this.settings.shakeToExit !== false ? (isRu ? "да" : "on") : (isRu ? "нет" : "off")}</button>
       `;
 
       pop.querySelector("#laser-toggle-mode-btn")?.addEventListener("click", (ev) => {
@@ -3890,6 +3891,14 @@ class AlchemyFlowPlugin extends Plugin {
     };
 
     renderLaser();
+    pop.addEventListener("click", async (ev) => {
+      const t = ev.target && ev.target.closest && ev.target.closest("[data-shake-toggle]");
+      if (!t) return;
+      ev.stopPropagation();
+      this.settings.shakeToExit = this.settings.shakeToExit === false;
+      await this.saveSettings();
+      renderLaser();
+    });
     document.body.appendChild(pop);
     this.positionDockPopover(pop, anchorBtn || this.btnLaser, 310);
 
@@ -3990,7 +3999,8 @@ class AlchemyFlowPlugin extends Plugin {
           <button class="pomo-pop-btn is-secondary" id="draw-pop-undo" style="flex:1;justify-content:center;">↩ ${isRu ? "Отменить" : "Undo"}</button>
           <button class="pomo-pop-btn is-secondary" id="draw-pop-clear" style="flex:1;justify-content:center;">✕ ${isRu ? "Очистить всё" : "Clear All"}</button>
         </div>
-        <div class="artcraft-pop-hint">${isRu ? "Быстрое выключение: СКМ (колёсико), встряхните мышь влево-вправо или Esc" : "Quick off: Middle-click, shake mouse left-right, or Esc"}</div>
+        <div class="artcraft-pop-hint">${isRu ? "Быстрое выключение: СКМ (колёсико) или Esc" : "Quick off: Middle-click or Esc"}${this.settings.shakeToExit !== false ? (isRu ? ", или сильно встряхните мышь влево-вправо" : ", or a strong left-right shake of the mouse") : ""}.</div>
+        <button class="pomo-pop-chip artcraft-shake-chip ${this.settings.shakeToExit !== false ? "is-active" : ""}" data-shake-toggle="1">${isRu ? "Встряска выключает: " : "Shake to turn off: "}${this.settings.shakeToExit !== false ? (isRu ? "да" : "on") : (isRu ? "нет" : "off")}</button>
       `;
 
       pop.querySelector("#draw-toggle-mode-btn")?.addEventListener("click", (ev) => {
@@ -4051,6 +4061,14 @@ class AlchemyFlowPlugin extends Plugin {
     };
 
     renderDraw();
+    pop.addEventListener("click", async (ev) => {
+      const t = ev.target && ev.target.closest && ev.target.closest("[data-shake-toggle]");
+      if (!t) return;
+      ev.stopPropagation();
+      this.settings.shakeToExit = this.settings.shakeToExit === false;
+      await this.saveSettings();
+      renderDraw();
+    });
     document.body.appendChild(pop);
     this.positionDockPopover(pop, anchorBtn || this.btnDraw, 320);
 
@@ -8986,25 +9004,34 @@ class AlchemyFlowPlugin extends Plugin {
         const curNoteStyle = NOTE_STYLE_IDS.includes(this.settings.noteStyle) ? this.settings.noteStyle : "default";
         tabBodyHtml = `
           <div class="focus-pop-divider">${isRu ? "СТИЛЬ ЗАМЕТОК" : "NOTE STYLE"}</div>
-          <div class="artcraft-notestyle-row">
-            ${NOTE_STYLE_IDS.map((id) => `
-              <button class="artcraft-notestyle-chip ${curNoteStyle === id ? "is-active" : ""}" data-note-style="${id}" title="${isRu ? NOTE_STYLE_LABELS[id].ru : NOTE_STYLE_LABELS[id].en}">
-                <span class="artcraft-notestyle-swatch is-${id}">${NOTE_STYLE_LABELS[id].glyph}</span><span>${isRu ? NOTE_STYLE_LABELS[id].ru : NOTE_STYLE_LABELS[id].en}</span>
+          <div class="ac-pg-styles">
+            ${AC_STYLE_TILES.map((t) => `
+              <button class="artcraft-notestyle-chip ac-pg-style ${curNoteStyle === t.id ? "is-active" : ""} ${t.pro && !this.settings.isPro ? "is-locked" : ""}" data-note-style="${t.id}" title="${isRu ? t.ru : t.en}">
+                <span class="ac-pg-style-prev${t.ruled ? " is-ruled" : ""}" style="background:${t.bg};color:${t.ink};font-family:${t.font.replace(/"/g, "'")}">
+                  <b style="font-family:${(t.head || t.font).replace(/"/g, "'")};${t.heavy ? "font-weight:900;" : ""}">Aa</b>
+                  <i style="background:${t.accent}"></i><s></s><s></s>
+                </span>
+                <span class="ac-pg-style-name">${isRu ? t.ru : t.en}${t.pro ? "<em>PRO</em>" : ""}</span>
               </button>
             `).join("")}
           </div>
 
-          <div class="focus-pop-divider">${isRu ? "ФОН СТРАНИЦЫ" : "PAGE SURFACE"}</div>
-          <div class="artcraft-surface-picker-row">
-            <button class="surface-mat-chip ${curSurface === "white" ? "is-active" : ""}" data-surface="white">
-              <span class="surface-swatch" style="background:#FFFFFF;border:1px solid #CBD5E1"></span><span>${isRu ? "Чистый Белый" : "Pure White"}</span>
-            </button>
-            <button class="surface-mat-chip ${curSurface === "book" ? "is-active" : ""}" data-surface="book">
-              <span class="surface-swatch" style="background:#FAF8F3;border:1px solid #DFD9CA"></span><span>${isRu ? "Книжный" : "Warm Book"}</span>
-            </button>
-            <button class="surface-mat-chip ${curSurface === "grain" ? "is-active" : ""}" data-surface="grain">
-              <span class="surface-swatch" style="background:#F5F2EB;border:1px solid #D5CEBE"></span><span>${isRu ? "Зернистый" : "Archival Grain"}</span>
-            </button>
+          <div class="focus-pop-divider">${isRu ? "ТЕМА СТРАНИЦЫ" : "PAGE THEME"}</div>
+          <div class="artcraft-surface-picker-row ac-pg-row">
+            ${AC_PAGE_THEMES.map((t) => `
+              <button class="surface-mat-chip ac-pg-theme-chip ${(this.settings.pageTheme || (this.settings.darkCraftTheme ? "dark" : "auto")) === t.id ? "is-active" : ""} ${t.pro && !this.settings.isPro ? "is-locked" : ""}" data-page-theme="${t.id}">
+                <span class="surface-swatch" style="background:${t.color};border:1px solid rgba(0,0,0,.15)"></span><span>${isRu ? t.ru : t.en}${t.pro ? "<em>PRO</em>" : ""}</span>
+              </button>
+            `).join("")}
+          </div>
+
+          <div class="focus-pop-divider">${isRu ? "БУМАГА" : "PAPER"}</div>
+          <div class="artcraft-surface-picker-row ac-pg-row">
+            ${AC_SURFACE_TILES.map((t) => `
+              <button class="surface-mat-chip ${curSurface === t.id ? "is-active" : ""} ${t.pro && !this.settings.isPro ? "is-locked" : ""}" data-surface="${t.id}">
+                <span class="surface-swatch" style="background:${t.color};border:1px solid rgba(0,0,0,.15)"></span><span>${isRu ? t.ru : t.en}${t.pro ? "<em>PRO</em>" : ""}</span>
+              </button>
+            `).join("")}
           </div>
 
           <div class="focus-pop-divider">${isRu ? "ШИРИНА ХОЛСТА" : "CANVAS WIDTH"}</div>
@@ -9116,9 +9143,8 @@ class AlchemyFlowPlugin extends Plugin {
       pop.querySelectorAll(".surface-mat-chip").forEach((chip) => {
         chip.addEventListener("click", async (ev) => {
           ev.stopPropagation();
-          this.settings.surfaceMode = chip.getAttribute("data-surface") || "white";
-          await this.saveSettings();
-          this.applyBodyClasses();
+          if (chip.hasAttribute("data-page-theme")) await this.setPageTheme(chip.getAttribute("data-page-theme"));
+          else await this.setViewOption("surfaceMode", chip.getAttribute("data-surface") || "white");
           this.playTactileMicroFeedback("tap");
           renderPopoverContent();
         });
@@ -12941,12 +12967,15 @@ class AlchemyFlowPlugin extends Plugin {
 
     const detectHorizontalShake = (e) => {
       if (e.type !== "mousemove") return false;
+      if (this.settings.shakeToExit === false) return false;
       if (this.mode !== "laser" && !(this.mode === "draw" && !isInteracting && !this.isDrawing)) return false;
       const now = Date.now();
-      const samples = (this._shakeSamples || []).filter((s) => now - s.t <= 520);
+      // a deliberate shake only: four or more wide, fast swings, almost flat. Circling a word with the
+      // laser or a shaky hand while explaining never comes close.
+      const samples = (this._shakeSamples || []).filter((s) => now - s.t <= 700);
       samples.push({ x: e.clientX, y: e.clientY, t: now });
       this._shakeSamples = samples;
-      if (samples.length < 6) return false;
+      if (samples.length < 10) return false;
 
       let totalX = 0;
       let totalY = 0;
@@ -12966,12 +12995,13 @@ class AlchemyFlowPlugin extends Plugin {
         } else if (stepDir === dir) {
           swing += Math.abs(dx);
         } else {
-          if (swing >= 38) reversals++;
+          if (swing >= 110) reversals++;
           dir = stepDir;
           swing = Math.abs(dx);
         }
       }
-      if (reversals >= 3 && swing >= 36 && totalX >= 230 && totalY <= totalX * 0.72) {
+      if (reversals >= 4 && swing >= 100 && totalX >= 750 && totalY <= totalX * 0.3) {
+        this._shakeSamples = [];
         return true;
       }
       return false;
@@ -19667,7 +19697,10 @@ class AcViewModal extends Modal {
       prev.createDiv({ cls: "acv-style-p", text: L("Текст читается легко и спокойно.", "Text reads easily and calmly.") });
       const rule = prev.createDiv({ cls: "acv-style-rule" });
       rule.style.background = t.accent;
-      b.createDiv({ cls: "acv-style-name", text: L(t.ru, t.en) });
+      if (t.head) h.style.fontFamily = t.head;
+      const nm = b.createDiv({ cls: "acv-style-name", text: L(t.ru, t.en) });
+      if (t.pro) nm.createSpan({ cls: "acv-pro-tag", text: "PRO" });
+      if (t.pro && !s.isPro) b.addClass("is-locked");
       b.onclick = async () => {
         await p.setNoteStyle(t.id, false);
         this.render();
@@ -19710,8 +19743,26 @@ class AcViewModal extends Modal {
       const sw = b.createSpan({ cls: "acv-swatch" });
       sw.style.background = t.color;
       b.createSpan({ text: L(t.ru, t.en) });
+      if (t.pro) b.createSpan({ cls: "acv-pro-tag", text: "PRO" });
+      if (t.pro && !s.isPro) b.addClass("is-locked");
       b.onclick = async () => {
         await p.setViewOption("surfaceMode", t.id);
+        this.render();
+      };
+    });
+
+    // 4b. Page theme: as Obsidian, light, or a dark page whatever Obsidian uses (Pro)
+    const trow2 = sec4.createDiv({ cls: "acv-page-row" });
+    const curTheme = s.pageTheme || (s.darkCraftTheme ? "dark" : "auto");
+    AC_PAGE_THEMES.forEach((t) => {
+      const b = trow2.createEl("button", { cls: "acv-chip acv-surface" + (t.id === curTheme ? " is-on" : "") });
+      const sw = b.createSpan({ cls: "acv-swatch" });
+      sw.style.background = t.color;
+      b.createSpan({ text: L(t.ru, t.en) });
+      if (t.pro) b.createSpan({ cls: "acv-pro-tag", text: "PRO" });
+      if (t.pro && !s.isPro) b.addClass("is-locked");
+      b.onclick = async () => {
+        await p.setPageTheme(t.id);
         this.render();
       };
     });
@@ -23221,7 +23272,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       let moved = false;
       head.setPointerCapture(e.pointerId);
       const move = (ev) => {
-        if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+        if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 14) return;
         moved = true;
         el.addClass("is-free", "is-dragging");
         let x = ev.clientX - hr.left - dx;
@@ -23242,6 +23293,14 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         el.removeClass("is-dragging");
         if (!moved) return;
         const st = this.railState(side);
+        const nb = el.getBoundingClientRect();
+        // let go close to where it started, or on "Full" (the panels have their own lanes there): it docks
+        if ((this.settings.pageWidthMode || "book") === "full" || Math.hypot(nb.left - er.left, nb.top - er.top) < 140) {
+          st.free = false;
+          this.saveSettings();
+          this.layoutRails();
+          return;
+        }
         st.free = true;
         st.x = parseFloat(el.style.left) / hr.width;
         st.y = parseFloat(el.style.top) / hr.height;
@@ -31807,7 +31866,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   setupGlowCaret() {
     if (this.settings.glowCaret === undefined) this.settings.glowCaret = true;
     document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
-    document.body.dataset.acCaret = this.settings.caretStyle || "light";
+    document.body.dataset.acCaret = this.acCaretEffective();
     this.register(() => {
       document.body.removeClass("ac-glow-caret");
       delete document.body.dataset.acCaret;
@@ -32280,10 +32339,20 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
 
   // one place for the writing settings, used by the View panel, the settings tab and the commands
+  // the trail styles past the plain light are Pro; without Pro the caret keeps the light trail
+  acCaretEffective() {
+    const st = this.settings.caretStyle || "light";
+    return st === "light" || this.settings.isPro ? st : "light";
+  },
+
   async setWritingOption(key, value, notify) {
+    if (key === "caretStyle" && value && value !== "light" && !this.settings.isPro) {
+      const st = AC_CARET_STYLES.find((x) => x.id === value);
+      if (this.pgNeedPro(st ? (this.isRuUi() ? st.ru : st.en) : value)) return;
+    }
     this.settings[key] = value;
     if (key === "glowCaret") document.body.toggleClass("ac-glow-caret", !!value);
-    if (key === "caretStyle") document.body.dataset.acCaret = value || "light";
+    if (key === "caretStyle") document.body.dataset.acCaret = this.acCaretEffective();
     if ((key === "typingZoom" && !value) || key === "typingDark") this._tzRelease && this._tzRelease();
     await this.saveSettings();
     if (!notify) return;
@@ -32328,7 +32397,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     ]);
     if (glow) {
       const cur = s.caretStyle || "light";
-      chips(AC_CARET_STYLES.map((st) => [cur === st.id, L(st.ru, st.en), () => this.setWritingOption("caretStyle", st.id), st.dot]));
+      chips(AC_CARET_STYLES.map((st) => [cur === st.id, L(st.ru, st.en) + (st.id !== "light" ? " · Pro" : ""), () => this.setWritingOption("caretStyle", st.id), st.dot]));
     }
     const z = s.typingZoom !== false;
     const zs = Number(s.typingZoomScale) || 1.9;
@@ -32390,7 +32459,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         .setName(L("След курсора", "Caret trail"))
         .setDesc(L("Цвет света и то, что летит за курсором.", "The colour of the light and what trails the caret."))
         .addDropdown((d) => {
-          AC_CARET_STYLES.forEach((st) => d.addOption(st.id, L(st.ru, st.en)));
+          AC_CARET_STYLES.forEach((st) => d.addOption(st.id, L(st.ru, st.en) + (st.id !== "light" ? " (Pro)" : "")));
           d.setValue(s.caretStyle || "light").onChange((v) => p.setWritingOption("caretStyle", v));
         });
       new Setting(box)
@@ -32494,6 +32563,200 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     await _onload.apply(this, arguments);
     this.app.workspace.onLayoutReady(() => {
       this.migrateStickersToHighlights().catch((e) => console.error(e));
+    });
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// 5.31: the page look. One sheet of paper on the desk (or on the wallpaper), whatever the width:
+// a text style (typography), a paper (surface) and a page theme (light / dark / as Obsidian).
+// The newer styles, papers and the dark page that ignores Obsidian's theme are Pro; a choice that
+// needs Pro simply falls back to the free look while Pro is off (the saved choice is kept).
+// ---------------------------------------------------------------------------------------------
+const AC_PRO_NOTE_STYLES = new Set(["studio", "letter", "terminal", "scholar"]);
+const AC_PRO_SURFACES = new Set(["linen", "dots", "ruled", "kraft", "mist"]);
+["studio", "letter", "terminal", "scholar"].forEach((id) => {
+  if (!NOTE_STYLE_IDS.includes(id)) NOTE_STYLE_IDS.push(id);
+});
+Object.assign(NOTE_STYLE_LABELS, {
+  studio: { en: "Studio", ru: "Студия", glyph: "Aa" },
+  letter: { en: "Letter", ru: "Письмо", glyph: "Aa" },
+  terminal: { en: "Terminal", ru: "Терминал", glyph: "Aa" },
+  scholar: { en: "Scholar", ru: "Учёный", glyph: "Aa" },
+});
+// the tiles of the pickers: what each look is like, drawn small
+AC_STYLE_TILES.length = 0;
+AC_STYLE_TILES.push(
+  { id: "default", en: "Alchemy", ru: "Алхимия", font: "Inter, 'Segoe UI', sans-serif", bg: "#ffffff", ink: "#1f2328", accent: "#E8603C" },
+  { id: "book", en: "Book", ru: "Книга", font: "Literata, Charter, 'Iowan Old Style', Georgia, serif", bg: "#fbf7ee", ink: "#2b2620", accent: "#9a6a2f" },
+  { id: "magazine", en: "Magazine", ru: "Журнал", font: "Georgia, serif", head: "'Inter Tight', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif", bg: "#ffffff", ink: "#141414", accent: "#E11D48", heavy: true },
+  { id: "minimal", en: "Minimal", ru: "Минимал", font: "system-ui, 'Segoe UI', sans-serif", bg: "#ffffff", ink: "#3a3a3a", accent: "#b5b5b5" },
+  { id: "notebook", en: "Notebook", ru: "Тетрадь", font: "'Segoe Print', 'Bradley Hand', 'Comic Neue', cursive", bg: "#fffef7", ink: "#24366b", accent: "#e0533f", ruled: true },
+  { id: "night", en: "Night", ru: "Ночь", font: "Literata, Georgia, serif", bg: "#1a1714", ink: "#e8d9c0", accent: "#f0b25e" },
+  { id: "studio", en: "Studio", ru: "Студия", font: "Inter, 'Segoe UI', sans-serif", bg: "#f7f8fb", ink: "#151a24", accent: "#5b5bf0", pro: true },
+  { id: "letter", en: "Letter", ru: "Письмо", font: "'Cormorant Garamond', Garamond, Georgia, serif", head: "'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive", bg: "#fbf5ea", ink: "#3b2f25", accent: "#b0574a", pro: true },
+  { id: "terminal", en: "Terminal", ru: "Терминал", font: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace", bg: "#0f1512", ink: "#c8f5d4", accent: "#4ade80", pro: true },
+  { id: "scholar", en: "Scholar", ru: "Учёный", font: "'EB Garamond', Garamond, 'Times New Roman', serif", bg: "#fdfbf6", ink: "#1d1b18", accent: "#7a2e2e", pro: true }
+);
+AC_SURFACE_TILES.length = 0;
+AC_SURFACE_TILES.push(
+  { id: "white", en: "White", ru: "Белая", color: "#ffffff" },
+  { id: "book", en: "Cream", ru: "Кремовая", color: "#fbf6ea" },
+  { id: "grain", en: "Paper", ru: "Бумага", color: "#f3ecdd" },
+  { id: "linen", en: "Linen", ru: "Лён", color: "repeating-linear-gradient(45deg, #efe9dc 0 2px, #f5f0e5 2px 4px)", pro: true },
+  { id: "dots", en: "Dot grid", ru: "Точки", color: "radial-gradient(#c9c6bd 1.2px, transparent 1.4px) 0 0 / 7px 7px, #fcfcfa", pro: true },
+  { id: "ruled", en: "Ruled", ru: "Линейка", color: "linear-gradient(90deg, transparent 5px, rgba(224,83,63,.6) 5px 6px, transparent 6px), repeating-linear-gradient(#fffef8 0 6px, #cfe0f2 6px 7px)", pro: true },
+  { id: "kraft", en: "Kraft", ru: "Крафт", color: "#e5d5b8", pro: true },
+  { id: "mist", en: "Mist", ru: "Туман", color: "linear-gradient(135deg, #eef3fa, #f7eff6)", pro: true }
+);
+const AC_PAGE_THEMES = [
+  { id: "auto", en: "As Obsidian", ru: "Как в Obsidian", color: "linear-gradient(135deg, #ffffff 50%, #222 50%)" },
+  { id: "light", en: "Light", ru: "Светлая", color: "#ffffff" },
+  { id: "dark", en: "Dark", ru: "Тёмная", color: "#1c1d21", pro: true },
+];
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  pgPro() {
+    return !!this.settings.isPro;
+  },
+  // what is really shown: a Pro choice falls back to the free look while Pro is off
+  pgLook() {
+    const s = this.settings;
+    const pro = this.pgPro();
+    let style = NOTE_STYLE_IDS.includes(s.noteStyle) ? s.noteStyle : "default";
+    if (AC_PRO_NOTE_STYLES.has(style) && !pro) style = "default";
+    let surface = s.surfaceMode || "white";
+    if (!AC_SURFACE_TILES.some((t) => t.id === surface)) surface = "white";
+    if (AC_PRO_SURFACES.has(surface) && !pro) surface = "white";
+    let theme = s.pageTheme || (s.darkCraftTheme ? "dark" : "auto");
+    if (theme === "dark" && !pro) theme = "auto";
+    const obsDark = document.body.classList.contains("theme-dark");
+    let dark = theme === "dark" || (theme === "auto" && obsDark);
+    if (style === "night" || style === "terminal") dark = true;
+    return { style, surface, theme, dark };
+  },
+  applyPageLook() {
+    const b = document.body;
+    const on = this.settings.artcraftTheme !== false;
+    b.toggleClass("ac-pg", on);
+    if (!on) return;
+    const look = this.pgLook();
+    b.setAttribute("data-ac-pg-style", look.style);
+    b.setAttribute("data-ac-pg-surface", look.surface);
+    b.setAttribute("data-ac-pg-theme", look.dark ? "dark" : "light");
+    if (typeof this.acCaretEffective === "function" && b.dataset.acCaret) b.dataset.acCaret = this.acCaretEffective();
+  },
+  // a Pro item asked for without Pro: say what it is and open the Pro window
+  pgNeedPro(what) {
+    if (this.pgPro()) return false;
+    const ru = (this.settings.uiLanguage || "en") === "ru";
+    new Notice(ru ? `«${what}» входит в Pro. Можно попробовать в тест-драйве Pro.` : `"${what}" is part of Pro. You can try it in the Pro test drive.`);
+    try {
+      new AlchemyCraftProModal(this.app, this).open();
+    } catch (e) {}
+    return true;
+  },
+  async setPageTheme(id) {
+    const t = AC_PAGE_THEMES.find((x) => x.id === id) || AC_PAGE_THEMES[0];
+    const ru = (this.settings.uiLanguage || "en") === "ru";
+    if (t.pro && this.pgNeedPro(ru ? "Тёмная страница" : "Dark page")) return false;
+    this.settings.pageTheme = t.id;
+    this.settings.darkCraftTheme = t.id === "dark";
+    await this.saveSettings();
+    this.applyBodyClasses();
+    return true;
+  },
+});
+
+// every place that sets the look goes through these, so the Pro check lives in one spot
+{
+  const origStyle = AlchemyFlowPlugin.prototype.setNoteStyle;
+  AlchemyFlowPlugin.prototype.setNoteStyle = async function (id, announce) {
+    if (AC_PRO_NOTE_STYLES.has(id)) {
+      const lbl = NOTE_STYLE_LABELS[id];
+      const ru = (this.settings.uiLanguage || "en") === "ru";
+      if (this.pgNeedPro(ru ? lbl.ru : lbl.en)) return;
+    }
+    return origStyle.call(this, id, announce);
+  };
+  // cycling only walks through what is open to you
+  AlchemyFlowPlugin.prototype.cycleNoteStyle = async function () {
+    const open = NOTE_STYLE_IDS.filter((id) => this.pgPro() || !AC_PRO_NOTE_STYLES.has(id));
+    const cur = open.indexOf(this.settings.noteStyle);
+    await this.setNoteStyle(open[(cur + 1) % open.length], true);
+  };
+  const origOpt = AlchemyFlowPlugin.prototype.setViewOption;
+  AlchemyFlowPlugin.prototype.setViewOption = async function (key, value) {
+    if (key === "surfaceMode" && AC_PRO_SURFACES.has(value)) {
+      const t = AC_SURFACE_TILES.find((x) => x.id === value);
+      const ru = (this.settings.uiLanguage || "en") === "ru";
+      if (this.pgNeedPro(t ? (ru ? t.ru : t.en) : value)) return;
+    }
+    return origOpt.call(this, key, value);
+  };
+  const origApply = AlchemyFlowPlugin.prototype.applyBodyClasses;
+  AlchemyFlowPlugin.prototype.applyBodyClasses = function () {
+    const r = origApply.apply(this, arguments);
+    try {
+      this.applyPageLook();
+      if (this.acRails) this.layoutRails();
+    } catch (e) {
+      console.error(e);
+    }
+    return r;
+  };
+  const origLoad = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    const r = await origLoad.apply(this, arguments);
+    // Obsidian's light / dark switch changes the "as Obsidian" page at once
+    this.registerEvent(this.app.workspace.on("css-change", () => this.applyPageLook()));
+    // 5.31: panels that were pulled loose by a stray drag go back beside the note, once
+    if (!this.settings.railsDockedV2) {
+      this.settings.railsDockedV2 = true;
+      Object.values(this.settings.flowRailState || {}).forEach((st) => (st.free = false));
+      await this.saveSettings();
+      if (this.acRails) this.layoutRails();
+    }
+    this.register(() => document.body.removeClass("ac-pg"));
+    this.applyPageLook();
+    return r;
+  };
+}
+
+// the side panels: on "Full" the sheet leaves a lane on each side for them instead of hiding them,
+// so they never cover the text; both always sit at the same height
+{
+  const origLayout = AlchemyFlowPlugin.prototype.layoutRails;
+  AlchemyFlowPlugin.prototype.layoutRails = function () {
+    const r = this.acRails;
+    if (!r) return;
+    const host = r.host;
+    const full = (this.settings.pageWidthMode || "book") === "full";
+    if (!full) {
+      host.style.removeProperty("--pg-gl");
+      host.style.removeProperty("--pg-gr");
+      return origLayout.call(this);
+    }
+    const hw = host.clientWidth;
+    const GAP = 20;
+    const W = hw >= 1500 ? 280 : 240;
+    // room for both panels and still a sheet of at least 620px; else the panels step aside
+    const fits = hw - 2 * (W + 2 * GAP) >= 620;
+    host.style.setProperty("--acf-rail-w", W + "px");
+    [
+      ["left", r.left, "--pg-gl"],
+      ["right", r.right, "--pg-gr"],
+    ].forEach(([side, el, v]) => {
+      const st = this.railState(side);
+      st.free = false;
+      el.removeClass("is-free");
+      el.style.left = el.style.top = el.style.right = "";
+      el.toggleClass("is-collapsed", !!st.collapsed);
+      el.toggleClass("is-closed", !!st.hidden);
+      el.toggleClass("is-squeezed", !fits);
+      el.style.setProperty("--acf-rail-off", GAP + "px");
+      const lane = fits && !st.hidden;
+      host.style.setProperty(v, lane ? W + 2 * GAP + "px" : "24px");
     });
   };
 }
