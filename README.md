@@ -18,6 +18,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.35.0
+
+**The quiet page.** A rethink of how a note looks, so reading is light and nothing argues with the text:
+- One continuous, solid sheet instead of a card per section. Sections are parted by air and a hairline. The cards are still one click away (Focus → Note Style → Sections).
+- The wallpaper shows only at the edges, under a soft veil of the desk colour.
+- Note map and In the margin sit on solid paper, never see-through, and line up with the sheet.
+- Properties lose their box: quiet rows, muted labels, "Add property" only on hover.
+- Step numbers ("01 //"), figures and dates in the text are ink, not coloured blocks.
+- A calm file explorer: no coloured fills or bars, colour only in the small folder icon, faint counters.
+
 ## What's new in 5.34.0
 
 **Readable text, every element of a note.** One set of typography rules, applied to everything people write:

@@ -11514,8 +11514,11 @@ class AlchemyFlowPlugin extends Plugin {
         const span = document.createElement("span");
         span.className = "artcraft-step-badge";
         span.textContent = `0${num}`;
-        span.style.backgroundColor = color;
-        span.style.color = "#FFFFFF";
+        // 5.35: on the quiet page the step number is ink, not a coloured block
+        if (!document.body.classList.contains("ac-pg")) {
+          span.style.backgroundColor = color;
+          span.style.color = "#FFFFFF";
+        }
         parent.appendChild(span);
         parent.appendChild(document.createTextNode(" // "));
       } else if (stepMatch) {
@@ -32680,6 +32683,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     b.setAttribute("data-ac-pg-theme", look.dark ? "dark" : "light");
     b.toggleClass("ac-pg-cards", this.settings.sectionCards !== false);
     b.setAttribute("data-acf-blur", this.settings.wallBlur || "off");
+    b.toggleClass("ac-calm-nav", this.settings.calmExplorer !== false);
     // drop the solid list colours the older Live Preview colouring wrote inline; the page draws quiet numbers
     document.querySelectorAll(".HyperMD-list-line .cm-formatting-list-ol[data-artcraft-mod]").forEach((el) => {
       el.removeAttribute("data-artcraft-mod");
@@ -32758,7 +32762,14 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       await this.saveSettings();
       if (this.acRails) this.layoutRails();
     }
+    // 5.35: the quiet page, once: one continuous sheet instead of a card per section
+    if (!this.settings.quietPageV1) {
+      this.settings.quietPageV1 = true;
+      this.settings.sectionCards = false;
+      await this.saveSettings();
+    }
     this.register(() => document.body.removeClass("ac-pg"));
+    this.register(() => document.body.removeClass("ac-calm-nav"));
     this.applyPageLook();
     return r;
   };
@@ -32773,7 +32784,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       const sc = host.querySelector(preview ? ".markdown-preview-view" : ".cm-scroller");
       if (!sz || !sc) return;
       const top = sz.getBoundingClientRect().top - host.getBoundingClientRect().top + sc.scrollTop;
-      if (top > 8 && top < 400) host.style.setProperty("--acf-rail-top", Math.round(top) + "px");
+      // a reading taken while the note is still laying out (sheet at the very top) is not trusted
+      if (top > 40 && top < 400) host.style.setProperty("--acf-rail-top", Math.round(top) + "px");
     } catch (e) {}
   },
 });
@@ -32791,6 +32803,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (!r._topT) r._topT = window.setTimeout(() => {
       r._topT = 0;
       if (this.acRails === r) this.railAlignTop(r);
+      window.setTimeout(() => this.acRails === r && this.railAlignTop(r), 900);
     }, 350);
     const mode = this.settings.pageWidthMode || "book";
     const full = mode === "full";

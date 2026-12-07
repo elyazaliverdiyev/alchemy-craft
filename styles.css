@@ -20026,3 +20026,86 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:not(#ac-i):hover .admonition-content-copy { opacity: 0.7; }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .HyperMD-list-line .cm-formatting-list-ol:not(#ac-i) { color: var(--pg-soft); font-weight: 600; font-variant-numeric: tabular-nums; background: none; box-shadow: none; }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line:is(.HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6):not(#ac-i) { padding-top: 0.7em; padding-bottom: 0.1em; }
+
+/* =========================================================================
+   5.35: THE QUIET PAGE
+   One continuous, solid sheet; sections parted by air and a hairline, not by cards;
+   hierarchy from type, not from colour; one accent; the wallpaper only at the edges, veiled;
+   solid side panels; properties without a box; ink numbers; a calm file explorer.
+   ========================================================================= */
+
+/* ---------- the wallpaper steps back: a light veil of the desk colour over it ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-acf-wall] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i) {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--pg-desk, #ECE5D9) 34%, transparent);
+}
+
+/* ---------- one solid sheet ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-sizer, .cm-sizer):not(#ac-i) {
+  background-color: var(--pg-paper);
+  border: 1px solid var(--pg-edge);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(20, 16, 10, 0.06), 0 18px 48px -18px rgba(20, 16, 10, 0.35);
+  padding-top: 60px;
+  padding-bottom: 80px;
+}
+
+/* the title: large, tight, ink */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .inline-title:not(#ac-i) { font-size: 2.15em; font-weight: 750; letter-spacing: -0.022em; line-height: 1.15; color: var(--pg-head); margin-bottom: 0.35em; }
+
+/* sections: a hairline and air above every second-level heading, in both views */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.el-h2:not(#ac-i) {
+  margin-top: 2.4em; padding-top: 1.5em; border-top: 1px solid var(--pg-rule);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.el-h1:not(#ac-i) { margin-top: 1.6em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h1, h2):not(#ac-i) { margin-top: 0; color: var(--pg-head); border: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered h3:not(#ac-i) { color: var(--pg-head); margin-top: 1.7em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-header-2:not(#ac-i) {
+  margin-top: 1.6em; padding-top: 1.1em; border-top: 1px solid var(--pg-rule); color: var(--pg-head);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line:is(.HyperMD-header-1, .HyperMD-header-3):not(#ac-i) { color: var(--pg-head); }
+
+/* ---------- properties: quiet rows, no box ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container:not(#ac-i) {
+  border: 0; background: none; box-shadow: none; padding: 0; margin: 0 0 1.8em;
+  --metadata-label-text-color: var(--pg-faint); --metadata-input-text-color: var(--pg-soft);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-properties-heading:not(#ac-i) { font-size: 0.72em; letter-spacing: 0.09em; text-transform: uppercase; color: var(--pg-faint); margin-bottom: 0.3em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property:not(#ac-i) { font-size: 0.88em; padding: 1px 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property-key:not(#ac-i) { color: var(--pg-faint); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-property-value:not(#ac-i) { color: var(--pg-soft); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .metadata-add-button:not(#ac-i) { opacity: 0; transition: opacity 0.2s ease; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container:not(#ac-i):hover .metadata-add-button { opacity: 0.8; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .metadata-container .multi-select-pill:not(#ac-i) { background: var(--pg-chip); color: var(--pg-soft); border: 0; }
+
+/* ---------- ink numbers instead of coloured blocks ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .artcraft-step-badge:not(#ac-i):not(#ac-j) {
+  background: none; color: var(--pg-accent); padding: 0; margin: 0; border-radius: 0; box-shadow: none;
+  font-weight: 700; font-variant-numeric: tabular-nums; font-family: inherit; font-size: 1em;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(.artcraft-pill-number, .artcraft-task-date):not(#ac-i):not(#ac-j) {
+  background: none; border: 0; box-shadow: none; padding: 0; margin: 0; border-radius: 0;
+  color: var(--pg-head); font-weight: 650; font-family: inherit; font-size: 1em; font-variant-numeric: tabular-nums;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .ace-hnum:not(#ac-i):not(#ac-j) { background: none; color: var(--pg-faint); padding: 0; margin-right: 0.4em; box-shadow: none; font-weight: 600; }
+
+/* ---------- side panels: solid paper, never see-through ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .acf-rail:not(#ac-i):not(#ac-j) {
+  background: var(--pg-paper); opacity: 1; top: max(var(--acf-rail-top, 64px), 56px);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 1px solid var(--pg-edge);
+  box-shadow: 0 1px 2px rgba(20, 16, 10, 0.06), 0 14px 36px -16px rgba(20, 16, 10, 0.35);
+  color: var(--pg-ink);
+}
+
+/* ---------- a calm file explorer: no fills or bars, colour only in the little icon ---------- */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container :is(.nav-folder-title, .nav-file-title):not(#ac-i) {
+  background: transparent; box-shadow: none; border: 0; border-radius: 7px;
+  padding-top: 3px; padding-bottom: 3px; margin-bottom: 1px; font-weight: 500;
+}
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container :is(.nav-folder-title, .nav-file-title):not(#ac-i):hover { background: var(--background-modifier-hover); }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container :is(.nav-folder-title, .nav-file-title).is-active:not(#ac-i) { background: var(--background-modifier-active-hover); }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-file-title:not(#ac-i) { font-weight: 400; color: var(--text-muted); }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title :is(.artcraft-sidebar-icon-slot, .artcraft-bespoke-squircle):not(#ac-i) { color: var(--ac-folder-color, var(--text-faint)); background: none; box-shadow: none; }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .nav-folder-collapse-indicator:not(#ac-i) { color: var(--text-faint); }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .artcraft-folder-count-pill:not(#ac-i) { background: none; color: var(--text-faint); font-size: 11px; font-weight: 400; box-shadow: none; border: 0; padding: 0 2px; }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-children:not(#ac-i) { border-left-color: var(--background-modifier-border); }
