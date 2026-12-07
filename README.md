@@ -18,6 +18,18 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.34.0
+
+**Readable text, every element of a note.** One set of typography rules, applied to everything people write:
+- Nested bullet lists step in again, with a faint guide line, and lists are tight instead of airy.
+- Callouts each get their own colour and sign (note, tip, warning, danger, success, question, quote...), instead of all looking the same.
+- Quotes are calm: a thin rule and softer ink, no tinted box.
+- Tables have rules between rows, a quiet header, numbers aligned and right-aligned columns respected.
+- Headings 4 to 6 are distinct; tags are soft pills; links have a light underline; done tasks step back.
+- In the editor, numbered lists show plain numbers instead of coloured squares.
+- **Wallpaper blur is now a choice** (View panel: Off, Soft, Strong), off by default.
+- Fixed: the top bar (Stamp, View, Listen...) disappeared behind a wallpaper.
+
 ## What's new in 5.33.1
 
 - **A readable line at every width.** Wide, Expanded and Full no longer stretch the text across the screen. The card grows, but the line inside stays at a comfortable length (about 70 to 85 characters) and sits centred, in reading view and in the editor alike.

@@ -9432,7 +9432,7 @@ class AlchemyFlowPlugin extends Plugin {
     const styleLivePreviewNodes = () => {
       rafPending = false;
       // 5.9: with note elements on, numbers use the soft chip from styles.css instead of solid colours
-      if (!this.settings.artcraftTheme || !this.settings.colorizeNumbers || document.body.classList.contains("ac-el")) return;
+      if (!this.settings.artcraftTheme || !this.settings.colorizeNumbers || document.body.classList.contains("ac-el") || document.body.classList.contains("ac-pg")) return;
       const colors = ["#2563EB", "#F59E0B", "#10B981", "#8B5CF6"];
       const listSpans = document.querySelectorAll(".HyperMD-list-line .cm-formatting-list-ol");
       for (let i = 0; i < listSpans.length; i++) {
@@ -23438,6 +23438,18 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     // wallpaper gallery
     const walls = card.createDiv({ cls: "acv-walls" });
     walls.createDiv({ cls: "acv-walls-label", text: L("Фон за карточками", "Background behind the cards") });
+    // 5.34: blur behind the cards is a choice, off by default
+    const blurRow = walls.createDiv({ cls: "acv-blur-row" });
+    blurRow.createSpan({ cls: "acv-blur-label", text: L("Размытие", "Blur") });
+    [["off", L("Нет", "Off")], ["soft", L("Лёгкое", "Soft")], ["strong", L("Сильное", "Strong")]].forEach(([id, label]) => {
+      const chip = blurRow.createEl("button", { cls: "acv-blur-chip" + ((this.settings.wallBlur || "off") === id ? " is-on" : ""), text: label });
+      chip.onclick = async () => {
+        this.settings.wallBlur = id;
+        await this.saveSettings();
+        this.applyBodyClasses();
+        modal.render();
+      };
+    });
     const grid = walls.createDiv({ cls: "acv-wall-grid" });
     const cur = this.wallName();
     const pick = async (name) => {
@@ -32667,6 +32679,12 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     b.setAttribute("data-ac-pg-surface", look.surface);
     b.setAttribute("data-ac-pg-theme", look.dark ? "dark" : "light");
     b.toggleClass("ac-pg-cards", this.settings.sectionCards !== false);
+    b.setAttribute("data-acf-blur", this.settings.wallBlur || "off");
+    // drop the solid list colours the older Live Preview colouring wrote inline; the page draws quiet numbers
+    document.querySelectorAll(".HyperMD-list-line .cm-formatting-list-ol[data-artcraft-mod]").forEach((el) => {
+      el.removeAttribute("data-artcraft-mod");
+      el.style.removeProperty("background-color");
+    });
     if (typeof this.acCaretEffective === "function" && b.dataset.acCaret) b.dataset.acCaret = this.acCaretEffective();
   },
   // a Pro item asked for without Pro: say what it is and open the Pro window

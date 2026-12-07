@@ -19890,3 +19890,139 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-f
   width: calc(100% - max(var(--pg-gl, 24px), calc((100% - 1140px) / 2)) - max(var(--pg-gr, 24px), calc((100% - 1140px) / 2)));
   flex-shrink: 0;
 }
+
+/* =========================================================================
+   5.34: READABLE TEXT, every element of a note
+   One set of rules from typography research, applied to each thing people write:
+   - a body line of 60-75 characters, line height ~1.65, paragraphs split by space, not indents;
+   - headings on a 1.25 scale, with more space above than below, so each one belongs to its text;
+   - lists tight, nested levels stepped in with a faint guide, markers quieter than words;
+   - callouts each in their own colour and sign; quotes calm; code and tables tidy, numbers aligned;
+   - nothing decorative competes with the words.
+   ========================================================================= */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg { --pg-lh: 1.65; --pg-list-gap: 0.32em; --pg-indent: 1.45em; }
+
+/* ---------- paragraphs ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered p:not(#ac-i) { margin: 0 0 0.9em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(p, li):not(#ac-i) { text-wrap: pretty; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(strong, b):not(#ac-i) { font-weight: 650; color: var(--pg-head); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(td, th, .ac-num):not(#ac-i) { font-variant-numeric: tabular-nums; }
+
+/* ---------- headings: 1.25 scale, space above > space below ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered h4, .markdown-source-view.mod-cm6 .cm-line.HyperMD-header-4):not(#ac-i) { font-size: 1.1em; line-height: 1.35; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered h4:not(#ac-i) { margin: 1.3em 0 0.3em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered :is(h5, h6), .markdown-source-view.mod-cm6 .cm-line:is(.HyperMD-header-5, .HyperMD-header-6)):not(#ac-i) {
+  font-size: 0.8em; line-height: 1.4; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pg-soft);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h5, h6):not(#ac-i) { margin: 1.4em 0 0.35em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered h6:not(#ac-i) { color: var(--pg-faint); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h1, h2, h3, h4, h5, h6) + :is(p, ul, ol):not(#ac-i) { margin-top: 0; }
+
+/* ---------- lists: tight, stepped, quiet markers ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(ul, ol):not(#ac-i) { margin: 0 0 0.9em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li:not(#ac-i) { margin: 0 0 var(--pg-list-gap); line-height: var(--pg-lh); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li > p:not(#ac-i) { margin: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li > :is(ul, ol):not(#ac-i) { margin: var(--pg-list-gap) 0 0; }
+/* a nested bullet list steps in, with a faint guide line for the eye */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li > ul:not(#ac-i) { padding-inline-start: var(--pg-indent); position: relative; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li > ul:not(#ac-i)::before {
+  content: ""; position: absolute; left: calc(var(--pg-indent) * 0.35); top: 0.35em; bottom: 0.35em; width: 1px; background: var(--pg-rule);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered ul > li:not(#ac-i)::marker { color: var(--pg-faint); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered, .markdown-source-view) .list-bullet:not(#ac-i)::after { background-color: var(--pg-faint); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered ol > li:not(#ac-i)::marker { color: var(--pg-soft); font-variant-numeric: tabular-nums; }
+/* tasks: done ones step back */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li.task-list-item[data-task="x"]:not(#ac-i),
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li.task-list-item.is-checked:not(#ac-i) { color: var(--pg-faint); text-decoration: line-through;}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered li.task-list-item:not(#ac-i) { margin-bottom: calc(var(--pg-list-gap) * 0.7); }
+
+/* ---------- inline marks ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered a:not(#ac-i),
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .internal-link:not(#ac-i) {text-underline-offset: 0.22em; background-image: linear-gradient(color-mix(in srgb, var(--pg-accent) 45%, transparent), color-mix(in srgb, var(--pg-accent) 45%, transparent)); background-size: 100% 1px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered a:not(#ac-i):hover { background-image: linear-gradient(var(--pg-accent), var(--pg-accent)); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :not(pre) > code:not(#ac-i) {
+  font-size: 0.86em; padding: 0.12em 0.38em; border-radius: 6px; background: var(--pg-chip); border: 1px solid var(--pg-edge); color: var(--pg-ink);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered mark, .cm-highlight):not(#ac-i) { padding: 0.04em 0.12em; border-radius: 3px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered a.tag:not(#ac-i) {
+  font-family: inherit; font-size: 0.82em; font-weight: 500; padding: 0.1em 0.55em; border-radius: 999px; text-decoration: none;
+  background: color-mix(in srgb, var(--pg-accent) 10%, transparent); color: var(--pg-accent); border: 0;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered sup.footnote-ref:not(#ac-i) { font-size: 0.72em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(.footnotes, section.footnotes):not(#ac-i) { font-size: 0.88em; color: var(--pg-soft); }
+
+/* ---------- quotes ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered blockquote:not(#ac-i) {
+  margin: 1.1em 0; padding: 0.15em 0 0.15em 1.1em; border-left: 3px solid var(--pg-rule); border-radius: 0; background: none;
+  color: var(--pg-soft); font-size: 1.04em;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered blockquote > p:last-child:not(#ac-i) { margin-bottom: 0; }
+
+/* ---------- callouts: each kind its own colour and sign ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:not(#ac-i) {
+  --pg-co: var(--callout-color, var(--pg-accent));
+  margin: 1em 0; padding: 0.85em 1.1em 0.9em; border: 0; border-left: 3px solid var(--pg-co); border-radius: 4px 12px 12px 4px;
+  background: color-mix(in srgb, var(--pg-co) 8%, var(--pg-paper)); box-shadow: none; mix-blend-mode: normal;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-title:not(#ac-i) { gap: 0.45em; padding: 0; color: color-mix(in srgb, var(--pg-co) 70%, var(--pg-head)); font-weight: 650; font-size: 0.95em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-title-inner:not(#ac-i) { color: inherit; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-content:not(#ac-i) { padding: 0; margin-top: 0.35em; color: var(--pg-ink); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-content > :is(p, ul, ol, blockquote, pre, table):last-of-type:not(#ac-i) { margin-bottom: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-icon:not(#ac-i) { display: none; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-title:not(#ac-i)::before { content: "✎"; font-weight: 400; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="tip"], [data-callout="hint"], [data-callout="important"]) .callout-title:not(#ac-i)::before { content: "💡"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="info"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"]) .callout-title:not(#ac-i)::before { content: "ⓘ"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"]) .callout-title:not(#ac-i)::before { content: "⚠"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="failure"], [data-callout="fail"], [data-callout="missing"], [data-callout="bug"]) .callout-title:not(#ac-i)::before { content: "✖"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="success"], [data-callout="check"], [data-callout="done"]) .callout-title:not(#ac-i)::before { content: "✓"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="question"], [data-callout="help"], [data-callout="faq"]) .callout-title:not(#ac-i)::before { content: "?"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="quote"], [data-callout="cite"]) .callout-title:not(#ac-i)::before { content: "❝"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="example"], [data-callout="todo"]) .callout-title:not(#ac-i)::before { content: "☰"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="idea"]) .callout-title:not(#ac-i)::before { content: "💡"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="goal"]) .callout-title:not(#ac-i)::before { content: "◎"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="heart"]) .callout-title:not(#ac-i)::before { content: "♥"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:is([data-callout="book"]) .callout-title:not(#ac-i)::before { content: "📖"; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] .callout:not(#ac-i) { background: color-mix(in srgb, var(--pg-co) 13%, var(--pg-paper)); }
+
+/* ---------- code blocks ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered pre:not(#ac-i) { font-size: 0.86em; line-height: 1.6; padding: 0.9em 1.1em; }
+
+/* ---------- tables: rules between rows, aligned numbers ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered table:not(#ac-i) { width: 100%; font-size: 0.94em; border-collapse: collapse; margin: 0.4em 0 1.1em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(th, td):not(#ac-i) { border: 0; border-bottom: 1px solid var(--pg-rule); padding: 0.55em 0.75em; line-height: 1.45; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered th:not(#ac-i) {
+  background: none; border-bottom: 1.5px solid var(--pg-soft); color: var(--pg-soft); font-weight: 650; font-size: 0.82em; letter-spacing: 0.05em; text-transform: uppercase;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered tr:last-child > td:not(#ac-i) { border-bottom: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(th, td)[align="right"]:not(#ac-i) { text-align: right; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(th, td)[align="center"]:not(#ac-i) { text-align: center; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered tbody tr:not(#ac-i):hover { background: color-mix(in srgb, var(--pg-accent) 5%, transparent); }
+
+/* ---------- breaks, images, footer ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered hr:not(#ac-i) { border: 0; border-top: 1px solid var(--pg-rule); width: 32%; margin: 2em auto; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered img:not(.emoji):not(#ac-i) { border-radius: 10px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .mod-footer .embedded-backlinks:not(#ac-i) { min-height: 0; }
+
+/* ---------- live preview: the same rhythm ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-line:not(#ac-i) { line-height: var(--pg-lh); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-line.HyperMD-quote:not(#ac-i) { background-color: var(--pg-paper); background-image: none; color: var(--pg-soft); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-line.HyperMD-quote .cm-quote:not(#ac-i) { color: var(--pg-soft); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-inline-code:not(#ac-i) { font-size: 0.86em; background: var(--pg-chip); border-radius: 5px; padding: 0.1em 0.3em; }
+
+/* ---------- the wallpaper layer stays behind everything in the view (the top bar included) ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i) { isolation: isolate; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i)::after { z-index: -1; }
+/* blur is a choice: off by default, soft or strong */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall]:not([data-acf-blur="soft"]):not([data-acf-blur="strong"]) .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i)::after { content: none; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall][data-acf-blur="soft"] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i)::after { filter: blur(8px) saturate(0.92) brightness(0.92); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall][data-acf-blur="strong"] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i)::after { filter: blur(22px) saturate(0.85) brightness(0.82); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall][data-acf-blur="strong"][data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i)::after { filter: blur(22px) saturate(0.7) brightness(0.5); }
+/* the blur chips in the View panel */
+.acv-blur-row { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+.acv-blur-label { font-size: 12px; color: var(--text-muted); margin-right: 4px; }
+.acv-blur-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--background-modifier-border); background: transparent; color: var(--text-normal); cursor: pointer; box-shadow: none; height: auto; }
+.acv-blur-chip.is-on { background: var(--interactive-accent); color: var(--text-on-accent); border-color: transparent; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .admonition-content-copy:not(#ac-i) { opacity: 0; transition: opacity 0.2s ease; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout:not(#ac-i):hover .admonition-content-copy { opacity: 0.7; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .HyperMD-list-line .cm-formatting-list-ol:not(#ac-i) { color: var(--pg-soft); font-weight: 600; font-variant-numeric: tabular-nums; background: none; box-shadow: none; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line:is(.HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6):not(#ac-i) { padding-top: 0.7em; padding-bottom: 0.1em; }
