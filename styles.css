@@ -19329,8 +19329,8 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg {
   --pg-h3: 1.18em;
   --pg-halign: left;
 }
-html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-wide { --pg-w: 1100px; }
-html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-expanded { --pg-w: 1280px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-wide { --pg-w: 920px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-expanded { --pg-w: 1020px; }
 
 /* ---------- papers, light ---------- */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-surface="book"] {
@@ -19856,3 +19856,37 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data
 /* the side panels wait quietly until you need them */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .acf-rail:not(.is-dragging):not(#ac-i) { opacity: 0.62; transition: opacity 0.25s ease; }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .acf-rail:not(#ac-i):is(:hover, :focus-within) { opacity: 1; }
+
+/* =========================================================================
+   5.33.1: A READABLE LINE AT EVERY WIDTH
+   The width modes widen the card, not the line. The text column inside stays at a comfortable
+   measure (wide ~70, expanded ~76, full ~84 characters) and sits centred in the card; the extra
+   width becomes calm margin. The sizer is the size container, so 100cqw is the card's width.
+   ========================================================================= */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg { --pg-measure: 100000px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-wide { --pg-measure: calc(var(--font-text-size, 16px) * var(--pg-scale, 1) * 42); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-expanded { --pg-measure: calc(var(--font-text-size, 16px) * var(--pg-scale, 1) * 46); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-full { --pg-measure: calc(var(--font-text-size, 16px) * var(--pg-scale, 1) * 51); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-sizer, .cm-sizer):not(#ac-i) { container-type: inline-size; }
+/* cards: the card's side padding grows so the line keeps its measure */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards { --pg-cpad: max(clamp(22px, 3.6vw, 42px), calc((100cqw - var(--pg-measure)) / 2)); }
+/* one sheet: the blocks themselves step in */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:not(.markdown-preview-pusher):not(#ac-i) {
+  padding-left: max(0px, calc((100cqw - var(--pg-measure)) / 2));
+  padding-right: max(0px, calc((100cqw - var(--pg-measure)) / 2));
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 :is(.cm-content > *, .cm-sizer > .inline-title, .cm-sizer > .metadata-container):not(#ac-i) {
+  border-left: max(0px, calc((100cqw - var(--pg-measure)) / 2)) solid transparent;
+  border-right: max(0px, calc((100cqw - var(--pg-measure)) / 2)) solid transparent;
+  box-sizing: border-box;
+}
+/* full: the sheet fills the space between the panels, up to a width that still reads well */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-full .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-sizer, .cm-sizer):not(#ac-i) {
+  margin-left: max(var(--pg-gl, 24px), calc((100% - 1140px) / 2));
+  margin-right: max(var(--pg-gr, 24px), calc((100% - 1140px) / 2));
+}
+/* the editor's sizer is a flex item, so as a size container it needs its width spelled out */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-full .workspace-leaf-content[data-type="markdown"] .cm-sizer:not(#ac-i) {
+  width: calc(100% - max(var(--pg-gl, 24px), calc((100% - 1140px) / 2)) - max(var(--pg-gr, 24px), calc((100% - 1140px) / 2)));
+  flex-shrink: 0;
+}

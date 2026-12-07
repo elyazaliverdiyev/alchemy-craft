@@ -32782,7 +32782,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       host.style.removeProperty("--pg-gr");
       if (!document.body.hasClass("ac-pg")) return origLayout.call(this);
       // the sheet's width is known from the chosen width, so nothing is measured mid-change
-      const pgW = mode === "wide" ? 1100 : mode === "expanded" ? 1280 : 860;
+      const pgW = mode === "wide" ? 920 : mode === "expanded" ? 1020 : document.body.hasClass("ac-pg-cards") ? 760 : 860;
       const side = (hw - Math.min(pgW, hw - 48)) / 2;
       const G = 28;
       const w = Math.min(300, Math.floor(side - 2 * G));
