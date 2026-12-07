@@ -20281,3 +20281,54 @@ html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-contai
     }
   }
 }
+
+/* =========================================================================
+   5.36.1: a file list that holds together, and colour where it helps
+   ========================================================================= */
+/* the list sits on one soft panel instead of floating on the sidebar */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container:not(#ac-i):not(#ac-j) {
+  margin: 4px 8px 8px; padding: 6px; border-radius: 12px;
+  background: color-mix(in srgb, var(--background-primary) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-normal) 7%, transparent);
+  box-shadow: 0 1px 2px rgba(20, 16, 10, 0.04);
+}
+/* a lighter, narrower set: Inter at book weights, compact rows */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container :is(.nav-folder-title, .nav-file-title):not(#ac-i):not(#ac-j):not(#ac-k) {
+  font-family: Inter, "Segoe UI Variable Text", -apple-system, system-ui, sans-serif;
+  font-size: 13px; line-height: 1.3; letter-spacing: -0.003em;
+  padding-top: 3.5px; padding-bottom: 3.5px; margin-bottom: 0; border-radius: 7px;
+}
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title:not(#ac-i):not(#ac-j):not(#ac-k) { font-weight: 500; color: var(--text-normal); }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-file-title:not(#ac-i):not(#ac-j):not(#ac-k) { font-weight: 400; color: var(--text-muted); }
+/* the note you are in: a white pill with a hairline, the one bright thing in the list */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container :is(.nav-folder-title, .nav-file-title).is-active:not(#ac-i):not(#ac-j):not(#ac-k) {
+  background: var(--background-primary); color: var(--text-normal);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-normal) 9%, transparent), 0 1px 3px rgba(20, 16, 10, 0.08);
+}
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container :is(.nav-folder-title, .nav-file-title):not(.is-active):not(#ac-i):not(#ac-j):hover { background: color-mix(in srgb, var(--text-normal) 5%, transparent); }
+/* folders and loose notes are two groups, parted by a hairline */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container > div > .nav-folder:not(#ac-i) + .nav-file {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
+}
+/* open folders: children step in along a faint guide */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-children:not(#ac-i):not(#ac-j) {
+  border-left: 1px solid color-mix(in srgb, var(--text-normal) 9%, transparent); margin-left: 14px; padding-left: 4px;
+}
+/* folder icons keep their colour, a little softer, the same size */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title :is(.artcraft-sidebar-icon-slot):not(#ac-i):not(#ac-j):not(#ac-k) { opacity: 1; transform: none; margin-right: 3px; }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-collapse-indicator:not(#ac-i):not(#ac-j) { opacity: 0.55; }
+
+/* the APPROVED stamp wears the same lime as the active Book Page button */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .artcraft-ink-stamp-badge:not(#ac-i):not(#ac-j) {
+  background: rgba(79, 143, 28, 0.14); border: 1px solid rgba(79, 143, 28, 0.34); color: #3D6B14; box-shadow: none;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .artcraft-ink-stamp-badge *:not(#ac-i):not(#ac-j) { color: #3D6B14; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] .artcraft-ink-stamp-badge:not(#ac-i):not(#ac-j),
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] .artcraft-ink-stamp-badge *:not(#ac-i):not(#ac-j) { color: #A8DB72; }
+
+/* colour where it guides: section numbers in the accent, sub-numbers softer */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h1, h2) .ace-hnum:not(#ac-i):not(#ac-j) { color: var(--pg-accent); opacity: 0.85; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h3, h4) .ace-hnum:not(#ac-i):not(#ac-j) { color: color-mix(in srgb, var(--pg-accent) 60%, var(--pg-faint)); }
+/* a heading right under a heading follows closely: they read as one title block */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.el-h2, .el-h3) + div:is(.el-h3, .el-h4) > :is(h3, h4):not(#ac-i):not(#ac-j) { margin-top: 0.5em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.el-h1, .el-h2, .el-h3, .el-h4) + div:not(.el-h1):not(.el-h2):not(.el-h3) > :first-child:not(#ac-i):not(#ac-j) { margin-top: 0; }

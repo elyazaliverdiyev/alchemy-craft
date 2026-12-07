@@ -18,6 +18,13 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.36.1
+
+- **A file list that holds together:** one soft panel instead of rows floating on the sidebar; Inter at book weights in compact rows; folders and loose notes parted by a hairline; open folders step in along a faint guide; the open note is a white pill.
+- **The APPROVED stamp** wears the same lime as the active Book Page button.
+- **Colour where it guides:** chapter numbers in the accent, sub-chapter numbers softer.
+- A heading right under another heading follows closely, so the pair reads as one title block.
+
 ## What's new in 5.36.0
 
 **The flow of reading.** One typographic system so the eye glides through a note:
