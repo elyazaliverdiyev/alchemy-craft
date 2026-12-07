@@ -1,9 +1,9 @@
 {
   "id": "artcraft-reader",
   "name": "Alchemy Craft",
-  "version": "5.41.0",
+  "version": "5.41.1",
   "minAppVersion": "1.5.0",
-  "description": "Living physics for your notes: Trello-style boards with labels and limits, a Miro-style whiteboard, flowcharts you can walk through, a bookshelf, goals with an XP jar, and calm reading styles.",
+  "description": "Beautiful reading and writing: 11 page styles, a glowing caret with a light trail, dust when text lands, one-click note structure, focus modes, plus Trello-style boards, a Miro-style whiteboard and walkable flowcharts.",
   "author": "Elyaz Aliverdiyev",
   "authorUrl": "https://elyazaliverdiyev.github.io/alchemy-craft/",
   "isDesktopOnly": false,

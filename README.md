@@ -1,6 +1,14 @@
 # Alchemy Craft
 
-**Living physics for your Obsidian notes.** Trello-style boards with labels, limits and covers, a Miro-style whiteboard, flowcharts you can walk through, a bookshelf, goals with a jar of XP coins, and a calm reading page. Everything stays plain Markdown and `.canvas` in your vault.
+**A beautiful place to read and write in Obsidian, with a little living physics.** Eleven page styles from book to terminal, a glowing caret that leaves a stream of light behind your words, text that lands like a stone in a dusty room, one-click structure for walls of text, and a whole workshop: Trello-style boards, a Miro-style whiteboard, flowcharts you can walk through and a bookshelf. Everything stays plain Markdown and `.canvas` in your vault.
+
+![Write with light: a stream follows your words](media/stream.gif)
+
+![Paste a paragraph and it lands like a stone in dust](media/dust.gif)
+
+> **中文：** Alchemy Craft 把 Obsidian 变成一个优雅的读写空间：11 种页面风格、书写时发光的光标与粒子流、粘贴文字时的“落石扬尘”动画、一键整理笔记结构，以及看板、白板、可交互流程图和书架。全部是普通 Markdown。
+>
+> **日本語：** Alchemy Craft は Obsidian を美しい読み書きの場所にします。11 種類のページスタイル、書くと光の粒が流れるキャレット、貼り付けた文章が石のように着地するアニメーション、ワンクリックでのノート構造化、そしてかんばん、ホワイトボード、たどれるフローチャート、本棚。すべてプレーンな Markdown のままです。
 
 ![Boards that feel alive](media/board.gif)
 
@@ -15,8 +23,16 @@
 | **A bookshelf with weight.** Notes with an `author` stand as spines; carry a book and the others lean, slide and knock like dominoes. Make a book out of notes. | ![Bookshelf](media/bookshelf.gif) |
 | **Your Path.** Cards tagged `#goal` with progress rings, everything due today from all boards, a weekly review, and XP as coins falling into a jar. | ![Path](media/path.gif) |
 | **Write with light.** The caret glows while you type and the page leans in to follow your words; stop, and it steps back so you see the whole page. | ![Caret](media/caret.gif) |
+| **A page that reads like a book.** Eleven text styles (Alchemy, Book, Magazine, Minimal, Notebook, Night, Studio, Letter, Terminal, Scholar, Vivid), each with its own touches: drop caps, pull quotes, washi tape, an airmail border, torn or scalloped sheet edges. One calm, readable line at every width. | ![Stream](media/stream.gif) |
+| **Text lands with weight.** Paste or drop a block and it settles like a stone set down in a dusty room: a soft ring, fine dust along the floor, two small clouds. | ![Dust](media/dust.gif) |
+| **Structure this note.** A wall of text becomes sections, lists and short paragraphs, offline, with a preview you edit before anything changes, a backup, and Undo. | |
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
+
+## What's new in 5.41.1
+
+- A clearer description and a new front page: the writing stream and the dust effect up top, the page styles and Structure this note in the feature table, and short introductions in Chinese and Japanese.
+- Fixed: in the editor, the backlinks block no longer runs past the right edge of the sheet.
 
 ## What's new in 5.41.0
 

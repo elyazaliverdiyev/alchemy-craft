@@ -20678,3 +20678,5 @@ html body .ac-st-modal .ac-st-preview h2:not(#ac-i):not(#ac-j)::before { content
   100% { transform: none; }
 }
 .markdown-source-view.mod-cm6 .cm-line.ac-dust-land { animation: ac-dust-land 0.42s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+/* the backlinks block in the editor stays inside the sheet too */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .embedded-backlinks:not(#ac-i):not(#ac-j) { max-width: 100%; box-sizing: border-box; width: auto; margin-left: 0; margin-right: 0; }
