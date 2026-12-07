@@ -18,6 +18,14 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.40.0
+
+**Dust when text lands (Pro).** Paste or drop a block of text (30+ characters) and it lands like a stone set down in a dusty room: the lines drop into place with a small bounce, a soft ring runs out around them, fine dust sprays sideways along the floor and from the corners, slows in the air and settles, and two small clouds roll out from the lower corners. Warm grey on a light page, pale on a dark one; off with "reduce motion". Toggle in View → While you write.
+
+**Larger caret particles.** The luminous caret's particles now scale with the line, so a large font or the typing zoom no longer shrinks them to dust.
+
+**Structure this note, improved:** long list items are split (the first sentence stays the item, the rest follows as short paragraphs inside it), leading terms in items go bold, long sections under an existing heading get sub-headings, and the preview says plainly when a note is already well structured. It is now also in the reading view's right-click menu and in Focus → Tools.
+
 ## What's new in 5.39.0
 
 **Structure this note (Pro).** A wall of text is hard to read whatever it looks like, so Alchemy Craft now proposes a structure, offline and by rules, and changes nothing until you accept the preview:

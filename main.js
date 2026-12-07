@@ -31534,6 +31534,12 @@ class AcBeam {
       else if (st === "embers") Object.assign(p, { vx: 0.6 + R() * 2.2, vy: -0.4 - R() * 1.2, r: 0.8 + R() * 1.2, decay: 0.02 });
       else if (st === "snow") Object.assign(p, { vx: 0.2 + R() * 0.8, vy: 0.25 + R() * 0.6, r: 1 + R() * 1.8, decay: 0.008 });
       else if (st === "ink") Object.assign(p, { vx: 0.15 + R() * 0.9, vy: (R() - 0.3) * 0.5, r: 1 + R() * 2.2, decay: 0.014 });
+      // 5.40: particles keep their size relative to the line, so a large font or the typing zoom
+      // does not shrink them to dust; they also drift a little faster to match
+      const sc = Math.max(1.5, Math.min(3, h / 10));
+      p.r *= sc;
+      p.vx *= Math.sqrt(sc);
+      p.vy *= Math.sqrt(sc);
       this.parts.push(p);
     }
     if (this.parts.length > 80) this.parts.splice(0, this.parts.length - 80);
@@ -32456,6 +32462,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     chips([
       [!!s.typingDark, L("Темнота при наборе: вкл", "Lights off while typing: on"), () => this.setWritingOption("typingDark", true)],
       [!s.typingDark, L("Выкл", "Off"), () => this.setWritingOption("typingDark", false)],
+    ]);
+    chips([
+      [s.pasteDust !== false, L("Пыль при вставке: вкл · Pro", "Dust when text lands: on · Pro"), () => this.setWritingOption("pasteDust", true)],
+      [s.pasteDust === false, L("Выкл", "Off"), () => this.setWritingOption("pasteDust", false)],
     ]);
     sec.createDiv({
       cls: "acv-hint",
@@ -34076,6 +34086,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       m.addItem((i) => i.setTitle(ru ? "Нарисовать здесь" : "Sketch here").setIcon("pencil").onClick(() => this.openQuickSketch(line)));
       m.addItem((i) => i.setTitle((ru ? "Схема-алгоритм здесь" : "Flowchart here") + " · Pro").setIcon("git-fork").onClick(() => this.insertAlgorithmHere(line)));
       m.addItem((i) => i.setTitle((ru ? "Доска здесь" : "Whiteboard here") + " · Pro").setIcon("layout-dashboard").onClick(() => this.insertWhiteboardHere(line)));
+      m.addSeparator();
+      m.addItem((i) => i.setTitle((ru ? "Разметить заметку" : "Structure this note") + " · Pro").setIcon("list-tree").onClick(() => this.structureActiveNote()));
       m.showAtMouseEvent(e);
     });
     this.register(() => this._qs && this._qs.close(false));
@@ -34168,6 +34180,12 @@ AlchemyFlowPlugin.prototype.ghostScripts = function () {
     },
   ];
 };
+
+
+
+
+
+
 
 
 // ---------------------------------------------------------------------------------------------
@@ -34312,34 +34330,92 @@ function acStructureNote(md, opt, headingOverrides) {
     const structured = buf.some(acStIsStructured) || (buf.length === 1 && /^\s*(!?\[\[[^\]]+\]\]|https?:\/\/\S+)\s*$/.test(buf[0]));
     blocks.push({ kind: structured ? "keep" : "prose", text: buf.join("\n"), lines: buf });
   }
+  // long list items: the first sentence stays the item, the rest follows as short paragraphs inside it;
+  // a leading "Term - ..." in an item goes bold
+  const fixListLines = (text) => {
+    const res = [];
+    text.split("\n").forEach((line) => {
+      const m = line.match(/^(\s*)([-*+]|\d+[.)])(\s+)(\[.\]\s+)?(.*)$/);
+      if (!m || /^\s*>/.test(line)) return res.push(line);
+      const [, ind, mark, sp, box = "", body0] = m;
+      let body = body0;
+      if (opt.bold && !/\*\*/.test(body.slice(0, 4))) {
+        const b = acStBoldLead(body);
+        if (b.n) {
+          body = b.text;
+          st.bold += b.n;
+        }
+      }
+      if (opt.split && body.length > 260) {
+        const ss = acStSentences(body);
+        if (ss.length >= 3) {
+          const pad = " ".repeat(ind.length + mark.length + sp.length + box.length);
+          const head = ss[0];
+          const rest = ss.slice(1);
+          const chunks = [];
+          for (let k = 0; k < rest.length; k += 2) chunks.push(rest.slice(k, k + 2).join(" "));
+          if (chunks.length > 1 && chunks[chunks.length - 1].length < 90) chunks[chunks.length - 2] += " " + chunks.pop();
+          res.push(ind + mark + sp + box + head);
+          chunks.forEach((c) => {
+            res.push("");
+            res.push(pad + c);
+          });
+          st.items = (st.items || 0) + 1;
+          return;
+        }
+      }
+      res.push(ind + mark + sp + box + body);
+    });
+    return res.join("\n");
+  };
   const out = [];
   blocks.forEach((b) => {
-    if (b.kind === "keep") out.push({ kind: "keep", text: b.text, head: /^#{1,6}\s/m.test(b.text) });
-    else acStParagraph(b.lines, opt, st).forEach((t) => out.push({ kind: "prose", text: t }));
+    if (b.kind === "keep") {
+      const plainList = !/^\s*(>|\||<|\$\$|!\[\[)/m.test(b.text) && !/^\s*(`{3,}|~{3,})/.test(b.text);
+      const text = plainList ? fixListLines(b.text) : b.text;
+      const hm = b.text.match(/^(#{1,6})\s/m);
+      out.push({ kind: "keep", text, head: !!hm, level: hm ? hm[1].length : 0 });
+    } else acStParagraph(b.lines, opt, st).forEach((t) => out.push({ kind: "prose", text: t }));
   });
   const proposals = [];
-  const hasHeadings = out.some((b) => b.head);
   const isList = (b) => b && /^(\s*[-*+]\s|\s*\d+[.)]\s)/.test(b.text);
-  if (opt.headings && !hasHeadings && out.length >= 4) {
-    let since = 0;
-    for (let k = 1; k < out.length - 1; k++) {
-      since++;
-      const b = out[k];
-      const prev = out[k - 1];
-      if (b.kind !== "prose" || isList(b) || /:\s*$/.test(prev.text)) continue;
-      let cand = null;
-      const lead = b.text.match(/^\*\*([^*]{2,48}?):?\*\*:?\s*(?:[—–]\s*)?/);
-      if (b.text.length <= 70 && /:\s*$/.test(b.text) && isList(out[k + 1])) cand = { kind: "intro", text: b.text.replace(/:\s*$/, ""), min: 2 };
-      else if (lead) cand = { kind: "lead", text: lead[1].replace(/:$/, ""), min: 2, lead: lead[0], sep: /—|–/.test(lead[0]) };
-      else if (AC_ST_TRANSITIONS.test(b.text)) cand = { kind: "plain", text: acStHeadingFrom(b.text.replace(AC_ST_TRANSITIONS, "").replace(/^[\s,]+/, "")), min: 3 };
-      else cand = { kind: "plain", text: acStHeadingFrom(b.text), min: 4 };
-      if (!cand.text || since < cand.min) continue;
-      if (out.length - k < 2) break;
-      cand.text = cand.text.charAt(0).toUpperCase() + cand.text.slice(1);
-      cand.before = k;
-      proposals.push(cand);
-      since = 0;
-    }
+  if (opt.headings) {
+    // sections: the stretches between existing headings; a long one gets sub-headings one level below
+    const segs = [];
+    let cur = { start: 0, level: 1, items: [] };
+    out.forEach((b, k) => {
+      if (b.head) {
+        segs.push(cur);
+        cur = { start: k + 1, level: b.level, items: [] };
+      } else cur.items.push(k);
+    });
+    segs.push(cur);
+    const anyHead = out.some((b) => b.head);
+    segs.forEach((sg) => {
+      const n = sg.items.length;
+      if (n < (anyHead ? 6 : 4)) return;
+      const level = Math.min(anyHead ? sg.level + 1 : 2, 4);
+      let since = 0;
+      sg.items.forEach((k, idx) => {
+        since++;
+        if (idx === 0 || idx >= n - 1) return;
+        const b = out[k];
+        const prev = out[k - 1];
+        if (b.kind !== "prose" || isList(b) || /:\s*$/.test(prev.text)) return;
+        let cand = null;
+        const lead = b.text.match(/^\*\*([^*]{2,48}?):?\*\*:?\s*(?:[—–]\s*)?/);
+        if (b.text.length <= 70 && /:\s*$/.test(b.text) && isList(out[k + 1])) cand = { kind: "intro", text: b.text.replace(/:\s*$/, ""), min: 2 };
+        else if (lead) cand = { kind: "lead", text: lead[1].replace(/:$/, ""), min: 2, lead: lead[0], sep: /—|–/.test(lead[0]) };
+        else if (AC_ST_TRANSITIONS.test(b.text)) cand = { kind: "plain", text: acStHeadingFrom(b.text.replace(AC_ST_TRANSITIONS, "").replace(/^[\s,]+/, "")), min: 3 };
+        else cand = { kind: "plain", text: acStHeadingFrom(b.text), min: 4 };
+        if (!cand.text || since < cand.min) return;
+        cand.text = cand.text.charAt(0).toUpperCase() + cand.text.slice(1);
+        cand.before = k;
+        cand.level = level;
+        proposals.push(cand);
+        since = 0;
+      });
+    });
   }
   const parts = [];
   out.forEach((b, k) => {
@@ -34349,7 +34425,7 @@ function acStructureNote(md, opt, headingOverrides) {
       const pr = proposals[p];
       const txt = headingOverrides && headingOverrides[p] !== undefined ? headingOverrides[p] : pr.text;
       if (txt.trim()) {
-        parts.push("## " + txt.trim());
+        parts.push("#".repeat(pr.level || 2) + " " + txt.trim());
         st.headings++;
         if (pr.kind === "intro") return;
         if (pr.kind === "lead") {
@@ -34416,14 +34492,16 @@ class AcStructureModal extends Modal {
     const r = acStructureNote(this.original, this.opt, this.overrides);
     this.result = r;
     const s = r.stats;
-    const total = s.split + s.lists + s.bold + s.headings;
+    const total = s.split + s.lists + s.bold + s.headings + (s.items || 0);
     this.statsEl.empty();
     const chip = (n, a, b) => n && this.statsEl.createSpan({ cls: "ac-st-chip", text: n + " " + this.L(a, b) });
     chip(s.headings, "заголовков", "headings");
     chip(s.lists, "списков", "lists");
     chip(s.split, "новых абзацев", "new paragraphs");
     chip(s.bold, "терминов", "terms");
-    if (!total) this.statsEl.createSpan({ cls: "ac-st-none", text: this.L("Здесь уже есть структура: менять нечего.", "This note is already structured: nothing to change.") });
+    chip(s.items || 0, "длинных пунктов разбито", "long items split");
+    if (!total) this.statsEl.createSpan({ cls: "ac-st-none", text: this.L("Заметка уже хорошо размечена: заголовки, списки и абзацы на месте. Менять нечего.", "This note is already well structured: headings, lists and paragraphs are in place. Nothing to change.") });
+    else if (total <= 2) this.statsEl.createSpan({ cls: "ac-st-none", text: this.L("Заметка почти в порядке, правок немного.", "This note is nearly there: only a few changes.") });
     this.applyBtn.disabled = !total;
     if (rebuildHeads) {
       this.headsEl.empty();
@@ -34512,6 +34590,303 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         );
       })
     );
+    return r;
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// 5.40: dust when text lands. Paste, drop or insert a block (30+ characters at once) and it lands
+// like a stone set down in a dusty room: the lines drop into place with a small bounce, a soft flash
+// marks the spot, a thin shock ring runs out from the edges, grains of dust spray out (most from
+// under the bottom edge), slow down in the air and settle, and small clouds billow at the corners.
+// One full-window canvas, drawn only while something moves.
+// ---------------------------------------------------------------------------------------------
+class AcDust {
+  constructor() {
+    this.parts = [];
+    this.clouds = [];
+    this.rings = [];
+    this.raf = 0;
+  }
+  ensure() {
+    if (this.cv && this.cv.isConnected) return;
+    this.cv = document.body.createEl("canvas", { cls: "ac-dust-canvas" });
+    this.ctx = this.cv.getContext("2d");
+    this.resize();
+    if (!this.onR) {
+      this.onR = () => this.resize();
+      window.addEventListener("resize", this.onR);
+    }
+  }
+  resize() {
+    if (!this.cv) return;
+    const d = window.devicePixelRatio || 1;
+    this.W = window.innerWidth;
+    this.H = window.innerHeight;
+    this.cv.width = Math.round(this.W * d);
+    this.cv.height = Math.round(this.H * d);
+    this.ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  burst(rc, lineH) {
+    this.ensure();
+    const dark = acDark();
+    const R = Math.random;
+    const k = Math.max(1, Math.min(2.2, (lineH || 24) / 20));
+    const w = rc.r - rc.l;
+    const h = rc.b - rc.t;
+    this.tone = dark ? [236, 228, 214] : [158, 140, 118];
+    this.rings.push({ rc, age: 0, dur: 38, soft: true });
+    this.flash = { rc, age: 0, dur: 16 };
+    const n = Math.round(Math.max(60, Math.min(150, 50 + w / 6)));
+    for (let i = 0; i < n; i++) {
+      const e = R();
+      let x, y, ang;
+      if (e < 0.62) {
+        // along the floor under the block: out to the left or right, a little up, then down
+        x = rc.l + R() * w;
+        y = rc.b + 3 + R() * 3;
+        const right = x > rc.l + w / 2 ? 1 : -1;
+        ang = right > 0 ? -0.18 - R() * 0.5 : Math.PI + 0.18 + R() * 0.5;
+      } else if (e < 0.9) {
+        // from the sides, outwards
+        const right = R() < 0.5 ? 1 : -1;
+        x = right > 0 ? rc.r + 4 : rc.l - 4;
+        y = rc.t + h * (0.35 + R() * 0.65);
+        ang = right > 0 ? -0.35 + (R() - 0.5) * 0.7 : Math.PI + 0.35 + (R() - 0.5) * 0.7;
+      } else {
+        // a few from the top, upwards
+        x = rc.l + R() * w;
+        y = rc.t - 4;
+        ang = -Math.PI / 2 + (R() - 0.5) * 1.2;
+      }
+      const sp = 1.2 + R() * 3.2;
+      this.parts.push({
+        x, y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        s: k * (0.6 + R() * 1.3),
+        life: 1, decay: 1 / (50 + R() * 50),
+        streak: R() < 0.25,
+        delay: Math.floor(R() * 5),
+      });
+    }
+    // clouds: a soft puff at each lower corner, rolling outwards
+    [[rc.l - 4, rc.b + 4, -1], [rc.r + 4, rc.b + 4, 1]].forEach(([x, y, dir]) => {
+      for (let j = 0; j < 3; j++)
+        this.clouds.push({
+          x: x + dir * R() * 8, y: y + R() * 3,
+          vx: dir * (0.5 + R() * 0.9), vy: -0.15 - R() * 0.3,
+          r: k * (4 + R() * 5), grow: k * (0.3 + R() * 0.3), life: 1, decay: 1 / (55 + R() * 40),
+        });
+    });
+    if (this.parts.length > 420) this.parts.splice(0, this.parts.length - 420);
+    if (!this.raf) this.raf = requestAnimationFrame(() => this.step());
+  }
+  step() {
+    this.raf = 0;
+    const c = this.ctx;
+    if (!c) return;
+    c.clearRect(0, 0, this.W, this.H);
+    const [r0, g0, b0] = this.tone || [128, 112, 96];
+    const dark = acDark();
+    // the impact: a soft warm light over the block, gone in a quarter second
+    if (this.flash) {
+      const f = this.flash;
+      f.age++;
+      const t = f.age / f.dur;
+      if (t >= 1) this.flash = null;
+      else {
+        const a = (t < 0.25 ? t / 0.25 : 1 - (t - 0.25) / 0.75) * (dark ? 0.1 : 0.16);
+        const { l, t: tp, r, b } = f.rc;
+        const g = c.createRadialGradient((l + r) / 2, (tp + b) / 2, 0, (l + r) / 2, (tp + b) / 2, Math.max(r - l, b - tp) * 0.7);
+        g.addColorStop(0, dark ? `rgba(255,245,225,${a})` : `rgba(255,236,200,${a * 1.4})`);
+        g.addColorStop(1, "rgba(255,240,210,0)");
+        c.fillStyle = g;
+        c.fillRect(l - 40, tp - 40, r - l + 80, b - tp + 80);
+      }
+    }
+    // shock rings: a rounded outline running out from the edges
+    this.rings = this.rings.filter((ring) => {
+      ring.age++;
+      if (ring.age < 0) return true;
+      const t = ring.age / ring.dur;
+      if (t >= 1) return false;
+      const e = 1 - Math.pow(1 - t, 3);
+      const grow = e * (ring.soft ? 46 : 26);
+      const { l, t: tp, r, b } = ring.rc;
+      const x = l - grow, y = tp - grow * 0.7, w = r - l + grow * 2, h = b - tp + grow * 1.4;
+      const rad = Math.min(18 + grow * 0.5, h / 2, w / 2);
+      c.globalAlpha = (1 - t) * (ring.soft ? 0.12 : 0.3);
+      c.strokeStyle = `rgb(${r0},${g0},${b0})`;
+      c.lineWidth = ring.soft ? 6 * (1 - t) + 1 : 1.4;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x, y, w, h, rad);
+      else c.rect(x, y, w, h);
+      c.stroke();
+      return true;
+    });
+    // clouds billow and thin out
+    this.clouds = this.clouds.filter((p) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.r += p.grow;
+      p.grow *= 0.985;
+      p.life -= p.decay;
+      if (p.life <= 0) return false;
+      const a = Math.pow(p.life, 1.4) * (dark ? 0.12 : 0.16);
+      const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, `rgba(${r0},${g0},${b0},${a})`);
+      g.addColorStop(0.6, `rgba(${r0},${g0},${b0},${a * 0.45})`);
+      g.addColorStop(1, `rgba(${r0},${g0},${b0},0)`);
+      c.globalAlpha = 1;
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(p.x, p.y, p.r, 0, 6.283);
+      c.fill();
+      return true;
+    });
+    // grains: air drag, a little gravity, a slow fade as they settle
+    c.fillStyle = `rgb(${r0},${g0},${b0})`;
+    c.strokeStyle = `rgb(${r0},${g0},${b0})`;
+    this.parts = this.parts.filter((p) => {
+      if (p.delay > 0) {
+        p.delay--;
+        return true;
+      }
+      p.vx *= 0.94;
+      p.vy = p.vy * 0.94 + 0.055;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) return false;
+      const a = Math.min(1, p.life * 1.6) * 0.7;
+      c.globalAlpha = a;
+      const spd = Math.hypot(p.vx, p.vy);
+      if (p.streak && spd > 0.8) {
+        c.lineWidth = p.s * 0.8;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2);
+        c.stroke();
+      } else {
+        c.beginPath();
+        c.arc(p.x, p.y, p.s * (0.6 + 0.4 * p.life), 0, 6.283);
+        c.fill();
+      }
+      return true;
+    });
+    c.globalAlpha = 1;
+    if (this.parts.length || this.clouds.length || this.rings.length || this.flash) this.raf = requestAnimationFrame(() => this.step());
+    else c.clearRect(0, 0, this.W, this.H);
+  }
+  destroy() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.onR) window.removeEventListener("resize", this.onR);
+    if (this.cv) this.cv.remove();
+    this.cv = null;
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  pasteDustOn() {
+    if (this.settings.pasteDust === false || !this.pgPro()) return false;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return true;
+  },
+  dustAt(view, from, to) {
+    try {
+      if (!this.pasteDustOn()) return;
+      const a = view.coordsAtPos(from);
+      const b = view.coordsAtPos(to);
+      if (!a && !b) return;
+      const A = a || b;
+      const B = b || a;
+      const lineH = Math.max(14, A.bottom - A.top);
+      const doc0 = view.state.doc;
+      let rc = { l: Infinity, r: -Infinity, t: A.top, b: B.bottom };
+      const f1 = doc0.lineAt(from).number;
+      const f2 = doc0.lineAt(Math.max(from, to - 1)).number;
+      for (let n = f1; n <= Math.min(f2, f1 + 60); n++) {
+        const ln = doc0.line(n);
+        if (!ln.length) continue;
+        const s0 = view.coordsAtPos(Math.max(ln.from, n === f1 ? from : ln.from));
+        const e0 = view.coordsAtPos(Math.min(ln.to, n === f2 ? to : ln.to), -1);
+        if (s0) rc.l = Math.min(rc.l, s0.left);
+        if (e0) rc.r = Math.max(rc.r, e0.right);
+        if (s0 && e0 && e0.top > s0.top + 2) {
+          // a wrapped line spans the column: take the line box's width
+          const el = view.domAtPos(ln.from).node;
+          const box = (el.nodeType === 3 ? el.parentElement : el).closest(".cm-line");
+          if (box) {
+            const bb = box.getBoundingClientRect();
+            const cs = getComputedStyle(box);
+            rc.l = Math.min(rc.l, bb.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth));
+            rc.r = Math.max(rc.r, bb.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth));
+          }
+        }
+      }
+      if (!isFinite(rc.l) || !isFinite(rc.r)) return;
+      rc.l -= 4;
+      rc.r += 4;
+      rc.t = Math.max(rc.t, 0);
+      rc.b = Math.min(rc.b, window.innerHeight);
+      if (rc.b - rc.t < 4) return;
+      // the lines themselves drop into place with a small bounce
+      const doc = view.state.doc;
+      const l1 = doc.lineAt(from).number;
+      const l2 = doc.lineAt(Math.max(from, to - 1)).number;
+      for (let n = l1; n <= Math.min(l2, l1 + 40); n++) {
+        const at = view.domAtPos(doc.line(n).from);
+        let el = at && at.node;
+        if (el && el.nodeType === 3) el = el.parentElement;
+        const line = el && el.closest && el.closest(".cm-line");
+        if (line) {
+          line.removeClass("ac-dust-land");
+          void line.offsetWidth;
+          line.addClass("ac-dust-land");
+          window.setTimeout(() => line.removeClass("ac-dust-land"), 700);
+        }
+      }
+      if (!this._dust) {
+        this._dust = new AcDust();
+        this.register(() => this._dust && this._dust.destroy());
+      }
+      // the grains start as the lines touch down
+      window.setTimeout(() => this._dust && this._dust.burst(rc, lineH), 110);
+    } catch (e) {}
+  },
+});
+{
+  const origLoad = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    const r = await origLoad.apply(this, arguments);
+    try {
+      const { EditorView } = require("@codemirror/view");
+      this.registerEditorExtension(
+        EditorView.updateListener.of((u) => {
+          if (!u.docChanged || !this.pasteDustOn()) return;
+          let hit = null;
+          u.transactions.forEach((tr) => {
+            // only what the writer does (paste, drop, typing input); a sync or reload replacing the file never sets these
+            const pasted = tr.isUserEvent && (tr.isUserEvent("input.paste") || tr.isUserEvent("input.drop"));
+            const user = tr.isUserEvent && tr.isUserEvent("input");
+            tr.changes.iterChanges((fa, ta, fb, tb, ins) => {
+              const len = ins.length;
+              if (user && len >= 30 && (pasted || len >= 60) && (!hit || len > hit.len)) hit = { from: fb, to: tb, len };
+            });
+          });
+          if (hit) {
+            const view = u.view;
+            requestAnimationFrame(() => this.dustAt(view, hit.from, hit.to));
+          }
+        })
+      );
+      // registered after the async start-up, so the open editors are told to pick it up
+      this.app.workspace.updateOptions();
+    } catch (e) {}
     return r;
   };
 }

@@ -20668,3 +20668,13 @@ html body .ac-st-modal .ac-st-preview p:not(#ac-i):not(#ac-j) { padding: 0; marg
 html body .ac-st-modal .ac-st-preview h2:not(#ac-i):not(#ac-j) { padding: 0.9em 0 0; margin: 1.3em 0 0.5em; border-top: 1px solid var(--background-modifier-border); font-size: 1.28em; color: var(--text-normal); }
 html body .ac-st-modal .ac-st-preview h2:not(#ac-i):not(#ac-j)::after,
 html body .ac-st-modal .ac-st-preview h2:not(#ac-i):not(#ac-j)::before { content: none; display: none; }
+
+/* ---------- 5.40: dust when text lands ---------- */
+.ac-dust-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9990; }
+@keyframes ac-dust-land {
+  0% { transform: translateY(-7px); opacity: 0.35; filter: blur(0.6px); }
+  45% { transform: translateY(1.5px); opacity: 1; filter: none; }
+  70% { transform: translateY(-0.6px); }
+  100% { transform: none; }
+}
+.markdown-source-view.mod-cm6 .cm-line.ac-dust-land { animation: ac-dust-land 0.42s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
