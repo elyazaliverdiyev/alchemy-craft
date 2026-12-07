@@ -18,6 +18,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.32.4
+
+- **Fix:** Note map and In the margin now start exactly level with the page, also in notes with the tasks chip and the reading bar above the page.
+
 ## What's new in 5.32.3
 
 - **A clearer tour.** "Show me around" is now one guide, Kitsu, going step by step: how notes look, the note map, the margin, selecting text, right-click tools, focus, the lamp, the timer, sounds, more tools, read aloud. Bigger captions, and every pointer lands on what it talks about.

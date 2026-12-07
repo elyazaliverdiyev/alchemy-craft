@@ -32735,6 +32735,20 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+Object.assign(AlchemyFlowPlugin.prototype, {
+  railAlignTop(r) {
+    try {
+      const host = r.host;
+      const preview = r.view.getMode() === "preview";
+      const sz = host.querySelector(preview ? ".markdown-preview-sizer" : ".cm-sizer");
+      const sc = host.querySelector(preview ? ".markdown-preview-view" : ".cm-scroller");
+      if (!sz || !sc) return;
+      const top = sz.getBoundingClientRect().top - host.getBoundingClientRect().top + sc.scrollTop;
+      if (top > 8 && top < 400) host.style.setProperty("--acf-rail-top", Math.round(top) + "px");
+    } catch (e) {}
+  },
+});
+
 // the side panels: on "Full" the sheet leaves a lane on each side for them instead of hiding them,
 // so they never cover the text; both always sit at the same height
 {
@@ -32743,6 +32757,12 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const r = this.acRails;
     if (!r) return;
     const host = r.host;
+    // the panels start level with the sheet, whatever sits above it (the tasks chip, the reading bar)
+    this.railAlignTop(r);
+    if (!r._topT) r._topT = window.setTimeout(() => {
+      r._topT = 0;
+      if (this.acRails === r) this.railAlignTop(r);
+    }, 350);
     const mode = this.settings.pageWidthMode || "book";
     const full = mode === "full";
     const hw = host.clientWidth;

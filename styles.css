@@ -19577,7 +19577,7 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.embedded-backlinks, .mod-footer):not(#ac-i) { color: var(--pg-soft); }
 
 /* the side panels and chips take the page colours */
-html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .acf-rail:not(#ac-i) { background: var(--pg-rail); border-color: var(--pg-edge); color: var(--pg-ink); top: 64px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .acf-rail:not(#ac-i) { background: var(--pg-rail); border-color: var(--pg-edge); color: var(--pg-ink); top: var(--acf-rail-top, 64px); }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] .acf-rail :is(textarea, input):not(#ac-i) { background: var(--pg-chip); color: var(--pg-ink); border-color: var(--pg-rule); }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] button.acf-rail-btn:not(#ac-i) { background: var(--pg-chip); color: var(--pg-ink); }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] button.acf-rail-btn:not(#ac-i):hover { background: var(--pg-accent); color: #fff; }
