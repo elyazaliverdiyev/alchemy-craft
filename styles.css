@@ -19308,7 +19308,7 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg {
   --pg-ink: #23262C;
   --pg-head: #121417;
   --pg-soft: #5E646E;
-  --pg-faint: #959BA5;
+  --pg-faint: #6F7580;
   --pg-accent: #E8603C;
   --pg-rule: rgba(20, 22, 30, 0.1);
   --pg-chip: #F3F4F6;
@@ -19334,12 +19334,12 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.artcraft-width-e
 
 /* ---------- papers, light ---------- */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-surface="book"] {
-  --pg-paper: #FBF7EE; --pg-ink: #2B2620; --pg-head: #1D1914; --pg-soft: #6B5F50; --pg-faint: #A89A86;
+  --pg-paper: #FBF7EE; --pg-ink: #2B2620; --pg-head: #1D1914; --pg-soft: #6B5F50; --pg-faint: #7D6F5C;
   --pg-chip: #F2EAD9; --pg-rule: rgba(90, 60, 20, 0.14); --pg-edge: rgba(90, 60, 20, 0.08); --pg-accent: #B4632E;
   --pg-tex: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.75), transparent 65%);
 }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-surface="grain"] {
-  --pg-paper: #F5EFE3; --pg-ink: #2A251E; --pg-head: #1B1712; --pg-soft: #6A5E4D; --pg-faint: #A49580;
+  --pg-paper: #F5EFE3; --pg-ink: #2A251E; --pg-head: #1B1712; --pg-soft: #6A5E4D; --pg-faint: #776A57;
   --pg-chip: #ECE3D2; --pg-rule: rgba(90, 60, 20, 0.15); --pg-edge: rgba(90, 60, 20, 0.09);
   --pg-tex: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.26 0 0 0 0 0.15 0 0 0 0.11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
@@ -19357,7 +19357,7 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-surfa
   --pg-tex: linear-gradient(90deg, transparent calc(var(--pg-pad) - 20px), rgba(224, 83, 63, 0.45) calc(var(--pg-pad) - 20px), rgba(224, 83, 63, 0.45) calc(var(--pg-pad) - 18px), transparent calc(var(--pg-pad) - 18px)), repeating-linear-gradient(transparent 0, transparent calc(1.8em - 1px), rgba(80, 130, 200, 0.2) calc(1.8em - 1px), rgba(80, 130, 200, 0.2) 1.8em);
 }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-surface="kraft"] {
-  --pg-paper: #E6D7BC; --pg-ink: #3A2C1C; --pg-head: #2A1F12; --pg-soft: #6D5639; --pg-faint: #94805F;
+  --pg-paper: #E6D7BC; --pg-ink: #3A2C1C; --pg-head: #2A1F12; --pg-soft: #6D5639; --pg-faint: #6A5A3F;
   --pg-chip: #DCCAA8; --pg-rule: rgba(80, 50, 20, 0.2); --pg-edge: rgba(80, 50, 20, 0.14); --pg-accent: #9C3D1F;
   --pg-mark: rgba(255, 240, 150, 0.6); --pg-quote: rgba(255, 255, 255, 0.28);
   --pg-tex: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0 0.08 0 0 0 0.16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
@@ -19369,7 +19369,7 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-surfa
 
 /* ---------- the dark page ---------- */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] {
-  --pg-paper: #1C1D21; --pg-tex: none; --pg-ink: #DCDEE2; --pg-head: #F4F5F7; --pg-soft: #9BA1AB; --pg-faint: #6C727C;
+  --pg-paper: #1C1D21; --pg-tex: none; --pg-ink: #DCDEE2; --pg-head: #F4F5F7; --pg-soft: #9BA1AB; --pg-faint: #8A909A;
   --pg-accent: #FF8A65; --pg-rule: rgba(255, 255, 255, 0.1); --pg-chip: #27292E; --pg-edge: rgba(255, 255, 255, 0.07);
   --pg-mark: rgba(255, 214, 10, 0.26); --pg-quote: rgba(255, 138, 101, 0.08); --pg-desk: #111214;
   --pg-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 60px -26px rgba(0, 0, 0, 0.8);
@@ -19425,7 +19425,7 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style
 /* night: a warm, low-blue page for reading late, whatever the paper */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="night"][data-ac-pg-theme] {
   --pg-font: Literata, Charter, Georgia, serif; --pg-scale: 1.08; --pg-lh: 1.8; --pg-hw: 600; --pg-hls: 0;
-  --pg-paper: #19150F; --pg-ink: #E6D5BA; --pg-head: #F6E3C4; --pg-soft: #A8957A; --pg-faint: #7A6A55;
+  --pg-paper: #19150F; --pg-ink: #E6D5BA; --pg-head: #F6E3C4; --pg-soft: #A8957A; --pg-faint: #9A8870;
   --pg-accent: #F0B25E; --pg-chip: #241E16; --pg-rule: rgba(240, 178, 94, 0.14); --pg-edge: rgba(240, 178, 94, 0.08);
   --pg-mark: rgba(240, 178, 94, 0.25); --pg-quote: rgba(240, 178, 94, 0.07); --pg-desk: #0E0C09; --pg-rail: rgba(30, 25, 19, 0.94);
   --pg-tex: radial-gradient(ellipse at 50% 0%, rgba(240, 178, 94, 0.06), transparent 60%);
@@ -19446,7 +19446,7 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="terminal"][data-ac-pg-theme] {
   --pg-font: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace; --pg-hf: var(--pg-font);
   --pg-scale: 0.94; --pg-lh: 1.7; --pg-hw: 700; --pg-hls: 0; --pg-h1: 1.6em; --pg-h2: 1.25em; --pg-h3: 1.08em;
-  --pg-paper: #0E1311; --pg-ink: #C8F5D4; --pg-head: #8CF5B0; --pg-soft: #7FA58B; --pg-faint: #557263;
+  --pg-paper: #0E1311; --pg-ink: #C8F5D4; --pg-head: #8CF5B0; --pg-soft: #7FA58B; --pg-faint: #6E9480;
   --pg-accent: #4ADE80; --pg-chip: #15201B; --pg-rule: rgba(74, 222, 128, 0.16); --pg-edge: rgba(74, 222, 128, 0.12);
   --pg-mark: rgba(74, 222, 128, 0.22); --pg-quote: rgba(74, 222, 128, 0.06); --pg-desk: #070A09; --pg-rail: rgba(14, 20, 17, 0.95);
   --pg-tex: repeating-linear-gradient(rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px); --pg-tex-size: auto;
@@ -20109,3 +20109,60 @@ html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-contai
 html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .nav-folder-collapse-indicator:not(#ac-i) { color: var(--text-faint); }
 html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .artcraft-folder-count-pill:not(#ac-i) { background: none; color: var(--text-faint); font-size: 11px; font-weight: 400; box-shadow: none; border: 0; padding: 0 2px; }
 html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-children:not(#ac-i) { border-left-color: var(--background-modifier-border); }
+
+/* ---------- 5.35.1: the quiet page, finished element by element ---------- */
+/* an embedded note is part of this page: no second sheet, shadow or measure inside it */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-embed, .internal-embed, .popover) :is(.markdown-preview-sizer, .cm-sizer):not(#ac-i):not(#ac-j) {
+  width: auto; max-width: none; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; min-height: 0;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-embed, .internal-embed) .markdown-preview-sizer > div:not(#ac-i):not(#ac-j) { padding-left: 0; padding-right: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-embed:not(#ac-i) {
+  border: 0; border-left: 2px solid var(--pg-rule); border-radius: 0; background: none; box-shadow: none;
+  padding: 0.2em 0 0.2em 1.2em; margin: 1.2em 0;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-embed .markdown-embed-title:not(#ac-i) { font-size: 0.78em; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pg-faint); height: auto; margin-bottom: 0.4em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-embed .inline-title:not(#ac-i) { display: none; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-embed .markdown-preview-pusher:not(#ac-i) { display: none; }
+/* callouts never show a stray scrollbar */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-content:not(#ac-i) { overflow: visible; }
+/* diagram tools wait for the mouse, and are quiet when they come */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .acg-host:not(:hover) > .acg-bar:not(#ac-i):not(#ac-j) { opacity: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .acg-host > .acg-bar button:not(#ac-i):not(#ac-j) { background: var(--pg-paper); color: var(--pg-soft); border: 1px solid var(--pg-rule); box-shadow: none; font-weight: 600; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .acg-host > .acg-bar button:not(#ac-i):not(#ac-j):hover { color: var(--pg-accent); border-color: var(--pg-accent); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .mermaid:not(#ac-i) { display: flex; justify-content: center; }
+/* links inside tables, Bases and footnotes: colour only, no ink band */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(.bases-view, sup, .footnotes, section.footnotes, table) :is(a, .internal-link):not(#ac-i):not(#ac-j) { background-image: none; background-color: transparent; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered sup.footnote-ref a:not(#ac-i):not(#ac-j) { color: var(--pg-accent); text-decoration: none; padding: 0 0.1em; }
+/* Bases follow the page */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .bases-view:not(#ac-i) { --bases-table-border-color: var(--pg-rule); --bases-table-header-color: var(--pg-soft); --bases-table-header-background: transparent; --bases-table-cell-background-active: var(--pg-chip); font-size: 0.92em; }
+/* the title block sits closer to the text it opens */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > .mod-header:not(#ac-i) { margin-bottom: 0; padding-bottom: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > .mod-header + div.el-h1:not(#ac-i) { margin-top: 0.4em; }
+/* the diagram tools: the blocks' rise animation must not hold them visible */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .acg-host > .acg-bar:not(#ac-i):not(#ac-j) { animation: none; }
+/* diagrams take the page colours, light and dark */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.mermaid, .acg-host) svg:not(#ac-i) {
+  --pele-bg: var(--pg-paper); --pele-fg: var(--pg-ink); --pele-muted: var(--pg-soft); --pele-line: var(--pg-soft);
+  --pele-surface: var(--pg-chip); --pele-surface-alt: var(--pg-chip); --pele-border: var(--pg-rule); --pele-accent: var(--pg-accent);
+}
+/* the code window's buttons in the dark */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] .artcraft-ide-code-window button:not(#ac-i) { background: var(--pg-paper); color: var(--pg-soft); border-color: var(--pg-rule); }
+/* links keep 4.5:1 on light paper: the accent, a little deeper */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="light"] { --pg-link: color-mix(in srgb, var(--pg-accent) 72%, #000); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"] { --pg-link: var(--pg-accent); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered a, .markdown-rendered .internal-link, .cm-hmd-internal-link, .cm-link, .cm-url):not(#ac-i):not(#ac-j) { color: var(--pg-link, var(--pg-accent)); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered a.tag:not(#ac-i):not(#ac-j) { color: var(--pg-link, var(--pg-accent)); }
+/* ---------- the editor matches the reading view ---------- */
+/* code blocks sit on the same soft panel */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-codeblock-bg:not(#ac-i):not(#ac-j) {
+  background-color: var(--pg-chip); background-clip: padding-box; font-size: 0.86em; padding-left: 1.1em; padding-right: 1.1em;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-codeblock-begin:not(#ac-i):not(#ac-j) { border-top-left-radius: 12px; border-top-right-radius: 12px; padding-top: 0.6em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-codeblock-end:not(#ac-i):not(#ac-j) { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; padding-bottom: 0.6em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-codeblock-bg .code-block-flair:not(#ac-i) { color: var(--pg-faint); font-size: 0.8em; }
+/* tables take the full column, flush with the text */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-embed-block.cm-table-widget:not(#ac-i):not(#ac-j) { margin-left: 0; padding-left: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper:not(#ac-i) { width: 100%; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-table-widget table:not(#ac-i) { width: 100%; }
+/* callouts and embeds keep the reading rhythm, not double gaps */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-embed-block .callout:not(#ac-i):not(#ac-j) { margin: 0.3em 0; }

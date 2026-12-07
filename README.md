@@ -18,6 +18,15 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.35.1
+
+The quiet page, finished element by element and checked against its brief:
+- **Contrast:** quiet text now meets 4.5:1 on every paper, and links on light paper use a deeper accent (about 5.9:1).
+- **Embedded notes** are part of the page: a thin rule and a small title, no second sheet inside.
+- **Diagrams** take the page colours in light and dark, sit centred, and their tools appear only on hover.
+- **Editor = reading view:** code blocks on the same soft panel, tables full width, callouts without double gaps.
+- Links in tables, Bases and footnotes are plain colour; Bases follow the page; no stray scrollbar in callouts; the code window's buttons are readable in the dark.
+
 ## What's new in 5.35.0
 
 **The quiet page.** A rethink of how a note looks, so reading is light and nothing argues with the text:
