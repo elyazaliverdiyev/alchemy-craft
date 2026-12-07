@@ -18,6 +18,12 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.30.2
+
+- **Small, quiet trails.** The caret trails are tiny again: a few specks right behind the caret that melt within a second, the same size at any zoom. Each style keeps its character: a little sakura petal turns over, stars twinkle, now and then a speck of light catches a spark, an ink drop lands as a small blot.
+- **Smooth way back from typing zoom.** The side panels hide while the page moves and fade back in once it rests, the dark fade runs on the GPU, and the page layer is released only after it settles, so the return no longer stutters.
+- **Fix:** ink droplets could splash into more droplets without end and slow Obsidian down more and more.
+
 ## What's new in 5.30.1
 
 - **Livelier caret trails.** The particles now live on their own across the screen instead of vanishing together when you stop typing. Sakura petals pop out, turn over in the air and drift down; ink drops fly in an arc and splash into blots with droplets; stars burst and twinkle; fireflies wander and pulse; embers rise and cool from yellow to red; snowflakes swirl, the big ones with six arms. In the dark ("lights off while typing") they glow.

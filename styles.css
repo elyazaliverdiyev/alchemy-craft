@@ -19172,7 +19172,10 @@ input.ac-gt-on:not(#ac-i)::placeholder, textarea.ac-gt-on:not(#ac-i)::placeholde
 }
 .view-content.ac-tz-host > :not(.ac-tz-on):not(#ac-i) {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  /* hidden for real while the camera is close: their glass blur is not recomputed under a moving page */
+  transition: opacity 0.12s ease, visibility 0s linear 0.12s;
 }
 .view-content > .acf-rail:not(#ac-i),
 .view-content > .artcraft-task-progress-wrap:not(#ac-i) {
