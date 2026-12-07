@@ -19744,3 +19744,64 @@ button.ac-embed-open {
 /* ---------- 5.32.3: the tour's captions read at a glance ---------- */
 .ac-ghosts .ac-ghost .ac-ghost-say { max-width: 300px; padding: 10px 14px; font-size: 14px; line-height: 1.45; font-weight: 550; box-shadow: 0 0 0 1px rgba(240, 138, 75, 0.35), 0 14px 34px -10px rgba(0, 0, 0, 0.35); }
 .ac-ghosts .ac-ghost .ac-ghost-tag { font-size: 12.5px; padding: 3px 10px; }
+
+/* =========================================================================
+   5.32.5: SECTION CARDS (body.ac-pg-cards, on by default)
+   The sheet steps back and every chapter becomes its own card on the desk or the wallpaper: the title
+   and properties on one card, then a card per section, opened by a coloured strip (chapter: the page
+   accent, sub-chapter: amber). The eye always knows where one part ends and the next begins.
+   ========================================================================= */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards { --pg-cpad: clamp(22px, 4.2vw, 46px); --pg-gap: 20px; --pg-h3c: #D98A12; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-ac-pg-theme="dark"] { --pg-h3c: #F2B14C; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-sizer, .cm-sizer):not(#ac-i) {
+  background: none; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; padding-top: 0;
+}
+/* ---------- reading view ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > .mod-header:not(#ac-i) {
+  background-color: var(--pg-paper); background-image: var(--pg-tex); background-size: var(--pg-tex-size);
+  border: 1px solid var(--pg-edge); border-radius: 18px; box-shadow: var(--pg-shadow);
+  padding: 26px var(--pg-cpad) 18px; margin-bottom: var(--pg-gap); box-sizing: border-box;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:not(.mod-header):not(.mod-footer):not(.markdown-preview-pusher):not(.mod-frontmatter):not(.ac-s-hr):not(#ac-i) {
+  background-color: var(--pg-paper); background-image: var(--pg-tex); background-size: var(--pg-tex-size);
+  border-left: 1px solid var(--pg-edge); border-right: 1px solid var(--pg-edge);
+  padding-left: var(--pg-cpad); padding-right: var(--pg-cpad);
+  display: flow-root;
+}
+/* a card opens at a chapter, a sub-chapter, the title, or right after a break */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:not(.mod-header):not(.mod-footer):not(.markdown-preview-pusher):not(.mod-frontmatter):is(.ac-s-h1, .ac-s-h2, .ac-s-h3):not(#ac-i),
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > :is(.mod-header, .mod-frontmatter, .ac-s-hr) + div:not(.mod-footer):not(.markdown-preview-pusher):not(.ac-s-hr):not(.mod-frontmatter):not(#ac-i) {
+  margin-top: var(--pg-gap); padding-top: 24px; border-top: 1px solid var(--pg-edge); border-radius: 18px 18px 0 0;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.ac-s-h2:not(#ac-i) { border-top: 3px solid var(--pg-accent); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.ac-s-h3:not(#ac-i) { border-top: 3px solid var(--pg-h3c); }
+/* and closes before the next heading or break, or at the end of the note */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:not(.mod-header):not(.mod-footer):not(.markdown-preview-pusher):not(.mod-frontmatter):not(.ac-s-hr):is(.ac-n-head, .ac-n-footer, :nth-last-child(2)):not(#ac-i) {
+  padding-bottom: 22px; border-bottom: 1px solid var(--pg-edge); border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; box-shadow: var(--pg-shadow);
+}
+/* breaks are the gaps between cards */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.ac-s-hr:not(#ac-i) { background: none; border: 0; box-shadow: none; padding: 0; height: 0; overflow: hidden; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div > :first-child:not(#ac-i) { margin-top: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered h2:not(#ac-i) { color: var(--pg-accent); margin-top: 0; padding-bottom: 0.4em; border-bottom: 1px solid var(--pg-rule); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered h3:not(#ac-i) { color: var(--pg-h3c); margin-top: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .mod-footer:not(#ac-i) { margin-top: var(--pg-gap); padding: 14px var(--pg-cpad); border-radius: 18px; background: var(--pg-paper); border: 1px solid var(--pg-edge); }
+/* ---------- live preview: the same cards drawn line by line ---------- */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-sizer > :is(.inline-title, .metadata-container):not(#ac-i) {
+  background-color: var(--pg-paper); padding-left: var(--pg-cpad); padding-right: var(--pg-cpad); margin: 0; box-sizing: border-box;
+  border-left: 1px solid var(--pg-edge); border-right: 1px solid var(--pg-edge);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-sizer > .inline-title:not(#ac-i) { padding-top: 26px; border-top: 1px solid var(--pg-edge); border-radius: 18px 18px 0 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-sizer > .metadata-container:not(#ac-i) { padding-bottom: 18px; border-bottom: 1px solid var(--pg-edge); border-radius: 0 0 18px 18px; margin-bottom: var(--pg-gap); box-shadow: var(--pg-shadow); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > *:not(#ac-i) {
+  background-color: var(--pg-paper); padding-left: var(--pg-cpad); padding-right: var(--pg-cpad); box-sizing: border-box;
+  border-left: 1px solid var(--pg-edge); border-right: 1px solid var(--pg-edge);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3):not(#ac-i) {
+  padding-top: calc(var(--pg-gap) + 3px + 0.8em); border-left-color: transparent; border-right-color: transparent;
+  background: linear-gradient(transparent 0, transparent var(--pg-gap), var(--pg-band, var(--pg-edge)) var(--pg-gap), var(--pg-band, var(--pg-edge)) calc(var(--pg-gap) + 3px), var(--pg-paper) calc(var(--pg-gap) + 3px));
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-header-2:not(#ac-i) { --pg-band: var(--pg-accent); color: var(--pg-accent); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-header-3:not(#ac-i) { --pg-band: var(--pg-h3c); color: var(--pg-h3c); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.hr:not(#ac-i) { background: none; border-color: transparent; }
+
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.mod-frontmatter:not(#ac-i) { margin: 0; border: 0; padding: 0; background: none; box-shadow: none; }

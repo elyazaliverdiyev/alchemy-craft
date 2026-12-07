@@ -18,6 +18,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.32.5
+
+- **Section cards are back, and better.** The title and properties sit on their own card, and every chapter and sub-chapter is its own card with a coloured heading and strip, on the desk or the wallpaper. Works in reading view and in the editor, follows every style, paper and the dark page. Prefer one continuous sheet? Focus → Note style → Sections → One sheet.
+
 ## What's new in 5.32.4
 
 - **Fix:** Note map and In the margin now start exactly level with the page, also in notes with the tasks chip and the reading bar above the page.

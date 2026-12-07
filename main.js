@@ -9029,6 +9029,12 @@ class AlchemyFlowPlugin extends Plugin {
             `).join("")}
           </div>
 
+          <div class="focus-pop-divider">${isRu ? "РАЗДЕЛЫ" : "SECTIONS"}</div>
+          <div class="artcraft-surface-picker-row ac-pg-row">
+            <button class="surface-mat-chip ${this.settings.sectionCards !== false ? "is-active" : ""}" data-section-cards="1"><span>${isRu ? "Карточки" : "Cards"}</span></button>
+            <button class="surface-mat-chip ${this.settings.sectionCards === false ? "is-active" : ""}" data-section-cards="0"><span>${isRu ? "Сплошной лист" : "One sheet"}</span></button>
+          </div>
+
           <div class="focus-pop-divider">${isRu ? "БУМАГА" : "PAPER"}</div>
           <div class="artcraft-surface-picker-row ac-pg-row">
             ${AC_SURFACE_TILES.map((t) => `
@@ -9147,7 +9153,11 @@ class AlchemyFlowPlugin extends Plugin {
       pop.querySelectorAll(".surface-mat-chip").forEach((chip) => {
         chip.addEventListener("click", async (ev) => {
           ev.stopPropagation();
-          if (chip.hasAttribute("data-page-theme")) await this.setPageTheme(chip.getAttribute("data-page-theme"));
+          if (chip.hasAttribute("data-section-cards")) {
+            this.settings.sectionCards = chip.getAttribute("data-section-cards") === "1";
+            await this.saveSettings();
+            this.applyBodyClasses();
+          } else if (chip.hasAttribute("data-page-theme")) await this.setPageTheme(chip.getAttribute("data-page-theme"));
           else await this.setViewOption("surfaceMode", chip.getAttribute("data-surface") || "white");
           this.playTactileMicroFeedback("tap");
           renderPopoverContent();
@@ -32656,6 +32666,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     b.setAttribute("data-ac-pg-style", look.style);
     b.setAttribute("data-ac-pg-surface", look.surface);
     b.setAttribute("data-ac-pg-theme", look.dark ? "dark" : "light");
+    b.toggleClass("ac-pg-cards", this.settings.sectionCards !== false);
     if (typeof this.acCaretEffective === "function" && b.dataset.acCaret) b.dataset.acCaret = this.acCaretEffective();
   },
   // a Pro item asked for without Pro: say what it is and open the Pro window
