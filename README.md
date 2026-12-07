@@ -18,6 +18,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.39.0
+
+**Structure this note (Pro).** A wall of text is hard to read whatever it looks like, so Alchemy Craft now proposes a structure, offline and by rules, and changes nothing until you accept the preview:
+- long paragraphs split into 2-3 sentences;
+- enumerations ("1) ... 2) ...", "first ..., second ...", "Intro: a; b; c") and columns of short lines become lists;
+- a leading term ("Focus - ...", "Result: ...") goes bold;
+- a note with no headings gets section headings: a short "...:" line before a list or a leading term becomes the heading, transition words are dropped, and every heading can be edited (or emptied) in the preview.
+
+Frontmatter, code, existing headings, lists, quotes, callouts and tables stay exactly as they were. A backup is saved to the plugin's backups folder first, and an Undo button follows. Run it from the command palette, the editor's right-click menu or a note's menu in the file list.
+
 ## What's new in 5.38.0
 
 **Sheet edges.** Focus → Note Style → Sheet edge: As style, Rounded, Soft, Square, and in Pro Torn, Pinking, Scallop, Airmail, Spiral and Window. Torn, pinking and scallop edges are drawn in the paper's own colour above and below the sheet.

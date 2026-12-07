@@ -34169,6 +34169,353 @@ AlchemyFlowPlugin.prototype.ghostScripts = function () {
   ];
 };
 
+
+// ---------------------------------------------------------------------------------------------
+// 5.39: "Structure this note". A wall of text is hard to read whatever it looks like, so this
+// proposes a structure, offline and by rules, and changes nothing until the preview is accepted:
+// long paragraphs split into 2-3 sentences, inline enumerations and columns of short lines become
+// lists, a leading term ("Term - explanation", "Result: ...") goes bold, and a note with no headings
+// gets section headings, each editable in the preview. Frontmatter, code, existing headings, lists,
+// quotes, callouts and tables are left exactly as they are. A backup is written before saving.
+// ---------------------------------------------------------------------------------------------
+const AC_ST_TRANSITIONS = /^(итак|однако|теперь|в итоге|во-вторых|в-третьих|поэтому|также|кроме того|наконец|при этом|но |а теперь|главное|важно|so\b|however|finally|now\b|next\b|also\b|in short|the key)/i;
+function acStSentences(t) {
+  return t.split(/(?<=[.!?…])\s+(?=[«"(\[]?[A-ZА-ЯЁ0-9])/u).map((s) => s.trim()).filter(Boolean);
+}
+function acStIsStructured(line) {
+  return /^(\s*[-*+]\s|\s*\d+[.)]\s|#{1,6}\s|\s*>|\s*\||!\[\[|\t| {4}|<|\$\$|(-{3,}|\*{3,}|_{3,})\s*$|\[\^)/.test(line);
+}
+function acStBoldLead(t) {
+  if (/^\*\*/.test(t)) return { text: t, n: 0 };
+  let m = t.match(/^([^.!?:—–\n*`\[]{2,48}?)\s[—–]\s(\S)/u);
+  if (m && m[1].trim().split(/\s+/).length <= 6) return { text: "**" + m[1].trim() + "** — " + t.slice(m[0].length - 1), n: 1 };
+  m = t.match(/^([^.!?:—–\n*`\[]{2,40}?):\s(\S)/u);
+  if (m && m[1].trim().split(/\s+/).length <= 5) return { text: "**" + m[1].trim() + ":** " + t.slice(m[0].length - 1), n: 1 };
+  return { text: t, n: 0 };
+}
+// one plain paragraph -> one or more blocks
+function acStParagraph(lines, opt, st) {
+  // a column of short lines with no full stops reads as a list
+  if (opt.lists && lines.length >= 3 && lines.every((l) => l.trim().length > 0 && l.trim().length < 90 && !/[.!?]$/.test(l.trim()) || false)) {
+    st.lists++;
+    return [lines.map((l) => "- " + l.trim()).join("\n")];
+  }
+  let t = lines.map((l) => l.trim()).join(" ").replace(/\s{2,}/g, " ");
+  const out = [];
+  if (opt.lists) {
+    // "1) a 2) b 3) c" or "1. a 2. b" in running text
+    const nums = [...t.matchAll(/(?:^|\s)(\d{1,2})[.)]\s(?=\S)/g)];
+    if (nums.length >= 2 && nums.every((m, i) => Number(m[1]) === i + 1)) {
+      const intro = t.slice(0, nums[0].index).trim();
+      const items = nums.map((m, i) => t.slice(m.index + m[0].length, i + 1 < nums.length ? nums[i + 1].index : t.length).trim().replace(/[;,]$/, ""));
+      if (items.every((x) => x.length > 0 && x.length < 400)) {
+        st.lists++;
+        if (intro) out.push(acStBoldLead(intro).text);
+        out.push(items.map((x, i) => i + 1 + ". " + x.charAt(0).toUpperCase() + x.slice(1)).join("\n"));
+        return out;
+      }
+    }
+    // "во-первых ..., во-вторых ..., в-третьих ..."
+    const ord = [...t.matchAll(/(во-первых|во-вторых|в-третьих|в-четв[её]ртых|first(?:ly)?,|second(?:ly)?,|third(?:ly)?,)/gi)];
+    if (ord.length >= 2) {
+      const intro = t.slice(0, ord[0].index).trim();
+      const items = ord.map((m, i) => t.slice(m.index, i + 1 < ord.length ? ord[i + 1].index : t.length).trim().replace(/[;,]$/, ""));
+      st.lists++;
+      if (intro) out.push(intro);
+      out.push(items.map((x) => "- " + x.charAt(0).toUpperCase() + x.slice(1)).join("\n"));
+      return out;
+    }
+    // "Intro: a; b; c"
+    const c = t.match(/^(.{3,160}?:)\s*(.+)$/u);
+    if (c) {
+      const items = c[2].split(/;\s*/).map((x) => x.trim().replace(/\.$/, "")).filter(Boolean);
+      if (items.length >= 3 && items.every((x) => x.length < 200)) {
+        st.lists++;
+        out.push(c[1]);
+        out.push(items.map((x) => "- " + x.charAt(0).toUpperCase() + x.slice(1)).join("\n"));
+        return out;
+      }
+    }
+  }
+  if (opt.bold) {
+    const b = acStBoldLead(t);
+    t = b.text;
+    st.bold += b.n;
+  }
+  if (opt.split && t.length > 260) {
+    const ss = acStSentences(t);
+    if (ss.length >= 4) {
+      let cur = [];
+      let len = 0;
+      const chunks = [];
+      ss.forEach((s) => {
+        if (cur.length >= 2 && (len + s.length > 320 || cur.length >= 3)) {
+          chunks.push(cur.join(" "));
+          cur = [];
+          len = 0;
+        }
+        cur.push(s);
+        len += s.length;
+      });
+      if (cur.length) {
+        if (cur.length === 1 && chunks.length && cur[0].length < 120) chunks[chunks.length - 1] += " " + cur[0];
+        else chunks.push(cur.join(" "));
+      }
+      if (chunks.length > 1) {
+        st.split += chunks.length - 1;
+        return chunks;
+      }
+    }
+  }
+  return [t];
+}
+function acStHeadingFrom(block) {
+  let t = block.replace(/^\d+\.\s|^-\s/m, "").replace(/\*\*|__|==|`|\[\[|\]\]/g, "").split("\n")[0];
+  t = (acStSentences(t)[0] || t).replace(/[.!?…:;]+$/, "");
+  const cut = t.split(/[,—–:(]/)[0].trim();
+  let words = cut.split(/\s+/).filter(Boolean);
+  if (words.length > 7) words = words.slice(0, 6);
+  let h = words.join(" ").replace(/[,;:\-–—]+$/, "");
+  if (h.length < 3) return "";
+  return h.charAt(0).toUpperCase() + h.slice(1);
+}
+// returns { text, stats, headings: [{ before: blockIndex, text }] }
+function acStructureNote(md, opt, headingOverrides) {
+  const st = { split: 0, lists: 0, bold: 0, headings: 0 };
+  let fm = "";
+  let body = md;
+  const fmm = md.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/);
+  if (fmm) {
+    fm = fmm[0];
+    body = md.slice(fm.length);
+  }
+  const lines = body.split(/\r?\n/);
+  const blocks = []; // { kind: "keep" | "prose", text }
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    const fence = l.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) {
+      const buf = [l];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith(fence[1])) buf.push(lines[i++]);
+      if (i < lines.length) buf.push(lines[i++]);
+      blocks.push({ kind: "keep", text: buf.join("\n") });
+      continue;
+    }
+    if (!l.trim()) {
+      i++;
+      continue;
+    }
+    const buf = [];
+    while (i < lines.length && lines[i].trim() && !/^\s*(`{3,}|~{3,})/.test(lines[i])) buf.push(lines[i++]);
+    const structured = buf.some(acStIsStructured) || (buf.length === 1 && /^\s*(!?\[\[[^\]]+\]\]|https?:\/\/\S+)\s*$/.test(buf[0]));
+    blocks.push({ kind: structured ? "keep" : "prose", text: buf.join("\n"), lines: buf });
+  }
+  const out = [];
+  blocks.forEach((b) => {
+    if (b.kind === "keep") out.push({ kind: "keep", text: b.text, head: /^#{1,6}\s/m.test(b.text) });
+    else acStParagraph(b.lines, opt, st).forEach((t) => out.push({ kind: "prose", text: t }));
+  });
+  const proposals = [];
+  const hasHeadings = out.some((b) => b.head);
+  const isList = (b) => b && /^(\s*[-*+]\s|\s*\d+[.)]\s)/.test(b.text);
+  if (opt.headings && !hasHeadings && out.length >= 4) {
+    let since = 0;
+    for (let k = 1; k < out.length - 1; k++) {
+      since++;
+      const b = out[k];
+      const prev = out[k - 1];
+      if (b.kind !== "prose" || isList(b) || /:\s*$/.test(prev.text)) continue;
+      let cand = null;
+      const lead = b.text.match(/^\*\*([^*]{2,48}?):?\*\*:?\s*(?:[—–]\s*)?/);
+      if (b.text.length <= 70 && /:\s*$/.test(b.text) && isList(out[k + 1])) cand = { kind: "intro", text: b.text.replace(/:\s*$/, ""), min: 2 };
+      else if (lead) cand = { kind: "lead", text: lead[1].replace(/:$/, ""), min: 2, lead: lead[0], sep: /—|–/.test(lead[0]) };
+      else if (AC_ST_TRANSITIONS.test(b.text)) cand = { kind: "plain", text: acStHeadingFrom(b.text.replace(AC_ST_TRANSITIONS, "").replace(/^[\s,]+/, "")), min: 3 };
+      else cand = { kind: "plain", text: acStHeadingFrom(b.text), min: 4 };
+      if (!cand.text || since < cand.min) continue;
+      if (out.length - k < 2) break;
+      cand.text = cand.text.charAt(0).toUpperCase() + cand.text.slice(1);
+      cand.before = k;
+      proposals.push(cand);
+      since = 0;
+    }
+  }
+  const parts = [];
+  out.forEach((b, k) => {
+    const p = proposals.findIndex((x) => x.before === k);
+    let text = b.text;
+    if (p >= 0) {
+      const pr = proposals[p];
+      const txt = headingOverrides && headingOverrides[p] !== undefined ? headingOverrides[p] : pr.text;
+      if (txt.trim()) {
+        parts.push("## " + txt.trim());
+        st.headings++;
+        if (pr.kind === "intro") return;
+        if (pr.kind === "lead") {
+          if (pr.sep) text = text.replace(/^\*\*([^*]+?)\*\*/, "$1");
+          else {
+            const rest = text.slice(pr.lead.length);
+            text = rest.charAt(0).toUpperCase() + rest.slice(1);
+          }
+        }
+      }
+    }
+    parts.push(text);
+  });
+  return { text: fm + parts.join("\n\n") + "\n", stats: st, headings: proposals };
+}
+
+class AcStructureModal extends Modal {
+  constructor(app, plugin, file, original) {
+    super(app);
+    this.p = plugin;
+    this.file = file;
+    this.original = original;
+    this.opt = { split: true, lists: true, bold: true, headings: true };
+    this.overrides = [];
+    this.comp = new (require("obsidian").Component)();
+  }
+  L(a, b) {
+    return this.p.isRuUi() ? a : b;
+  }
+  onOpen() {
+    this.modalEl.addClass("ac-st-modal");
+    this.comp.load();
+    this.titleEl.setText(this.L("Разметить заметку", "Structure this note"));
+    const c = this.contentEl;
+    c.empty();
+    c.createDiv({ cls: "ac-st-lead", text: this.L("Предлагаю структуру. Пока вы не нажмёте «Применить», заметка не меняется.", "Here is a proposed structure. Nothing changes until you press Apply.") });
+    const opts = c.createDiv({ cls: "ac-st-opts" });
+    [
+      ["split", this.L("Разбить длинные абзацы", "Split long paragraphs")],
+      ["lists", this.L("Перечисления → списки", "Enumerations → lists")],
+      ["bold", this.L("Выделить термины", "Bold the leading terms")],
+      ["headings", this.L("Заголовки разделов", "Section headings")],
+    ].forEach(([k, label]) => {
+      const lab = opts.createEl("label", { cls: "ac-st-opt" });
+      const cb = lab.createEl("input", { type: "checkbox" });
+      cb.checked = this.opt[k];
+      cb.onchange = () => {
+        this.opt[k] = cb.checked;
+        this.refresh(true);
+      };
+      lab.createSpan({ text: label });
+    });
+    this.statsEl = c.createDiv({ cls: "ac-st-stats" });
+    this.headsEl = c.createDiv({ cls: "ac-st-heads" });
+    this.previewEl = c.createDiv({ cls: "ac-st-preview markdown-rendered" });
+    const bar = c.createDiv({ cls: "ac-st-bar" });
+    const cancel = bar.createEl("button", { text: this.L("Отмена", "Cancel") });
+    cancel.onclick = () => this.close();
+    this.applyBtn = bar.createEl("button", { cls: "mod-cta", text: this.L("Применить", "Apply") });
+    this.applyBtn.onclick = () => this.apply();
+    this.refresh(true);
+  }
+  refresh(rebuildHeads) {
+    const r = acStructureNote(this.original, this.opt, this.overrides);
+    this.result = r;
+    const s = r.stats;
+    const total = s.split + s.lists + s.bold + s.headings;
+    this.statsEl.empty();
+    const chip = (n, a, b) => n && this.statsEl.createSpan({ cls: "ac-st-chip", text: n + " " + this.L(a, b) });
+    chip(s.headings, "заголовков", "headings");
+    chip(s.lists, "списков", "lists");
+    chip(s.split, "новых абзацев", "new paragraphs");
+    chip(s.bold, "терминов", "terms");
+    if (!total) this.statsEl.createSpan({ cls: "ac-st-none", text: this.L("Здесь уже есть структура: менять нечего.", "This note is already structured: nothing to change.") });
+    this.applyBtn.disabled = !total;
+    if (rebuildHeads) {
+      this.headsEl.empty();
+      if (this.opt.headings && r.headings.length) {
+        this.headsEl.createDiv({ cls: "ac-st-heads-label", text: this.L("Заголовки можно поправить:", "Edit the headings if you like:") });
+        r.headings.forEach((h, k) => {
+          const inp = this.headsEl.createEl("input", { type: "text", cls: "ac-st-head-input" });
+          inp.value = this.overrides[k] !== undefined ? this.overrides[k] : h.text;
+          inp.placeholder = this.L("пусто = без заголовка", "empty = no heading");
+          let t = 0;
+          inp.oninput = () => {
+            this.overrides[k] = inp.value;
+            window.clearTimeout(t);
+            t = window.setTimeout(() => this.refresh(false), 250);
+          };
+        });
+      }
+    }
+    this.previewEl.empty();
+    const body = r.text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+    require("obsidian").MarkdownRenderer.render(this.app, body, this.previewEl, this.file.path, this.comp);
+  }
+  async apply() {
+    const ad = this.app.vault.adapter;
+    const dir = this.p.manifest.dir + "/backups";
+    try {
+      if (!(await ad.exists(dir))) await ad.mkdir(dir);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      await ad.write(dir + "/" + this.file.basename.replace(/[\\/:*?"<>|]/g, "_") + " " + stamp + ".md", this.original);
+    } catch (e) {}
+    const now = await this.app.vault.read(this.file);
+    if (now !== this.original) {
+      new Notice(this.L("Заметка изменилась, пока было открыто окно. Откройте разметку заново.", "The note changed while this was open. Please run it again."));
+      return this.close();
+    }
+    const next = this.result.text;
+    await this.app.vault.modify(this.file, next);
+    this.close();
+    const frag = document.createDocumentFragment();
+    frag.createSpan({ text: this.L("Заметка размечена. ", "Note structured. ") });
+    const undo = frag.createEl("button", { text: this.L("Отменить", "Undo"), cls: "ac-st-undo" });
+    const n = new Notice(frag, 15000);
+    undo.onclick = async () => {
+      const cur = await this.app.vault.read(this.file);
+      if (cur === next) await this.app.vault.modify(this.file, this.original);
+      n.hide();
+    };
+  }
+  onClose() {
+    this.comp.unload();
+    this.contentEl.empty();
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  async structureActiveNote() {
+    const ru = this.isRuUi();
+    if (this.pgNeedPro(ru ? "Разметить заметку" : "Structure this note")) return;
+    const view = this.acActiveMarkdown();
+    const file = view && view.file;
+    if (!file) return new Notice(ru ? "Откройте заметку" : "Open a note first");
+    const text = await this.app.vault.read(file);
+    new AcStructureModal(this.app, this, file, text).open();
+  },
+});
+{
+  const origLoad = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    const r = await origLoad.apply(this, arguments);
+    const ru = this.isRuUi();
+    this.addCommand({ id: "structure-note", name: "Structure this note: headings, lists, paragraphs (Pro)", callback: () => this.structureActiveNote() });
+    this.registerEvent(
+      this.app.workspace.on("editor-menu", (menu) => {
+        menu.addItem((i) => i.setTitle((ru ? "Разметить заметку" : "Structure this note") + " · Pro").setIcon("list-tree").onClick(() => this.structureActiveNote()));
+      })
+    );
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!file || file.extension !== "md") return;
+        menu.addItem((i) =>
+          i.setTitle((ru ? "Разметить заметку" : "Structure this note") + " · Pro").setIcon("list-tree").onClick(async () => {
+            const leaf = this.app.workspace.getLeaf(false);
+            await leaf.openFile(file);
+            this.structureActiveNote();
+          })
+        );
+      })
+    );
+    return r;
+  };
+}
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */
