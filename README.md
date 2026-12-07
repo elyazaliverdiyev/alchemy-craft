@@ -18,6 +18,18 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.37.0
+
+**Vivid (Pro), a colourful text style that still reads like a book.** Every section carries its own hue (coral, amber, teal, blue, violet, rose), threaded with restraint through what guides the eye while the words stay ink:
+- the title in a soft sunrise gradient;
+- chapter numbers in a hue pill, with a short gradient stroke under each chapter;
+- numbered steps in tinted tiles, bullets as hue dots;
+- bold words with a light hue marker under their lower half;
+- links, code chips and table headers in the section's hue;
+- quotes with a hue stroke fading down on the faintest tint, and section rules fading at both ends.
+
+**Every text style reads now.** Installed fonts come first, body text sits at 17-19px, Book and Scholar are no longer justified, Notebook keeps handwriting for headings only, Letter's sub-headings are italic serif instead of script, Magazine is calmer, and Terminal's # markers sit on the heading line.
+
 ## What's new in 5.36.3
 
 **The text gets the file list's craft:**

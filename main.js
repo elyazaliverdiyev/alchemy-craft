@@ -32610,12 +32610,13 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 // The newer styles, papers and the dark page that ignores Obsidian's theme are Pro; a choice that
 // needs Pro simply falls back to the free look while Pro is off (the saved choice is kept).
 // ---------------------------------------------------------------------------------------------
-const AC_PRO_NOTE_STYLES = new Set(["studio", "letter", "terminal", "scholar"]);
+const AC_PRO_NOTE_STYLES = new Set(["studio", "letter", "terminal", "scholar", "vivid"]);
 const AC_PRO_SURFACES = new Set(["linen", "dots", "ruled", "kraft", "mist"]);
-["studio", "letter", "terminal", "scholar"].forEach((id) => {
+["vivid", "studio", "letter", "terminal", "scholar"].forEach((id) => {
   if (!NOTE_STYLE_IDS.includes(id)) NOTE_STYLE_IDS.push(id);
 });
 Object.assign(NOTE_STYLE_LABELS, {
+  vivid: { en: "Vivid", ru: "Яркий", glyph: "Aa" },
   studio: { en: "Studio", ru: "Студия", glyph: "Aa" },
   letter: { en: "Letter", ru: "Письмо", glyph: "Aa" },
   terminal: { en: "Terminal", ru: "Терминал", glyph: "Aa" },
@@ -32630,6 +32631,7 @@ AC_STYLE_TILES.push(
   { id: "minimal", en: "Minimal", ru: "Минимал", font: "system-ui, 'Segoe UI', sans-serif", bg: "#ffffff", ink: "#3a3a3a", accent: "#b5b5b5" },
   { id: "notebook", en: "Notebook", ru: "Тетрадь", font: "'Segoe Print', 'Bradley Hand', 'Comic Neue', cursive", bg: "#fffef7", ink: "#24366b", accent: "#e0533f", ruled: true },
   { id: "night", en: "Night", ru: "Ночь", font: "Literata, Georgia, serif", bg: "#1a1714", ink: "#e8d9c0", accent: "#f0b25e" },
+  { id: "vivid", en: "Vivid", ru: "Яркий", font: "'Segoe UI Variable Text', Inter, sans-serif", bg: "#ffffff", ink: "#1f2328", accent: "#D9487A", pro: true },
   { id: "studio", en: "Studio", ru: "Студия", font: "Inter, 'Segoe UI', sans-serif", bg: "#f7f8fb", ink: "#151a24", accent: "#5b5bf0", pro: true },
   { id: "letter", en: "Letter", ru: "Письмо", font: "'Cormorant Garamond', Garamond, Georgia, serif", head: "'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive", bg: "#fbf5ea", ink: "#3b2f25", accent: "#b0574a", pro: true },
   { id: "terminal", en: "Terminal", ru: "Терминал", font: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace", bg: "#0f1512", ink: "#c8f5d4", accent: "#4ade80", pro: true },

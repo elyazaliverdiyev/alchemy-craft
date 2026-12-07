@@ -20432,3 +20432,93 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .callout .callout-content > ul:not(#ac-i):not(#ac-j) { padding-inline-start: 1.2em; }
 /* the backlinks footer stays inside the sheet */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > .mod-footer:not(#ac-i):not(#ac-j) { width: auto; max-width: 100%; box-sizing: border-box; }
+
+/* =========================================================================
+   5.37: EVERY TEXT STYLE READS, AND A VIVID ONE
+   The styles keep their character but read like Alchemy: fonts that are actually installed come first,
+   body text at 17-19px, left-aligned lines, handwriting only where it is a flourish (headings).
+   ========================================================================= */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="book"] { --pg-font: Literata, Charter, "Iowan Old Style", Georgia, serif; --pg-scale: 1.17; --pg-lh: 1.72; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="book"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered p:not(#ac-i):not(#ac-j) { text-align: start; hyphens: manual; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="magazine"] { --pg-scale: 1.2; --pg-lh: 1.66; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="minimal"] { --pg-font: "Segoe UI Variable Text", Inter, -apple-system, system-ui, sans-serif; --pg-scale: 1.12; --pg-lh: 1.8; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="notebook"] {
+  --pg-font: "Segoe UI Variable Text", Inter, -apple-system, system-ui, sans-serif;
+  --pg-hf: "Segoe Print", "Bradley Hand", "Comic Neue", cursive; --pg-scale: 1.1; --pg-lh: 1.9;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="night"][data-ac-pg-theme] { --pg-font: Literata, Charter, Georgia, serif; --pg-scale: 1.16; --pg-lh: 1.78; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="studio"] { --pg-scale: 1.1; --pg-lh: 1.72; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="letter"] { --pg-font: "Cormorant Garamond", "EB Garamond", Georgia, serif; --pg-scale: 1.15; --pg-lh: 1.76; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="letter"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h2, h3, h4):not(#ac-i):not(#ac-j) { font-family: Georgia, serif; font-style: italic; font-weight: 500; letter-spacing: 0; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="terminal"][data-ac-pg-theme] { --pg-scale: 1; --pg-lh: 1.78; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="scholar"] { --pg-font: "EB Garamond", Garamond, Georgia, serif; --pg-scale: 1.26; --pg-lh: 1.66; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="scholar"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered p:not(#ac-i):not(#ac-j) { text-align: start; hyphens: manual; }
+
+/* =========================================================================
+   VIVID: each section carries its own hue (coral, amber, teal, blue, violet, rose, from Flow's
+   per-heading colour), threaded with restraint through the parts that guide the eye; the words stay ink.
+   ========================================================================= */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] {
+  --pg-font: "Segoe UI Variable Text", Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --pg-hf: "Segoe UI Variable Display", Inter, -apple-system, system-ui, sans-serif;
+  --pg-scale: 1.1; --pg-lh: 1.74; --pg-hw: 700; --pg-hls: -0.015em; --pg-h1: 2.15em; --pg-h2: 1.5em; --pg-h3: 1.22em;
+  --pg-accent: #D9487A;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:not(#ac-i) {
+  --vh: var(--acf-h, var(--pg-accent));
+  --vh-ink: color-mix(in srgb, var(--vh) 78%, #000);
+  --vh-soft: color-mix(in srgb, var(--vh) 12%, transparent);
+  --vh-line: color-mix(in srgb, var(--vh) 26%, transparent);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"][data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:not(#ac-i) {
+  --vh-ink: color-mix(in srgb, var(--vh) 72%, #fff); --vh-soft: color-mix(in srgb, var(--vh) 20%, transparent);
+}
+/* the title: a soft sunrise across the letters */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] :is(.inline-title, .markdown-rendered h1):not(#ac-i):not(#ac-j) {
+  background-image: linear-gradient(100deg, #E8603C 0%, #D9487A 45%, #8A5CD0 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+}
+/* chapter headings: a hue pill for the number and a short gradient stroke beneath */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered h2:not(#ac-i):not(#ac-j)::after {
+  content: ""; display: block; width: 2.4em; height: 3px; border-radius: 3px; margin-top: 0.42em;
+  background: linear-gradient(90deg, var(--vh), color-mix(in srgb, var(--vh) 15%, transparent));
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h2, h3) .ace-hnum:not(#ac-i):not(#ac-j):not(#ac-k) {
+  display: inline-block; padding: 0.06em 0.42em; margin-right: 0.45em; border-radius: 0.35em; font-size: 0.78em; vertical-align: 0.12em;
+  background: var(--vh-soft); box-shadow: inset 0 0 0 1px var(--vh-line); color: var(--vh-ink); opacity: 1; font-weight: 700;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered h3:not(#ac-i):not(#ac-j) { color: var(--pg-head); }
+/* numbers: a tinted tile per step, the way folder icons sit in theirs */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered:where(:not(.dashboard)) ol > li:not(#ac-i):not(#ac-j) { padding-left: 2.25em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered:where(:not(.dashboard)) ol > li:not(#ac-i):not(#ac-j)::before {
+  content: counter(artcraft-counter); top: 0.2em; width: 1.5em; height: 1.5em; line-height: 1.5em; text-align: center; border-radius: 0.42em;
+  font-size: 0.82em; font-weight: 700; color: var(--vh-ink); background: var(--vh-soft); box-shadow: inset 0 0 0 1px var(--vh-line);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered ul .list-bullet:not(#ac-i):not(#ac-j):not(#ac-k)::after { background-color: var(--vh); opacity: 0.85; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered ul ul .list-bullet:not(#ac-i):not(#ac-j):not(#ac-k)::after { background-color: transparent; box-shadow: inset 0 0 0 1.4px var(--vh); }
+/* bold words: a light hue marker under the lower half, like a careful highlighter */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(p, li) > :is(strong, b):not(#ac-i):not(#ac-j) {
+  background-image: linear-gradient(transparent 62%, color-mix(in srgb, var(--vh) 22%, transparent) 62%, color-mix(in srgb, var(--vh) 22%, transparent) 92%, transparent 92%);
+padding: 0 0.06em;
+}
+/* links take the section's hue */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(a, .internal-link):not(.tag):not(#ac-i):not(#ac-j):not(#ac-k) { color: var(--vh-ink); background-image: linear-gradient(var(--vh-line), var(--vh-line)); }
+/* quotes: a hue stroke fading down, on the faintest tint */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered blockquote:not(#ac-i):not(#ac-j):not(#ac-k) {
+  border-left: 0; border-radius: 0 12px 12px 0; padding: 0.7em 1.1em 0.7em 1.3em;
+  background:
+    linear-gradient(var(--vh), color-mix(in srgb, var(--vh) 20%, transparent)) left top / 3px 100% no-repeat,
+    color-mix(in srgb, var(--vh) 5%, transparent);
+}
+/* code chips and tables pick up the hue */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered :not(pre) > code:not(#ac-i):not(#ac-j):not(#ac-k) { background: var(--vh-soft); box-shadow: inset 0 0 0 1px var(--vh-line); color: var(--vh-ink); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered th:not(#ac-i):not(#ac-j):not(#ac-k) { color: var(--vh-ink); border-bottom: 2px solid var(--vh-line); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered tbody tr:not(#ac-i):not(#ac-j):hover { background: color-mix(in srgb, var(--vh) 6%, transparent); }
+/* section rules fade at both ends */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"]:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.el-h2:not(#ac-i):not(#ac-j):not(#ac-k) {
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--vh) 35%, transparent) 20%, color-mix(in srgb, var(--vh) 35%, transparent) 80%, transparent);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] :is(.inline-title, .markdown-rendered h1):not(#ac-i):not(#ac-j):not(#ac-k) { width: fit-content; max-width: 100%; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="vivid"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered:where(:not(.dashboard)) ol > li:not(#ac-i):not(#ac-j):not(#ac-k)::before { top: 0.36em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="magazine"] { --pg-scale: 1.02; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-style="terminal"] .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h1, h2, h3):not(#ac-i):not(#ac-j)::before { position: static; display: inline; width: auto; height: auto; background: none; margin: 0; }
