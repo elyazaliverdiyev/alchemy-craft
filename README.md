@@ -18,6 +18,11 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.33.0
+
+- **Calm reading.** With section cards on, everything but the text steps back: the wallpaper behind the cards is softly blurred and dimmed; a chapter title with no text of its own sits on the background as a big label instead of an empty card; one accent only (chapter labels and section numbers), headings inside cards in ink and list markers in grey; a line of about 68 characters on the default width; the side panels stay quiet until the mouse comes to them.
+- **Editor:** list indents stay inside the cards; no stray line under the title when properties are hidden.
+
 ## What's new in 5.32.5
 
 - **Section cards are back, and better.** The title and properties sit on their own card, and every chapter and sub-chapter is its own card with a coloured heading and strip, on the desk or the wallpaper. Works in reading view and in the editor, follows every style, paper and the dark page. Prefer one continuous sheet? Focus → Note style → Sections → One sheet.

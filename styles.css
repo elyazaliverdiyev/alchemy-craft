@@ -19791,13 +19791,15 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .wor
   border-left: 1px solid var(--pg-edge); border-right: 1px solid var(--pg-edge);
 }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-sizer > .inline-title:not(#ac-i) { padding-top: 26px; border-top: 1px solid var(--pg-edge); border-radius: 18px 18px 0 0; }
-html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-sizer > .metadata-container:not(#ac-i) { padding-bottom: 18px; border-bottom: 1px solid var(--pg-edge); border-radius: 0 0 18px 18px; margin-bottom: var(--pg-gap); box-shadow: var(--pg-shadow); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-sizer > .metadata-container:not(#ac-i) { padding-bottom: 14px; border-radius: 0 0 18px 18px; margin-bottom: var(--pg-gap); }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > *:not(#ac-i) {
-  background-color: var(--pg-paper); padding-left: var(--pg-cpad); padding-right: var(--pg-cpad); box-sizing: border-box;
-  border-left: 1px solid var(--pg-edge); border-right: 1px solid var(--pg-edge);
+  /* the card's side margins are transparent borders the paper shows through, so the editor's own
+     list indents (set on the line itself) stay inside the card */
+  background-color: var(--pg-paper); background-clip: border-box; padding-left: 0; padding-right: 0; box-sizing: border-box;
+  border-left: var(--pg-cpad) solid transparent; border-right: var(--pg-cpad) solid transparent;
 }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3):not(#ac-i) {
-  padding-top: calc(var(--pg-gap) + 3px + 0.8em); border-left-color: transparent; border-right-color: transparent;
+  padding-top: calc(var(--pg-gap) + 3px + 0.8em);
   background: linear-gradient(transparent 0, transparent var(--pg-gap), var(--pg-band, var(--pg-edge)) var(--pg-gap), var(--pg-band, var(--pg-edge)) calc(var(--pg-gap) + 3px), var(--pg-paper) calc(var(--pg-gap) + 3px));
 }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.HyperMD-header-2:not(#ac-i) { --pg-band: var(--pg-accent); color: var(--pg-accent); }
@@ -19805,3 +19807,52 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .wor
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line.hr:not(#ac-i) { background: none; border-color: transparent; }
 
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.mod-frontmatter:not(#ac-i) { margin: 0; border: 0; padding: 0; background: none; box-shadow: none; }
+
+/* =========================================================================
+   5.33: CALM READING (with section cards)
+   What the eye should see is the text; everything else steps back:
+   - the wallpaper behind the cards is blurred and dimmed (a still layer, drawn once);
+   - a chapter title with no text of its own sits on the background as a big label, not on an empty card;
+   - one accent: chapter labels and section numbers; headings inside cards are ink, list markers grey;
+   - a line of about 68 characters on the default width;
+   - the side panels are quiet until the mouse comes to them.
+   ========================================================================= */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards.artcraft-width-book { --pg-w: 760px; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards { --pg-cpad: clamp(22px, 3.6vw, 42px); }
+
+/* the blurred, dimmed wallpaper */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i) { overflow: hidden; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i)::after {
+  content: ""; position: absolute; inset: -48px; z-index: 0; pointer-events: none;
+  background: inherit; filter: blur(22px) saturate(0.85) brightness(0.82);
+  opacity: 1; animation: none; mix-blend-mode: normal;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall][data-ac-pg-theme="dark"] .workspace-leaf-content[data-type="markdown"] > .view-content:not(#ac-i)::after { filter: blur(22px) saturate(0.7) brightness(0.5); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall] .workspace-leaf-content[data-type="markdown"] > .view-content > :is(.markdown-reading-view, .markdown-source-view):not(#ac-i) { position: relative; z-index: 1; }
+
+/* one accent only: headings inside cards are ink, markers grey */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered :is(h2, h3, h4):not(#ac-i),
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-content > .cm-line:is(.HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4):not(#ac-i) { color: var(--pg-head); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered h2:not(#ac-i) { border-bottom: 0; padding-bottom: 0.2em; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered ul > li:not(#ac-i)::marker { color: var(--pg-faint); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] :is(.markdown-rendered, .markdown-source-view) .list-bullet:not(#ac-i)::after { background-color: var(--pg-faint); }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div.ac-s-h3:not(#ac-i) { border-top: 1px solid var(--pg-edge); }
+
+/* a chapter title with nothing under it but the next heading: a label on the background */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.ac-s-h1, .ac-s-h2).ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head:not(.mod-header):not(#ac-i) {
+  background: none; border: 0; box-shadow: none; border-radius: 0;
+  margin-top: calc(var(--pg-gap) * 2.2); padding: 0 var(--pg-cpad) 4px;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.ac-s-h1, .ac-s-h2).ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head:not(.mod-header) > :is(h1, h2):not(#ac-i) {
+  color: var(--pg-accent); font-size: 1.75em; line-height: 1.2; border: 0; margin: 0; padding: 0;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.ac-s-h1, .ac-s-h2).ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head:not(.mod-header) + div:not(#ac-i) { margin-top: 12px; }
+/* on the wallpaper the label is white, with a soft shadow to keep it readable */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall] .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.ac-s-h1, .ac-s-h2).ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head:not(.mod-header) > :is(h1, h2):not(#ac-i) {
+  color: #FFFFFF; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards[data-acf-wall] .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.ac-s-h1, .ac-s-h2).ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head.ac-n-head:not(.mod-header) > :is(h1, h2) .ace-hnum:not(#ac-i) { background: rgba(255, 255, 255, 0.2); color: #fff; }
+
+/* the side panels wait quietly until you need them */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .acf-rail:not(.is-dragging):not(#ac-i) { opacity: 0.62; transition: opacity 0.25s ease; }
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-cards .workspace-leaf-content[data-type="markdown"] .acf-rail:not(#ac-i):is(:hover, :focus-within) { opacity: 1; }
