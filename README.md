@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.42.0
+
+**中文与日本語界面 / Chinese and Japanese interface.** The panels, popovers, menus, buttons, tooltips and notices now show in Simplified Chinese or Japanese (760 interface labels each), and the file list's group labels too. New installs pick the language from Obsidian's own language; anyone can switch in Settings → Alchemy Craft → Language. Longer hints are still in English for now.
+
 ## What's new in 5.41.1
 
 - A clearer description and a new front page: the writing stream and the dust effect up top, the page styles and Structure this note in the feature table, and short introductions in Chinese and Japanese.
