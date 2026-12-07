@@ -18,6 +18,15 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.36.2
+
+**The file list as a table of contents:**
+- Each folder icon sits in a small tile tinted with its own colour.
+- A "00_" style prefix becomes a quiet number beside the name ("00  Inbox"); renaming still sees the real name.
+- Small "Folders" and "Notes" labels head the two groups.
+- Chevrons move to the right end of the row and show while the mouse is in the list, so every name starts on one clean edge.
+- Loose notes drop the document glyph; item counters are gone.
+
 ## What's new in 5.36.1
 
 - **A file list that holds together:** one soft panel instead of rows floating on the sidebar; Inter at book weights in compact rows; folders and loose notes parted by a hairline; open folders step in along a faint guide; the open note is a white pill.

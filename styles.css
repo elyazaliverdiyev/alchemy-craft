@@ -20332,3 +20332,38 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-
 /* a heading right under a heading follows closely: they read as one title block */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.el-h2, .el-h3) + div:is(.el-h3, .el-h4) > :is(h3, h4):not(#ac-i):not(#ac-j) { margin-top: 0.5em; }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-rendered .markdown-preview-sizer > div:is(.el-h1, .el-h2, .el-h3, .el-h4) + div:not(.el-h1):not(.el-h2):not(.el-h3) > :first-child:not(#ac-i):not(#ac-j) { margin-top: 0; }
+
+/* =========================================================================
+   5.36.2: the file list as a table of contents
+   ========================================================================= */
+/* group labels: small caps above folders and loose notes */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container > div > [data-ac-group]:not(#ac-i)::before {
+  content: attr(data-ac-group); display: block; padding: 8px 10px 5px;
+  font-family: Inter, "Segoe UI Variable Text", system-ui, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--text-faint);
+}
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container > div > .nav-folder:not(#ac-i) + .nav-file[data-ac-group]:not(#ac-j) { border-top: 0; margin-top: 8px; padding-top: 0; }
+/* the number prefix: a quiet figure before the name */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .ac-nav-num:not(#ac-i) {
+  display: inline-block; min-width: 1.7em; margin-right: 0.35em; font-size: 0.86em; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-faint);
+}
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .ac-nav-sep:not(#ac-i) { font-size: 0; }
+/* each folder icon sits in a small tinted tile of its own colour */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .artcraft-bespoke-squircle:not(#ac-i):not(#ac-j):not(#ac-k) {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px;
+  background: color-mix(in srgb, currentColor 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+}
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .artcraft-bespoke-squircle svg:not(#ac-i) { width: 12px; height: 12px; }
+/* loose notes need no document glyph: the name is enough */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-file-title .artcraft-sidebar-icon-slot:not(#ac-i):not(#ac-j) { display: none; }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-file-title:not(#ac-i):not(#ac-j):not(#ac-k) { padding-left: 12px; }
+/* chevrons appear when the mouse is in the list */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .collapse-icon:not(#ac-i):not(#ac-j) { opacity: 0; transition: opacity 0.18s ease; }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container:hover .nav-folder-title .collapse-icon:not(#ac-i):not(#ac-j) { opacity: 0.5; }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder:not(.is-collapsed) > .nav-folder-title .collapse-icon:not(#ac-i):not(#ac-j) { opacity: 0.5; }
+/* one clean left edge: the chevron moves to the right end of the row, folder tiles line up with note names */
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title:not(#ac-i):not(#ac-j):not(#ac-k) { position: relative; padding-right: 26px; }
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .collapse-icon:not(#ac-i):not(#ac-j):not(#ac-k) {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); margin: 0; width: 14px;
+}
+html body.ac-calm-nav.ac-calm-nav.ac-calm-nav .workspace-split .nav-files-container .nav-folder-title .artcraft-folder-count-pill:not(#ac-i):not(#ac-j):not(#ac-k) { display: none; }

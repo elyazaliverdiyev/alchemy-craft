@@ -32865,6 +32865,40 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+// 5.36.2: the file list reads like a table of contents.
+// A "00_" style prefix becomes a quiet number beside the name (the underscore stays in the text, hidden,
+// so renaming still sees the real name), and the two groups, folders and loose notes, get small labels.
+{
+  const origDecorate = AlchemyFlowPlugin.prototype.decorateSidebarFileExplorer;
+  AlchemyFlowPlugin.prototype.decorateSidebarFileExplorer = function () {
+    const r = origDecorate.apply(this, arguments);
+    try {
+      if (!document.body.hasClass("ac-calm-nav")) return r;
+      const isRu = (this.settings.uiLanguage || "en") === "ru";
+      document.querySelectorAll(".nav-files-container :is(.nav-folder-title-content, .nav-file-title-content)").forEach((el) => {
+        if (el.querySelector(".ac-nav-num") || el.isContentEditable) return;
+        const t = el.textContent || "";
+        const m = t.match(/^(\d{1,3})([_\-. ]+)(\S.*)$/);
+        if (!m) return;
+        el.empty();
+        el.createSpan({ cls: "ac-nav-num", text: m[1] });
+        el.createSpan({ cls: "ac-nav-sep", text: m[2] });
+        el.createSpan({ cls: "ac-nav-name", text: m[3] });
+      });
+      const root = document.querySelector(".nav-files-container > div");
+      if (root) {
+        const kids = Array.from(root.children);
+        const firstFolder = kids.find((k) => k.classList.contains("nav-folder"));
+        const firstFile = kids.find((k) => k.classList.contains("nav-file"));
+        kids.forEach((k) => k.removeAttribute("data-ac-group"));
+        if (firstFolder) firstFolder.setAttribute("data-ac-group", isRu ? "Папки" : "Folders");
+        if (firstFile) firstFile.setAttribute("data-ac-group", isRu ? "Заметки" : "Notes");
+      }
+    } catch (e) {}
+    return r;
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // 5.32: the fox's light blade (Pro). Kitsu holds a glowing blade in her paw. With the lamp on she
 // points it where the cursor goes and a soft ray runs from the tip to the lit spot, so it is plain
