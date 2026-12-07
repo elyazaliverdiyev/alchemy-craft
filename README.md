@@ -18,6 +18,18 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.38.0
+
+**Sheet edges.** Focus → Note Style → Sheet edge: As style, Rounded, Soft, Square, and in Pro Torn, Pinking, Scallop, Airmail, Spiral and Window. Torn, pinking and scallop edges are drawn in the paper's own colour above and below the sheet.
+
+**Each text style has its own touches:**
+- every note closes with an end mark in the style's glyph (❦, ■, ☾ · ✧, ✉, -- EOF --, ∎, ● ● ●...), and breaks wear the style's ornament (⁂, ❧, ■ ■ ■);
+- Book: a torn deckle edge, an ornament under each chapter, the first line of a section in small caps;
+- Magazine: a pull quote between heavy rules and a red kicker above chapters;
+- Notebook: a spiral of punched holes and a strip of washi tape holding the page;
+- Letter: an airmail border; Terminal: a window bar and a blinking caret; Scholar: a double rule framing the page and § before chapters;
+- Night: headings that glow like a lamp; Studio: a fine accent rule across the top; Vivid: a sunrise strip across the top; Minimal: a thin dash leading each chapter.
+
 ## What's new in 5.37.0
 
 **Vivid (Pro), a colourful text style that still reads like a book.** Every section carries its own hue (coral, amber, teal, blue, violet, rose), threaded with restraint through what guides the eye while the words stay ink:

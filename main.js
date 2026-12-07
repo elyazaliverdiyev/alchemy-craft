@@ -9035,6 +9035,13 @@ class AlchemyFlowPlugin extends Plugin {
             <button class="surface-mat-chip ${this.settings.sectionCards === false ? "is-active" : ""}" data-section-cards="0"><span>${isRu ? "Сплошной лист" : "One sheet"}</span></button>
           </div>
 
+          <div class="focus-pop-divider">${isRu ? "КРАЙ ЛИСТА" : "SHEET EDGE"}</div>
+          <div class="artcraft-surface-picker-row ac-pg-row">
+            ${AC_SHEET_EDGES.map((t) => `
+              <button class="surface-mat-chip ${(this.settings.sheetEdge || "auto") === t.id ? "is-active" : ""} ${t.pro && !this.settings.isPro ? "is-locked" : ""}" data-sheet-edge="${t.id}"><span>${isRu ? t.ru : t.en}${t.pro ? "<em>PRO</em>" : ""}</span></button>
+            `).join("")}
+          </div>
+
           <div class="focus-pop-divider">${isRu ? "БУМАГА" : "PAPER"}</div>
           <div class="artcraft-surface-picker-row ac-pg-row">
             ${AC_SURFACE_TILES.map((t) => `
@@ -9153,7 +9160,9 @@ class AlchemyFlowPlugin extends Plugin {
       pop.querySelectorAll(".surface-mat-chip").forEach((chip) => {
         chip.addEventListener("click", async (ev) => {
           ev.stopPropagation();
-          if (chip.hasAttribute("data-section-cards")) {
+          if (chip.hasAttribute("data-sheet-edge")) {
+            await this.setSheetEdge(chip.getAttribute("data-sheet-edge"));
+          } else if (chip.hasAttribute("data-section-cards")) {
             this.settings.sectionCards = chip.getAttribute("data-section-cards") === "1";
             await this.saveSettings();
             this.applyBodyClasses();
@@ -32897,6 +32906,86 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         if (firstFile) firstFile.setAttribute("data-ac-group", isRu ? "Заметки" : "Notes");
       }
     } catch (e) {}
+    return r;
+  };
+}
+
+// 5.38: the sheet's edge. Every text style has its own edge ("auto"), or one can be chosen:
+// rounded, soft, square, torn, pinking, scallop, airmail, spiral, window. Torn, pinking and scallop
+// are drawn as a strip of SVG in the paper's own colour above and below the sheet (no clipping or masks).
+const AC_SHEET_EDGES = [
+  { id: "auto", en: "As style", ru: "Как у стиля" },
+  { id: "rounded", en: "Rounded", ru: "Скруглённый" },
+  { id: "soft", en: "Soft", ru: "Мягкий" },
+  { id: "square", en: "Square", ru: "Прямой" },
+  { id: "torn", en: "Torn", ru: "Рваный", pro: true },
+  { id: "pinking", en: "Pinking", ru: "Зубчики", pro: true },
+  { id: "scallop", en: "Scallop", ru: "Волна", pro: true },
+  { id: "airmail", en: "Airmail", ru: "Авиапочта", pro: true },
+  { id: "spiral", en: "Spiral", ru: "Пружина", pro: true },
+  { id: "window", en: "Window", ru: "Окно", pro: true },
+];
+const AC_STYLE_EDGE = {
+  default: "rounded", book: "torn", magazine: "square", minimal: "soft", notebook: "spiral",
+  night: "soft", studio: "rounded", letter: "airmail", terminal: "window", scholar: "square", vivid: "soft",
+};
+function acEdgeSvg(kind, color, flip) {
+  const W = 240, H = 16;
+  let pts = [];
+  if (kind === "torn") {
+    // a fixed pseudo-random tear, the same every time, matching at both ends so it tiles
+    let s = 7;
+    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    for (let x = 0; x <= W; x += 5) pts.push([x, x === 0 || x === W ? 6 : 2 + rnd() * 10]);
+  } else if (kind === "pinking") {
+    for (let x = 0; x <= W; x += 6) pts.push([x, (x / 6) % 2 ? 12 : 2]);
+  } else {
+    for (let x = 0; x <= W; x += 2) pts.push([x, 7 + 5 * Math.cos((x / W) * Math.PI * 2 * 10)]);
+  }
+  // the strip below the sheet: paper from the top down to the edge line
+  let d = "M0 0 " + pts.map(([x, y]) => "L" + x + " " + y.toFixed(1)).join(" ") + " L" + W + " 0 Z";
+  const g = flip ? '<g transform="translate(0 ' + H + ') scale(1 -1)">' : "<g>";
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + g + '<path d="' + d + '" fill="' + color + '"/></g></svg>';
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
+Object.assign(AlchemyFlowPlugin.prototype, {
+  pgEdge() {
+    const look = this.pgLook();
+    let e = this.settings.sheetEdge || "auto";
+    const t = AC_SHEET_EDGES.find((x) => x.id === e);
+    if (!t || (t.pro && !this.pgPro())) e = "auto";
+    if (e === "auto") e = AC_STYLE_EDGE[look.style] || "rounded";
+    return e;
+  },
+  applySheetEdge() {
+    const b = document.body;
+    if (!b.hasClass("ac-pg")) return;
+    const edge = this.pgEdge();
+    b.setAttribute("data-ac-pg-edge", edge);
+    if (edge === "torn" || edge === "pinking" || edge === "scallop") {
+      const paper = (getComputedStyle(b).getPropertyValue("--pg-paper") || "#ffffff").trim() || "#ffffff";
+      b.style.setProperty("--ac-edge-bottom", acEdgeSvg(edge, paper, false));
+      b.style.setProperty("--ac-edge-top", acEdgeSvg(edge, paper, true));
+    } else {
+      b.style.removeProperty("--ac-edge-bottom");
+      b.style.removeProperty("--ac-edge-top");
+    }
+  },
+  async setSheetEdge(id) {
+    const t = AC_SHEET_EDGES.find((x) => x.id === id);
+    if (!t) return;
+    const ru = (this.settings.uiLanguage || "en") === "ru";
+    if (t.pro && this.pgNeedPro(ru ? t.ru : t.en)) return;
+    this.settings.sheetEdge = id;
+    await this.saveSettings();
+    this.applySheetEdge();
+  },
+});
+{
+  const origApply = AlchemyFlowPlugin.prototype.applyPageLook;
+  AlchemyFlowPlugin.prototype.applyPageLook = function () {
+    const r = origApply.apply(this, arguments);
+    try { this.applySheetEdge(); } catch (e) {}
     return r;
   };
 }
