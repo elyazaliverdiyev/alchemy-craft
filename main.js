@@ -31770,9 +31770,7 @@ class AcLight {
     else if (dt < 450) this.heat = Math.min(1, this.heat + (dt < 230 ? 0.017 : 0.012));
     if (!this.reduce.matches) {
       this.spawn(r, h, nl);
-      if (this.level >= 3 || (this.level >= 1 && Math.random() < 0.45)) this.spawn(r, h, nl);
-      if (this.level >= 2) this.heatFx(r, h);
-      if (hot && this.heat >= 0.97 && !this.dragon && now - this.dragonAt > 30000) this.wakeDragon(r, h);
+      if (hot && this.heat >= 0.97 && !this.dragon && now - this.dragonAt > 30000 && (!this.dragonFn || this.dragonFn())) this.wakeDragon(r, h);
     }
     this.wake();
   }
@@ -31800,15 +31798,16 @@ class AcLight {
     const R = Math.random;
     const w = Math.max(2, r.r - r.l);
     // speed lines stream back along the line, like a car pulling away
-    const m = this.level >= 3 ? 2 : 1;
-    for (let i = 0; i < m; i++) this.add({ st, kind: "streak", x: r.r - R() * w, y: r.t + h * (0.12 + R() * 0.76), vx: -(2.6 + R() * 3.2) * (h / 18), vy: 0, len: h * (1.4 + R() * 2), life: 18 + R() * 12 });
+    const m = this.level >= 3 && R() < 0.5 ? 2 : 1;
+    for (let i = 0; i < m; i++) this.add({ st, kind: "streak", x: r.r - R() * w, y: r.t + h * (1.08 + R() * 0.22), vx: -(2.6 + R() * 3.2) * (h / 18), vy: 0, len: h * (1.4 + R() * 2), life: 18 + R() * 12 });
     // hot air shimmers above the fresh letters
-    if (R() < 0.6) this.add({ st, kind: "haze", x: r.l + R() * w, y: r.t + h * 0.1, vx: 0, vy: -0.45 - R() * 0.3, w: h * (0.9 + R() * 0.6), life: 38 + R() * 16 });
+    if (R() < 0.6) this.add({ st, kind: "haze", x: r.l + R() * w, y: r.t - h * 0.2, vx: 0, vy: -0.45 - R() * 0.3, w: h * (0.9 + R() * 0.6), life: 38 + R() * 16 });
   }
   wakeDragon(r, h) {
     this.dragonAt = performance.now();
-    const y0 = r.t + h * 0.5;
-    this.dragon = { x0: r.r, y0, dir: y0 > h * 11 ? -1 : 1, t: 0, T: 200, h, st: acCaretStyle() };
+    // it takes off ahead of the caret, just above the line; if there is no room ahead it turns back
+    const room = window.innerWidth - r.r;
+    this.dragon = { x0: r.r + h * 0.6, y0: r.t - h * 0.9, dir: room > h * 16 ? 1 : -1, t: 0, T: 210, h, st: acCaretStyle() };
   }
   add(p) {
     p.age = 0;
@@ -31822,12 +31821,12 @@ class AcLight {
     const k = Math.max(1.2, Math.min(2.4, h / 14));
     const w = Math.max(2, r.r - r.l);
     // a point inside the new letters (their upper part: x-height and above)
-    const at = (top) => ({ x: r.l + R() * w, y: r.t + (top ? R() * h * 0.45 : h * 0.2 + R() * h * 0.6) });
+    const at = () => ({ x: r.l + R() * w, y: r.t - h * (0.15 + R() * 0.35) });
     const gl = { x: r.r - 1, y: r.t + h * 0.22 };
     if (st === "sakura") {
-      if (R() < (nl ? 1 : 0.55)) add.call(this, { ...at(true), vx: -0.25 + R() * 0.6, vy: -0.7 - R() * 0.5, s: k * (2.1 + R() * 1.1), rot: R() * 6.283, vr: (R() - 0.5) * 0.06, flip: R() * 6.283, vf: 0.06 + R() * 0.07, life: 120 + R() * 60 });
+      if (R() < (nl ? 1 : 0.4)) add.call(this, { ...at(true), vx: -0.25 + R() * 0.6, vy: -0.7 - R() * 0.5, s: k * (2.1 + R() * 1.1), rot: R() * 6.283, vr: (R() - 0.5) * 0.06, flip: R() * 6.283, vf: 0.06 + R() * 0.07, life: 120 + R() * 60 });
     } else if (st === "stars") {
-      const m = 2 + (R() < 0.4 ? 1 : 0);
+      const m = 1 + (R() < 0.35 ? 1 : 0);
       for (let i = 0; i < m; i++) {
         const big = R() < 0.32;
         const p = add.call(this, { ...at(true), vx: -0.18 - R() * 0.45, vy: -0.3 - R() * 0.5, s: k * (big ? 1.05 + R() * 0.6 : 0.45 + R() * 0.4), big, life: big ? 110 + R() * 50 : 80 + R() * 40 });
@@ -31842,17 +31841,16 @@ class AcLight {
       const alive = this.parts.reduce((n, p) => n + (p.st === "fireflies" ? 1 : 0), 0);
       if (alive < 16 && R() < (nl ? 0.9 : 0.42)) add.call(this, { ...at(false), vx: (R() - 0.5) * 0.4, vy: -0.25 - R() * 0.2, dir: -1.57 + (R() - 0.5) * 2, sp: 0.28 + R() * 0.22, s: k * (0.9 + R() * 0.5), life: 170 + R() * 90 });
     } else if (st === "embers") {
-      const m = 2 + (R() < 0.6 ? 1 : 0) + (nl ? 2 : 0);
+      const m = 1 + (R() < 0.5 ? 1 : 0) + (nl ? 2 : 0);
       for (let i = 0; i < m; i++) add.call(this, { ...at(true), vx: (R() - 0.5) * 0.9 - 0.12, vy: -0.9 - R() * 1.3, s: k * (0.65 + R() * 0.55), life: 46 + R() * 36 });
     } else if (st === "snow") {
-      const m = 1 + (R() < 0.6 ? 1 : 0);
+      const m = R() < 0.7 ? 1 : 0;
       for (let i = 0; i < m; i++) add.call(this, { x: r.l + R() * w + (R() - 0.5) * h, y: r.t - R() * h * 0.5, vx: (R() - 0.5) * 0.3 - 0.08, vy: 0.12 + R() * 0.2, cr: R() < 0.42, s: k * (0.55 + R() * 1.05), rot: R() * 6.283, vr: (R() - 0.5) * 0.025, life: 130 + R() * 60 });
       if (R() < 0.3) add.call(this, { ...gl, kind: "glint", vx: 0, vy: 0, s: k * 0.9, life: 16 });
     } else if (st === "ink") {
-      add.call(this, { x: (r.l + r.r) / 2, y: r.t + h * 0.55, kind: "wash", vx: 0, vy: 0, R: h * (0.5 + R() * 0.25), life: 46 });
       if (R() < (nl ? 0.9 : 0.5)) add.call(this, { ...at(true), kind: "drop", vx: 0.4 + R() * 0.7, vy: -0.9 - R() * 0.5, s: k * (0.75 + R() * 0.4), land: 9 + R() * 6, splat: 0, R: k * (1.7 + R() * 1.2), life: 60 + R() * 30 });
     } else {
-      const m = 2 + (R() < 0.5 ? 1 : 0) + (nl ? 2 : 0);
+      const m = 1 + (R() < 0.45 ? 1 : 0) + (nl ? 2 : 0);
       for (let i = 0; i < m; i++) {
         const q = R();
         const kind = q < 0.14 ? "orb" : q < 0.26 ? "glint" : "mote";
@@ -31877,8 +31875,8 @@ class AcLight {
     const ease = (x) => 1 - Math.pow(1 - x, 2.4);
     const uh = D.t < grow ? ease(D.t / grow) : 1 + ((D.t - grow) / (D.T - grow)) * 0.3;
     const path = (u) => ({
-      x: D.x0 - u * H * 15 + Math.sin(u * 7.2) * H * 3.4 * (0.25 + Math.min(1, u)),
-      y: D.y0 + D.dir * (u * H * 9 + Math.sin(u * 4.4) * H * 1.3),
+      x: D.x0 + D.dir * u * H * 18,
+      y: D.y0 - u * H * 3.2 - Math.sin(u * 6.4) * H * 1.2 * (0.35 + Math.min(1, u)),
     });
     const len = Math.min(uh, 0.5);
     const N = 64;
@@ -32114,7 +32112,7 @@ class AcLight {
     const base = this.dark ? S.d : S.c;
     const R = Math.random;
     this.energy *= Math.pow(0.962, k);
-    if (now - this.lastKey > 650) this.heat = Math.max(0, this.heat - 0.0045 * k);
+    if (now - this.lastKey > 1400) this.heat = Math.max(0, this.heat - 0.0021 * k);
     const lv = this.heat < 0.3 ? 0 : this.heat < 0.6 ? 1 : this.heat < 0.9 ? 2 : 3;
     if (lv !== this.level) {
       this.level = lv;
@@ -32142,7 +32140,7 @@ class AcLight {
         hd.y += (cur.y - hd.y) * f;
         hd.h = cur.h;
         hd.vx = (hd.x - ox) / k;
-        if (Math.abs(hd.x - ox) > 0.4 && this.energy > 0.08 && st !== "fireflies" && !(st === "ink" && !this.dark)) this.rib.push({ x: hd.x, y: hd.y + hd.h * 0.4, age: 0, e: Math.min(1, this.energy) });
+        if (false) this.rib.push({ x: hd.x, y: hd.y + hd.h * 0.56, age: 0, e: Math.min(1, this.energy) });
       }
     } else this.energy *= Math.pow(0.85, k);
     const add = this.dark ? "lighter" : "source-over";
@@ -32162,13 +32160,7 @@ class AcLight {
         const rgb = st === "embers" ? this.col("embers", u) : base;
         const css = "rgb(" + rgb.join(",") + ")";
         c.strokeStyle = css;
-        c.globalAlpha = fade * (this.dark ? 0.22 : 0.13);
-        c.lineWidth = (st === "snow" ? 3.5 : 5.5) * (1 + this.level * 0.4) * (1 - u * 0.5);
-        c.beginPath();
-        c.moveTo(a.x, a.y);
-        c.lineTo(b.x, b.y);
-        c.stroke();
-        c.globalAlpha = fade * (this.dark ? 0.85 : 0.6);
+        c.globalAlpha = fade * (this.dark ? 0.55 : 0.4);
         c.lineWidth = (st === "stars" || st === "snow" ? 0.9 : 1.4) * (1 - u * 0.6);
         c.beginPath();
         c.moveTo(a.x, a.y);
@@ -32193,8 +32185,8 @@ class AcLight {
       if (st === "fireflies") e *= 0.7 + 0.3 * Math.sin(this.t * 0.08);
       c.globalCompositeOperation = add;
       const h = hd.h;
-      c.globalAlpha = e * (this.dark ? 0.5 : 0.3);
-      c.drawImage(acGlowSprite(base, false), hd.x - h * 0.9, hd.y - h * 1.25, h * 1.8, h * 2.5);
+      void e;
+      void h;
     }
     // ---- the light in front of the caret: a soft beam lights the place where the next words will go,
     // and the caret itself is a lit bar (both stand exactly on the real caret, not on the spring)
@@ -32202,16 +32194,32 @@ class AcLight {
       let e = Math.min(1, this.energy);
       if (st === "embers") e *= 0.85 + 0.15 * Math.sin(this.t * 0.9) * Math.sin(this.t * 0.37);
       const h = cur.h;
-      const L = h * (5 + 3 * e + this.level * 1.8);
+      const L = h * (7 + 3 * e + this.level * 1.5);
       c.globalCompositeOperation = add;
       c.save();
       c.beginPath();
-      c.rect(cur.x - 0.5, cur.y - h * 2.5, L * 1.3, h * 5);
+      c.rect(cur.x + 1, cur.y - h * 3, L * 1.3, h * 6);
       c.clip();
-      c.globalAlpha = e * (this.dark ? 0.42 : 0.2) * (1 + this.level * 0.18);
-      c.drawImage(acGlowSprite(base, false), cur.x - L * 0.9, cur.y - h * 1.1, L * 1.9, h * 2.2);
-      c.globalAlpha = e * (this.dark ? 0.5 : 0.24);
-      c.drawImage(acGlowSprite(this.dark ? S.d : base, true), cur.x - L * 0.3, cur.y - h * 0.62, L * 0.75, h * 1.24);
+      c.globalAlpha = e * (this.dark ? 0.62 : 0.3) * (1 + this.level * 0.12);
+      c.drawImage(acGlowSprite(base, false), cur.x - L * 0.92, cur.y - h * 1.55, L * 1.9, h * 3.1);
+      c.globalAlpha = e * (this.dark ? 0.5 : 0.26);
+      c.drawImage(acGlowSprite(this.dark ? S.d : base, true), cur.x - L * 0.4, cur.y - h * 0.8, L, h * 1.6);
+      // fine dust floating in the beam, it drifts slowly and is brightest near the caret
+      if (!this.bdust || this.bdust.length !== 22) this.bdust = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random() * 2 - 1, vx: 0.0006 + Math.random() * 0.0016, vy: (Math.random() - 0.5) * 0.004, s: 0.5 + Math.random() * 0.9, ph: Math.random() * 6.283 }));
+      c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
+      this.bdust.forEach((d) => {
+        d.x += d.vx * k;
+        d.y += (d.vy + Math.sin(this.t * 0.03 + d.ph) * 0.002) * k;
+        if (d.x > 1 || Math.abs(d.y) > 1) {
+          d.x = Math.random() * 0.15;
+          d.y = Math.random() * 2 - 1;
+        }
+        const fall = Math.pow(1 - d.x, 1.6) * (1 - Math.abs(d.y) * 0.7);
+        c.globalAlpha = e * fall * (this.dark ? 0.8 : 0.55) * (0.6 + 0.4 * Math.sin(this.t * 0.12 + d.ph));
+        c.beginPath();
+        c.arc(cur.x + 3 + d.x * L * 0.9, cur.y + d.y * h * 1.2 * (0.5 + d.x * 0.6), d.s, 0, 6.283);
+        c.fill();
+      });
       c.restore();
       c.globalAlpha = e * (this.dark ? 0.6 : 0.35);
       c.drawImage(acGlowSprite(base, true), cur.x - h * 0.3, cur.y - h * 0.75, h * 0.6, h * 1.5);
@@ -32555,6 +32563,13 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const light = new AcLight();
     this._light = light;
     light.heatFn = () => this.writingHeatOn();
+    light.dragonFn = () => this.settings.writingDragon !== false;
+    if (!document.body.dataset.acInk) document.body.dataset.acInk = document.body.classList.contains("theme-dark") ? "dark" : "light";
+    try {
+      this.setupHeadingLight();
+    } catch (e) {
+      console.error(e);
+    }
     this.register(() => light.destroy());
     const plugin = this;
     try {
@@ -32646,6 +32661,138 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         await this.saveSettings();
         new Notice(this.isRuUi() ? (this.settings.glowCaret ? "Светящийся курсор включён" : "Светящийся курсор выключен") : this.settings.glowCaret ? "Luminous caret on" : "Luminous caret off");
       },
+    });
+  },
+});
+
+// 5.45: the light passes over headings too. When a heading comes into view (or the pointer rests on it),
+// a soft beam sweeps across its letters in the colour of the caret style and leaves them as they were.
+const AC_HL_SEL = ".markdown-reading-view :is(h1, h2, h3), .inline-title, .markdown-source-view .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3):not(.cm-active)";
+Object.assign(AlchemyFlowPlugin.prototype, {
+  headingLightOn() {
+    if (this.settings.headingLight === false) return false;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return typeof this.pgPro === "function" ? !!this.pgPro() : !!this.settings.isPro;
+  },
+  sweepHeading(el) {
+    if (!el || !el.isConnected || el._acHlBusy) return;
+    const now = performance.now();
+    if (el._acHl && now - el._acHl < 2200) return;
+    // the band of light is a separate layer that only blends over the heading's letters; the heading
+    // itself is never touched, so no style of the page can hide it
+    let rc;
+    try {
+      // the box of the letters themselves (a heading block is often as wide as the page)
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      let L = Infinity;
+      let T = Infinity;
+      let Rr = -Infinity;
+      let B = -Infinity;
+      Array.from(r.getClientRects()).forEach((q) => {
+        if (q.width < 1 || q.height < 1) return;
+        L = Math.min(L, q.left);
+        T = Math.min(T, q.top);
+        Rr = Math.max(Rr, q.right);
+        B = Math.max(B, q.bottom);
+      });
+      if (L < Infinity) rc = { left: L, top: T, width: Rr - L, height: B - T, bottom: B };
+    } catch (_) {}
+    if (!rc || rc.width < 4) rc = el.getBoundingClientRect();
+    if (!rc.width || rc.bottom < 0 || rc.top > window.innerHeight) return;
+    el._acHl = now;
+    el._acHlBusy = true;
+    const pad = Math.min(14, rc.height * 0.25);
+    // two layers: the band that lights the letters, and a soft halo of light around it
+    const bw = Math.max(60, Math.min(220, rc.height * 3.2));
+    // the layers live inside the note's scroller, so they move with the text if the page scrolls
+    const host = el.closest(".markdown-preview-view, .cm-scroller") || document.body;
+    const hr = host === document.body ? { left: 0, top: 0 } : host.getBoundingClientRect();
+    if (host !== document.body && getComputedStyle(host).position === "static") host.style.position = "relative";
+    const ox = host === document.body ? 0 : host.scrollLeft - hr.left;
+    const oy = host === document.body ? 0 : host.scrollTop - hr.top;
+    const layers = ["ac-hl-halo", "ac-hl-beam"].map((cls) => {
+      const d = host.createDiv({ cls: cls + (host === document.body ? " is-fixed" : "") });
+      d.style.left = rc.left + ox - pad + "px";
+      d.style.top = rc.top + oy - pad * 0.5 + "px";
+      d.style.width = rc.width + pad * 2 + "px";
+      d.style.height = rc.height + pad + "px";
+      d.style.setProperty("--hl-w", bw + "px");
+      d.style.setProperty("--hl-x", rc.width + pad * 2 + bw + "px");
+      return d;
+    });
+    const done = () => {
+      layers.forEach((d) => d.remove());
+      el._acHlBusy = false;
+    };
+    window.setTimeout(done, 1500);
+  },
+  setupHeadingLight() {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!this.headingLightOn()) return;
+        entries.forEach((en, i) => {
+          if (en.isIntersecting) {
+            io.unobserve(en.target);
+            window.setTimeout(() => this.sweepHeading(en.target), 520 + 120 * i);
+          }
+        });
+      },
+      { threshold: 0.6 }
+    );
+    const watched = new WeakSet();
+    const scan = (root) => {
+      if (!root || !root.querySelectorAll) return;
+      const list = root.matches && root.matches(AC_HL_SEL) ? [root] : [];
+      root.querySelectorAll(AC_HL_SEL).forEach((x) => list.push(x));
+      list.forEach((x) => {
+        if (watched.has(x)) return;
+        watched.add(x);
+        io.observe(x);
+      });
+    };
+    let q = new Set();
+    let raf = 0;
+    const mo = new MutationObserver((ms) => {
+      ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && q.add(n)));
+      if (q.size && !raf)
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const items = Array.from(q);
+          q = new Set();
+          items.forEach((n) => n.isConnected && scan(n));
+        });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    scan(document.body);
+    // opening a note lights its title and the headings in view, one after another
+    this.registerEvent(
+      this.app.workspace.on("file-open", () => {
+        if (!this.headingLightOn()) return;
+        window.setTimeout(() => {
+          const leaf = this.app.workspace.getMostRecentLeaf ? this.app.workspace.getMostRecentLeaf() : null;
+          const root = leaf && leaf.view && leaf.view.containerEl;
+          if (!root) return;
+          const list = Array.from(root.querySelectorAll(AC_HL_SEL)).filter((x) => {
+            const r = x.getBoundingClientRect();
+            return r.height && r.top < window.innerHeight && r.bottom > 0;
+          });
+          list.slice(0, 6).forEach((x, i) => {
+            x._acHl = 0;
+            window.setTimeout(() => this.sweepHeading(x), 140 * i);
+          });
+        }, 480);
+      })
+    );
+    // the pointer resting on a heading lights it again
+    this.registerDomEvent(document, "mouseover", (e) => {
+      const t = e.target && e.target.closest && e.target.closest(AC_HL_SEL);
+      if (t && this.headingLightOn()) this.sweepHeading(t);
+    });
+    this.register(() => {
+      mo.disconnect();
+      io.disconnect();
+      if (raf) cancelAnimationFrame(raf);
     });
   },
 });
@@ -33128,6 +33275,27 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     chips([
       [s.pasteDust !== false, L("Пыль при вставке: вкл · Pro", "Dust when text lands: on · Pro"), () => this.setWritingOption("pasteDust", true)],
       [s.pasteDust === false, L("Выкл", "Off"), () => this.setWritingOption("pasteDust", false)],
+    ]);
+    chips([
+      [this.writingHeatOn(), L("Разогрев: вкл · Pro", "Heat: on · Pro"), () => {
+        if (!this.settings.isPro && typeof this.pgNeedPro === "function" && this.pgNeedPro(L("Разогрев", "Heat"))) return;
+        this.setWritingOption("writingHeat", true);
+      }],
+      [s.writingHeat === false, L("Выкл", "Off"), () => this.setWritingOption("writingHeat", false)],
+    ]);
+    chips([
+      [this.writingHeatOn() && s.writingDragon !== false, L("Дракон: вкл", "Dragon: on"), () => this.setWritingOption("writingDragon", true)],
+      [s.writingDragon === false, L("Выкл", "Off"), () => this.setWritingOption("writingDragon", false)],
+    ]);
+    chips([
+      [this.headingLightOn(), L("Свет на заголовках: вкл · Pro", "Light on headings: on · Pro"), () => {
+        if (!this.settings.isPro && typeof this.pgNeedPro === "function" && this.pgNeedPro(L("Свет на заголовках", "Light on headings"))) return;
+        this.setWritingOption("headingLight", true);
+      }],
+      [s.headingLight === false, L("Выкл", "Off"), () => this.setWritingOption("headingLight", false)],
+    ]);
+    chips([
+      [false, L("✍️ Попробовать на черновике", "✍️ Try it on a scratch page"), () => this.openWritingPlayground()],
     ]);
     sec.createDiv({
       cls: "acv-hint",

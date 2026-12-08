@@ -20699,8 +20699,8 @@ body[data-ac-ink="dark"][data-ac-caret="embers"] { --ac-hot-a: #FFF4D0; --ac-hot
 body[data-ac-ink="dark"][data-ac-caret="snow"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #CDEBFF; --ac-hot-g: rgba(160, 215, 255, 0.9); }
 body[data-ac-ink="dark"][data-ac-caret="ink"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #E4DEFF; --ac-hot-g: rgba(210, 200, 255, 0.6); }
 @keyframes ac-hot {
-  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.5em var(--ac-hot-g), 0 0 0.14em var(--ac-hot-g); }
-  30% { color: var(--ac-hot-b); text-shadow: 0 0 0.36em var(--ac-hot-g), 0 0 0.06em var(--ac-hot-g); }
+  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.36em var(--ac-hot-g), 0 0 0.08em var(--ac-hot-g); }
+  30% { color: var(--ac-hot-b); text-shadow: 0 0 0.24em var(--ac-hot-g); }
 }
 /* wet ink on a light page: the letter is darker and bleeds a little, then dries */
 @keyframes ac-hot-ink {
@@ -20714,10 +20714,60 @@ body.ac-glow-caret[data-ac-caret="ink"]:not([data-ac-ink="dark"]) .cm-content .a
 }
 /* 5.44: heat. A long run of fast typing warms the letters: they hold their colour longer, then turn white-hot */
 @keyframes ac-hot-blaze {
-  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.85em var(--ac-hot-g), 0 0 0.32em var(--ac-hot-g), 0 0 0.08em var(--ac-hot-a); }
-  25% { color: var(--ac-hot-a); text-shadow: 0 0 0.6em var(--ac-hot-g), 0 0 0.16em var(--ac-hot-g); }
-  55% { color: var(--ac-hot-b); text-shadow: 0 0 0.3em var(--ac-hot-g); }
+  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.4em var(--ac-hot-g), 0 0 0.08em var(--ac-hot-a); }
+  30% { color: var(--ac-hot-a); text-shadow: 0 0 0.3em var(--ac-hot-g); }
+  60% { color: var(--ac-hot-b); text-shadow: 0 0 0.16em var(--ac-hot-g); }
 }
 body.ac-glow-caret[data-ac-heat="1"] .cm-content .ac-hot { animation-duration: calc(var(--ac-hot-dur) * 1.25); }
 body.ac-glow-caret[data-ac-heat="2"] .cm-content .ac-hot { animation-name: ac-hot-blaze; animation-duration: calc(var(--ac-hot-dur) * 1.45); }
 body.ac-glow-caret[data-ac-heat="3"] .cm-content .ac-hot { animation-name: ac-hot-blaze; animation-duration: calc(var(--ac-hot-dur) * 1.7); }
+/* 5.45: the light passes over headings. A band of light glides across the letters; "screen" blending
+   leaves the paper as it is on a light page and lights only the letters, and on a dark page it glows */
+.ac-hl-beam {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 8px;
+  mix-blend-mode: screen;
+}
+.ac-hl-beam::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--hl-w, 120px);
+  background: linear-gradient(90deg, transparent 0%, var(--ac-hot-g) 30%, var(--ac-hot-a) 50%, var(--ac-hot-g) 70%, transparent 100%);
+  transform: translateX(-100%);
+  animation: ac-hl-beam 1.15s cubic-bezier(0.45, 0.05, 0.4, 1) forwards;
+}
+.ac-hl-halo {
+  position: absolute;
+  z-index: 29;
+  pointer-events: none;
+  overflow: visible;
+}
+.ac-hl-halo::before {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: var(--hl-w, 120px);
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, var(--ac-hot-g), transparent 70%);
+  filter: blur(6px);
+  opacity: 0;
+  transform: translateX(-100%);
+  animation: ac-hl-halo 1.15s cubic-bezier(0.45, 0.05, 0.4, 1) forwards;
+}
+.ac-hl-beam.is-fixed, .ac-hl-halo.is-fixed { position: fixed; }
+@keyframes ac-hl-halo {
+  0% { transform: translateX(-100%); opacity: 0; }
+  20% { opacity: 0.34; }
+  70% { opacity: 0.3; }
+  100% { transform: translateX(var(--hl-x, 600px)); opacity: 0; }
+}
+@keyframes ac-hl-beam {
+  to { transform: translateX(var(--hl-x, 600px)); }
+}
