@@ -29,6 +29,22 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.44.0
+
+**Heat, and the dragon of light (Pro).** Write fast without stopping and your words heat up, like a barrel after a long burst:
+- warm: fresh letters hold their colour longer, and the trace of light under the words grows;
+- hot: speed lines stream back along the line and a heat haze rises over the fresh letters;
+- white-hot: the letters burn bright and the beam ahead of the caret reaches further;
+- at the very top, a dragon of light uncoils out of the line, swims up in an S and dissolves into the particles of your style (once in a while, so it stays special).
+
+When you pause, the heat cools down. You can turn it off in View → While you write.
+
+Also in this release:
+- **The light ahead of the caret is back.** A soft beam lights the place where your next words will go, and the caret is a lit bar again.
+- **Fresh letters keep their colour about half a second longer.**
+- **A scratch page to try it on.** Use the "Writing light: try it on a scratch page" command, or the button in View → While you write.
+- **A CSS fix:** a duplicate declaration that the plugin directory flagged is gone.
+
 ## What's new in 5.43.0
 
 **The writing light, rebuilt as one thing.** The light now comes from your words instead of floating next to them:

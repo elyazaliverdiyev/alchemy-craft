@@ -31705,6 +31705,15 @@ class AcLight {
     this.view = null;
     this.anchor = null;
     this.lastStar = null;
+    // 5.44: heat. A long run of fast typing warms the writing up like a barrel under a full magazine:
+    // level 1 holds the colour longer, 2 adds speed lines and a heat haze, 3 is white-hot; at the very
+    // top a dragon of light rises out of the line (once in a while)
+    this.heat = 0;
+    this.level = 0;
+    this.lastKey = 0;
+    this.heatFn = null;
+    this.dragon = null;
+    this.dragonAt = 0;
     this.reduce = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
     this.fit = () => {
       const d = window.devicePixelRatio || 1;
@@ -31753,7 +31762,18 @@ class AcLight {
     this.view = view;
     this.energy = Math.min(1.25, this.energy + 0.3);
     if (nl) this.rib.push(null);
-    if (!this.reduce.matches) this.spawn(r, h, nl);
+    const now = performance.now();
+    const dt = now - this.lastKey;
+    this.lastKey = now;
+    const hot = this.heatFn ? this.heatFn() : false;
+    if (!hot) this.heat = 0;
+    else if (dt < 450) this.heat = Math.min(1, this.heat + (dt < 230 ? 0.017 : 0.012));
+    if (!this.reduce.matches) {
+      this.spawn(r, h, nl);
+      if (this.level >= 3 || (this.level >= 1 && Math.random() < 0.45)) this.spawn(r, h, nl);
+      if (this.level >= 2) this.heatFx(r, h);
+      if (hot && this.heat >= 0.97 && !this.dragon && now - this.dragonAt > 30000) this.wakeDragon(r, h);
+    }
     this.wake();
   }
   // text erased at the caret: a few motes are drawn back into it
@@ -31774,6 +31794,21 @@ class AcLight {
       }
     }
     this.wake();
+  }
+  heatFx(r, h) {
+    const st = acCaretStyle();
+    const R = Math.random;
+    const w = Math.max(2, r.r - r.l);
+    // speed lines stream back along the line, like a car pulling away
+    const m = this.level >= 3 ? 2 : 1;
+    for (let i = 0; i < m; i++) this.add({ st, kind: "streak", x: r.r - R() * w, y: r.t + h * (0.12 + R() * 0.76), vx: -(2.6 + R() * 3.2) * (h / 18), vy: 0, len: h * (1.4 + R() * 2), life: 18 + R() * 12 });
+    // hot air shimmers above the fresh letters
+    if (R() < 0.6) this.add({ st, kind: "haze", x: r.l + R() * w, y: r.t + h * 0.1, vx: 0, vy: -0.45 - R() * 0.3, w: h * (0.9 + R() * 0.6), life: 38 + R() * 16 });
+  }
+  wakeDragon(r, h) {
+    this.dragonAt = performance.now();
+    const y0 = r.t + h * 0.5;
+    this.dragon = { x0: r.r, y0, dir: y0 > h * 11 ? -1 : 1, t: 0, T: 200, h, st: acCaretStyle() };
   }
   add(p) {
     p.age = 0;
@@ -31830,6 +31865,162 @@ class AcLight {
     }
     if (this.parts.length > 240) this.parts.splice(0, this.parts.length - 240);
   }
+  // the dragon of light: a serpent of the style's light that uncoils out of the line, rises in an S,
+  // sheds particles of its style from its body, and dissolves into them
+  drawDragon(k, add) {
+    const D = this.dragon;
+    const c = this.ctx;
+    D.t += k;
+    const H = D.h;
+    const grow = D.T * 0.7;
+    // the head travels along a winding path; the body is the stretch of path just behind it and swims
+    const ease = (x) => 1 - Math.pow(1 - x, 2.4);
+    const uh = D.t < grow ? ease(D.t / grow) : 1 + ((D.t - grow) / (D.T - grow)) * 0.3;
+    const path = (u) => ({
+      x: D.x0 - u * H * 15 + Math.sin(u * 7.2) * H * 3.4 * (0.25 + Math.min(1, u)),
+      y: D.y0 + D.dir * (u * H * 9 + Math.sin(u * 4.4) * H * 1.3),
+    });
+    const len = Math.min(uh, 0.5);
+    const N = 64;
+    const pts = [];
+    for (let i = 0; i < N; i++) {
+      const f = i / (N - 1);
+      const u = uh - f * len;
+      const q = path(u);
+      const q2 = path(u - 0.004);
+      let dx = q.x - q2.x;
+      let dy = q.y - q2.y;
+      const dl = Math.hypot(dx, dy) || 1;
+      dx /= dl;
+      dy /= dl;
+      const sw = Math.sin(i * 0.33 - D.t * 0.22) * H * 0.45 * f;
+      pts.push({ x: q.x - dy * sw, y: q.y + dx * sw, nx: -dy, ny: dx, tx: dx, ty: dy });
+    }
+    const fade = D.t < grow ? Math.min(1, D.t / 12) : Math.max(0, 1 - (D.t - grow) / (D.T - grow));
+    if (D.t >= D.T) {
+      pts.forEach((q, i) => i % 4 === 0 && this.spawn({ l: q.x - 3, r: q.x + 3, t: q.y - H * 0.3 }, H, false));
+      this.dragon = null;
+      return;
+    }
+    const S = AC_LIGHT[D.st] || AC_LIGHT.light;
+    const base = this.dark ? S.d : S.c;
+    const ramp = this.dark ? S.rd : S.r;
+    const col = (rgb, al) => "rgba(" + rgb.join(",") + "," + al + ")";
+    const width = (i) => {
+      const f = i / (N - 1);
+      return H * 0.48 * Math.pow(1 - f, 0.7) * (f < 0.06 ? 0.75 + f * 4 : 1) + 0.6;
+    };
+    c.globalCompositeOperation = add;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    // glow, body, spine: each is one smooth shape (an outline around the spine), so nothing doubles up
+    const outline = (wk) => {
+      c.beginPath();
+      for (let i = 0; i < N; i++) {
+        const q = pts[i];
+        const w = (width(i) * wk) / 2;
+        if (i) c.lineTo(q.x + q.nx * w, q.y + q.ny * w);
+        else c.moveTo(q.x + q.nx * w, q.y + q.ny * w);
+      }
+      for (let i = N - 1; i >= 0; i--) {
+        const q = pts[i];
+        const w = (width(i) * wk) / 2;
+        c.lineTo(q.x - q.nx * w, q.y - q.ny * w);
+      }
+      c.closePath();
+    };
+    const along = (rgb, al) => {
+      const g = c.createLinearGradient(pts[0].x, pts[0].y, pts[N - 1].x, pts[N - 1].y);
+      g.addColorStop(0, col(rgb, al));
+      g.addColorStop(0.6, col(rgb, al * 0.75));
+      g.addColorStop(1, col(rgb, al * 0.2));
+      return g;
+    };
+    c.globalAlpha = fade;
+    c.filter = "blur(" + Math.round(H * 0.35) + "px)";
+    outline(3.4);
+    c.fillStyle = along(ramp[1], this.dark ? 0.32 : 0.2);
+    c.fill();
+    c.filter = "none";
+    outline(1);
+    c.fillStyle = along(base, this.dark ? 0.62 : 0.5);
+    c.fill();
+    outline(0.32);
+    c.fillStyle = along(this.dark ? [255, 255, 255] : ramp[0], this.dark ? 0.9 : 0.8);
+    c.fill();
+    // a crest of fins along the back
+    c.fillStyle = col(base, this.dark ? 0.55 : 0.45);
+    for (let i = 6; i < N - 6; i += 4) {
+      const q = pts[i];
+      const w = width(i);
+      const fl = w * (1.5 + 0.4 * Math.sin(D.t * 0.3 + i));
+      c.globalAlpha = fade;
+      c.beginPath();
+      c.moveTo(q.x + q.nx * w * 0.45 - q.tx * w * 0.6, q.y + q.ny * w * 0.45 - q.ty * w * 0.6);
+      c.lineTo(q.x + q.nx * fl - q.tx * w * 1.2, q.y + q.ny * fl - q.ty * w * 1.2);
+      c.lineTo(q.x + q.nx * w * 0.45 + q.tx * w * 0.5, q.y + q.ny * w * 0.45 + q.ty * w * 0.5);
+      c.closePath();
+      c.fill();
+    }
+    // scales catching the light
+    for (let i = 4; i < N; i += 6) {
+      const q = pts[i];
+      const tw = Math.max(0, Math.sin(this.t * 0.3 + i * 1.7));
+      this.glow(this.dark ? [255, 255, 255] : ramp[0], q.x + q.nx * width(i) * 0.25, q.y + q.ny * width(i) * 0.25, width(i) * 0.7 + 1.5, fade * tw * 0.55, true);
+    }
+    // whiskers: two long tendrils from the snout that trail back and wave
+    const hd = pts[0];
+    c.lineWidth = 1.1;
+    for (const sd of [-1, 1]) {
+      c.globalAlpha = fade * 0.8;
+      c.strokeStyle = col(base, 1);
+      c.beginPath();
+      for (let i = 0; i <= 22; i++) {
+        const q = pts[Math.min(N - 1, i)];
+        const off = H * (0.35 + i * 0.05) * sd + Math.sin(i * 0.5 - D.t * 0.35 + sd) * H * 0.25 * (i / 22);
+        const x = q.x + q.nx * off + hd.tx * H * 0.4 * (1 - i / 22);
+        const y = q.y + q.ny * off + hd.ty * H * 0.4 * (1 - i / 22);
+        if (i) c.lineTo(x, y);
+        else c.moveTo(x, y);
+      }
+      c.stroke();
+    }
+    // the head: a long glowing skull, swept horns and two bright eyes
+    const ang = Math.atan2(hd.ty, hd.tx);
+    c.save();
+    c.translate(hd.x, hd.y);
+    c.rotate(ang);
+    c.globalAlpha = fade * (this.dark ? 0.75 : 0.5);
+    c.drawImage(acGlowSprite(base, false), -H * 1.4, -H * 0.9, H * 2.8, H * 1.8);
+    c.globalAlpha = fade * 0.9;
+    c.fillStyle = col(this.dark ? ramp[0] : base, 0.85);
+    c.beginPath();
+    c.moveTo(H * 0.75, 0);
+    c.quadraticCurveTo(H * 0.3, -H * 0.42, -H * 0.35, -H * 0.3);
+    c.lineTo(-H * 0.35, H * 0.3);
+    c.quadraticCurveTo(H * 0.3, H * 0.42, H * 0.75, 0);
+    c.fill();
+    c.strokeStyle = col(base, 0.95);
+    c.lineWidth = 1.5;
+    for (const sd of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(-H * 0.1, sd * H * 0.22);
+      c.quadraticCurveTo(-H * 0.6, sd * H * 0.55, -H * 1.15, sd * H * 0.42);
+      c.stroke();
+      c.fillStyle = this.dark ? "#FFFFFF" : col(ramp[0], 1);
+      c.globalAlpha = fade;
+      c.beginPath();
+      c.arc(H * 0.22, sd * H * 0.13, Math.max(1.2, H * 0.06), 0, 6.283);
+      c.fill();
+      this.glow(this.dark ? [255, 255, 255] : base, H * 0.22, sd * H * 0.13, H * 0.25, fade * 0.8, true);
+    }
+    c.restore();
+    // it sheds its style's particles as it flies
+    if (D.t < D.T * 0.85 && Math.floor(D.t) % 3 === 0) {
+      const q = pts[Math.floor(Math.random() * N)];
+      this.spawn({ l: q.x - 4, r: q.x + 4, t: q.y - H * 0.35 }, H, false);
+    }
+  }
   // where the caret is on screen, read from the editor that was typed in last
   caret() {
     const v = this.view;
@@ -31872,7 +32063,7 @@ class AcLight {
       this.rib = [];
       this.fit();
     }
-    const busy = this.energy > 0.012 || this.parts.length || this.rib.some((q) => q);
+    const busy = this.energy > 0.012 || this.parts.length || this.rib.some((q) => q) || this.heat > 0 || this.dragon;
     this.raf = busy ? requestAnimationFrame(this.loop) : 0;
     if (!this.raf) {
       this.ctx.clearRect(0, 0, this.W, this.H);
@@ -31923,6 +32114,13 @@ class AcLight {
     const base = this.dark ? S.d : S.c;
     const R = Math.random;
     this.energy *= Math.pow(0.962, k);
+    if (now - this.lastKey > 650) this.heat = Math.max(0, this.heat - 0.0045 * k);
+    const lv = this.heat < 0.3 ? 0 : this.heat < 0.6 ? 1 : this.heat < 0.9 ? 2 : 3;
+    if (lv !== this.level) {
+      this.level = lv;
+      if (lv) document.body.dataset.acHeat = String(lv);
+      else delete document.body.dataset.acHeat;
+    }
     // ---- follow the caret; the page may have scrolled under the light
     const cur = this.caret();
     if (cur) {
@@ -31950,7 +32148,8 @@ class AcLight {
     const add = this.dark ? "lighter" : "source-over";
     // ---- the trace of light under the words
     this.rib.forEach((q) => q && (q.age += k));
-    while (this.rib.length && (!this.rib[0] || this.rib[0].age > 42)) this.rib.shift();
+    const RL = 42 + this.level * 16;
+    while (this.rib.length && (!this.rib[0] || this.rib[0].age > RL)) this.rib.shift();
     if (this.rib.length > 1) {
       c.globalCompositeOperation = add;
       c.lineCap = "round";
@@ -31958,13 +32157,13 @@ class AcLight {
         const a = this.rib[i - 1];
         const b = this.rib[i];
         if (!a || !b) continue;
-        const u = b.age / 42;
+        const u = b.age / RL;
         const fade = Math.pow(1 - u, 1.6) * b.e;
         const rgb = st === "embers" ? this.col("embers", u) : base;
         const css = "rgb(" + rgb.join(",") + ")";
         c.strokeStyle = css;
         c.globalAlpha = fade * (this.dark ? 0.22 : 0.13);
-        c.lineWidth = (st === "snow" ? 3.5 : 5.5) * (1 - u * 0.5);
+        c.lineWidth = (st === "snow" ? 3.5 : 5.5) * (1 + this.level * 0.4) * (1 - u * 0.5);
         c.beginPath();
         c.moveTo(a.x, a.y);
         c.lineTo(b.x, b.y);
@@ -31981,7 +32180,7 @@ class AcLight {
         const q = this.rib[this.rib.length - 1 - (Math.floor(this.t / 6) % Math.min(8, this.rib.length - 1))];
         if (q) {
           c.fillStyle = "rgb(" + base.join(",") + ")";
-          c.globalAlpha = Math.pow(1 - q.age / 42, 2) * q.e * 0.8;
+          c.globalAlpha = Math.pow(Math.max(0, 1 - q.age / RL), 2) * q.e * 0.8;
           this.star(q.x, q.y, 1.6, 0);
         }
       }
@@ -31996,8 +32195,33 @@ class AcLight {
       const h = hd.h;
       c.globalAlpha = e * (this.dark ? 0.5 : 0.3);
       c.drawImage(acGlowSprite(base, false), hd.x - h * 0.9, hd.y - h * 1.25, h * 1.8, h * 2.5);
-      c.globalAlpha = e * (this.dark ? 0.55 : 0.32);
-      c.drawImage(acGlowSprite(this.dark ? [255, 255, 255] : base, true), hd.x - h * 0.16, hd.y - h * 0.62, h * 0.32, h * 1.24);
+    }
+    // ---- the light in front of the caret: a soft beam lights the place where the next words will go,
+    // and the caret itself is a lit bar (both stand exactly on the real caret, not on the spring)
+    if (cur && this.energy > 0.02 && !(st === "ink" && !this.dark)) {
+      let e = Math.min(1, this.energy);
+      if (st === "embers") e *= 0.85 + 0.15 * Math.sin(this.t * 0.9) * Math.sin(this.t * 0.37);
+      const h = cur.h;
+      const L = h * (5 + 3 * e + this.level * 1.8);
+      c.globalCompositeOperation = add;
+      c.save();
+      c.beginPath();
+      c.rect(cur.x - 0.5, cur.y - h * 2.5, L * 1.3, h * 5);
+      c.clip();
+      c.globalAlpha = e * (this.dark ? 0.42 : 0.2) * (1 + this.level * 0.18);
+      c.drawImage(acGlowSprite(base, false), cur.x - L * 0.9, cur.y - h * 1.1, L * 1.9, h * 2.2);
+      c.globalAlpha = e * (this.dark ? 0.5 : 0.24);
+      c.drawImage(acGlowSprite(this.dark ? S.d : base, true), cur.x - L * 0.3, cur.y - h * 0.62, L * 0.75, h * 1.24);
+      c.restore();
+      c.globalAlpha = e * (this.dark ? 0.6 : 0.35);
+      c.drawImage(acGlowSprite(base, true), cur.x - h * 0.3, cur.y - h * 0.75, h * 0.6, h * 1.5);
+      const bw = 2 + this.level * 0.5;
+      c.globalAlpha = Math.min(1, 0.35 + e);
+      c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
+      c.beginPath();
+      if (c.roundRect) c.roundRect(cur.x - bw / 2, cur.y - h * 0.52, bw, h * 1.04, bw / 2);
+      else c.rect(cur.x - bw / 2, cur.y - h * 0.52, bw, h * 1.04);
+      c.fill();
     }
     // ---- the particles
     const born = [];
@@ -32027,6 +32251,39 @@ class AcLight {
         c.beginPath();
         c.arc(x, y, p.s * 0.8 * (1 - e * 0.6), 0, 6.283);
         c.fill();
+        continue;
+      }
+      if (p.kind === "streak") {
+        p.x += p.vx * k;
+        p.vx *= Math.pow(0.95, k);
+        const g = c.createLinearGradient(p.x, 0, p.x + p.len, 0);
+        const rgb = this.col(ps, 0.1);
+        g.addColorStop(0, "rgba(" + rgb.join(",") + "," + a * (this.dark ? 0.7 : 0.5) + ")");
+        g.addColorStop(1, "rgba(" + rgb.join(",") + ",0)");
+        c.globalAlpha = 1;
+        c.strokeStyle = g;
+        c.lineWidth = 1.2;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(p.x + p.len, p.y);
+        c.stroke();
+        continue;
+      }
+      if (p.kind === "haze") {
+        p.y += p.vy * k;
+        const rgb = this.col(ps, 0.3);
+        c.globalAlpha = a * (this.dark ? 0.3 : 0.2) * Math.sin(Math.min(1, u) * Math.PI);
+        c.strokeStyle = "rgb(" + rgb.join(",") + ")";
+        c.lineWidth = 1;
+        c.beginPath();
+        for (let j = 0; j <= 8; j++) {
+          const yy = p.y - j * 1.6;
+          const xx = p.x + Math.sin(j * 0.9 + p.age * 0.25 + p.ph) * p.w * 0.12 + (j - 4) * 0.2;
+          if (j) c.lineTo(xx, yy);
+          else c.moveTo(xx, yy);
+        }
+        c.stroke();
         continue;
       }
       if (p.kind === "glint") {
@@ -32254,6 +32511,7 @@ class AcLight {
     }
     this.parts.length = alive;
     born.forEach((b) => this.parts.push(b));
+    if (this.dragon) this.drawDragon(k, add);
     if (this.parts.length > 260) this.parts.splice(0, this.parts.length - 260);
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
@@ -32261,6 +32519,30 @@ class AcLight {
 }
 
 Object.assign(AlchemyFlowPlugin.prototype, {
+  // heat is Pro, on by default
+  writingHeatOn() {
+    if (this.settings.writingHeat === false || !this.settings.glowCaret) return false;
+    return typeof this.pgPro === "function" ? !!this.pgPro() : !!this.settings.isPro;
+  },
+  // a scratch page to try the light on (also the place a new user lands from the View panel)
+  async openWritingPlayground() {
+    const ru = this.isRuUi();
+    const path = ru ? "Alchemy Craft — черновик для письма.md" : "Alchemy Craft writing playground.md";
+    let f = this.app.vault.getAbstractFileByPath(path);
+    if (!f) {
+      const body = ru
+        ? "# Черновик для письма\n\nПечатайте здесь, чтобы увидеть свет при наборе. Буквы вспыхивают и остывают, свет идёт впереди курсора.\n\nПечатайте быстро и без остановки: текст разогревается, как ствол после длинной очереди, а на самом пике из строки поднимается дракон из света (Pro).\n\nСтиль света меняется в панели View → While you write. Эту заметку можно удалить в любой момент.\n\n"
+        : "# Writing playground\n\nType here to see the writing light. Fresh letters glow and cool down, and a beam lights the way ahead of the caret.\n\nKeep typing fast without stopping: the text heats up like a barrel after a long burst, and at the very top a dragon of light rises out of the line (Pro).\n\nChange the style in View → While you write. You can delete this note at any time.\n\n";
+      f = await this.app.vault.create(path, body);
+    }
+    const leaf = this.app.workspace.getLeaf(true);
+    await leaf.openFile(f, { state: { mode: "source", source: false } });
+    const ed = leaf.view && leaf.view.editor;
+    if (ed) {
+      ed.focus();
+      ed.setCursor({ line: ed.lastLine(), ch: ed.getLine(ed.lastLine()).length });
+    }
+  },
   // ---------- the light in the editor ----------
   setupGlowCaret() {
     if (this.settings.glowCaret === undefined) this.settings.glowCaret = true;
@@ -32272,11 +32554,12 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
     const light = new AcLight();
     this._light = light;
+    light.heatFn = () => this.writingHeatOn();
     this.register(() => light.destroy());
     const plugin = this;
     try {
       const { ViewPlugin, Decoration } = require("@codemirror/view");
-      const HOT = 1500;
+      const HOT = 3800;
       let seq = 0;
       const hotMark = (h, now) => Decoration.mark({ class: "ac-hot", attributes: { style: "animation-delay:-" + Math.round(now - h.t) + "ms", "data-h": String(h.id) } }).range(h.from, h.to);
       const ext = ViewPlugin.fromClass(
@@ -32349,6 +32632,11 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     } catch (e) {
       console.error(e);
     }
+    this.addCommand({
+      id: "writing-playground",
+      name: "Writing light: try it on a scratch page",
+      callback: () => this.openWritingPlayground(),
+    });
     this.addCommand({
       id: "toggle-glow-caret",
       name: "Luminous caret: on / off",
