@@ -29,6 +29,13 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.47.0
+
+**Order and a calm start.**
+- **A calm start.** A new install begins with the reading mode and the writing light only. Everything else waits until you turn it on in the View panel. If you already use the plugin, your settings stay as they are.
+- **Panels in order.** The Reading & Focus studio and the View panel now look like a tidy folder list. Every option is one row: a small tinted icon, its name, a switch on the right. Choices sit in grids of equal cells, PRO is a small quiet tag, and the tools no longer cut their names.
+- **Fountain pen (Pro), a new writing light.** Fresh words appear in blue ink that is wet for a moment and dries into your text colour. No sparks and no layers, just ink on paper. The colours follow the Flexoki palette by Steph Ango.
+
 ## What's new in 5.46.0
 
 **A furious dragon, and your note's name written in light.**

@@ -20728,3 +20728,276 @@ body.ac-glow-caret[data-ac-heat="3"] .cm-content .ac-hot { animation-name: ac-ho
   0%, 45% { color: var(--ac-hot-a); text-shadow: 0 0 0.3em var(--ac-hot-g), 0 0 0.06em var(--ac-hot-g); }
   70% { color: var(--ac-hot-b); text-shadow: 0 0 0.18em var(--ac-hot-g); }
 }
+
+/* =========================================================================
+   5.47: ORDER. The panels look like the folders in the sidebar: quiet section names, one straight list,
+   a small tinted square for each icon, equal cells in every grid, PRO as a small quiet tag.
+   ========================================================================= */
+body {
+  --ac-o-ink: #1C1917;
+  --ac-o-mute: #78716C;
+  --ac-o-line: rgba(60, 50, 35, 0.1);
+  --ac-o-hover: rgba(60, 50, 35, 0.06);
+  --ac-o-on: rgba(79, 143, 28, 0.12);
+  --ac-o-on-ink: #2F6B0E;
+}
+body.theme-dark {
+  --ac-o-ink: #F3F4F6;
+  --ac-o-mute: #A1A1AA;
+  --ac-o-line: rgba(255, 255, 255, 0.1);
+  --ac-o-hover: rgba(255, 255, 255, 0.06);
+  --ac-o-on: rgba(132, 204, 22, 0.16);
+  --ac-o-on-ink: #A3E635;
+}
+
+/* --- the Reading & Focus studio --- */
+.artcraft-focus-popover .focus-pop-divider {
+  margin: 14px 6px 6px;
+  padding: 0;
+  border: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ac-o-mute);
+}
+.artcraft-focus-popover .focus-pop-divider:first-child { margin-top: 2px; }
+.artcraft-focus-popover .focus-tab-btn { font-size: 12px; }
+
+/* every row of chips is a grid of equal cells, so nothing wraps into a ragged line */
+.artcraft-focus-popover :is(.ac-pg-row, .artcraft-surface-picker-row, .artcraft-width-picker-row) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+}
+.artcraft-focus-popover .artcraft-width-picker-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.artcraft-focus-popover :is(.surface-mat-chip, .width-mat-chip) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  height: 30px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ac-o-ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  transform: none;
+}
+.artcraft-focus-popover .width-mat-chip { justify-content: center; }
+.artcraft-focus-popover :is(.surface-mat-chip, .width-mat-chip) > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.artcraft-focus-popover :is(.surface-mat-chip, .width-mat-chip):hover { background: var(--ac-o-hover); transform: none; box-shadow: none; }
+.artcraft-focus-popover :is(.surface-mat-chip, .width-mat-chip).is-active {
+  background: var(--ac-o-on);
+  color: var(--ac-o-on-ink);
+  font-weight: 650;
+  box-shadow: none;
+}
+.artcraft-focus-popover .surface-swatch { width: 12px; height: 12px; flex: 0 0 12px; border-radius: 4px; }
+
+/* PRO: a small quiet tag, the same everywhere */
+.artcraft-focus-popover :is(.surface-mat-chip, .ac-pg-style-name) em,
+.modal.artcraft-view-modal :is(.acv-chip, .ac-pg-style-name) em,
+.acv-line-pro {
+  margin-left: 4px;
+  padding: 0;
+  background: none;
+  color: var(--ac-o-mute);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+/* the style tiles: four equal columns */
+.artcraft-focus-popover .ac-pg-styles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+
+/* option lists read like the folder list: tinted icon square, name and a line under it, a switch on the right */
+.artcraft-focus-popover .focus-pop-list { gap: 0; }
+.artcraft-focus-popover .focus-pop-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.artcraft-focus-popover .focus-pop-row:hover { background: var(--ac-o-hover); border: 0; }
+.artcraft-focus-popover .focus-pop-row.is-checked { background: transparent; border: 0; }
+.artcraft-focus-popover .focus-pop-row.is-checked:hover { background: var(--ac-o-hover); }
+.artcraft-focus-popover .focus-pop-icon {
+  order: -1;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ac-o-tint, #4f8f1c) 13%, transparent);
+  color: var(--ac-o-tint, #4f8f1c);
+}
+.artcraft-focus-popover .focus-pop-row.is-checked .focus-pop-icon { color: var(--ac-o-tint, #4f8f1c); }
+.artcraft-focus-popover .focus-pop-icon svg { width: 14px; height: 14px; }
+.artcraft-focus-popover .focus-pop-txt strong { font-size: 12.5px; font-weight: 600; color: var(--ac-o-ink); }
+.artcraft-focus-popover .focus-pop-txt small { font-size: 11px; color: var(--ac-o-mute); }
+.artcraft-focus-popover .focus-pop-checkbox {
+  order: 2;
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(60, 50, 35, 0.18);
+  font-size: 0;
+  color: transparent;
+}
+.artcraft-focus-popover .focus-pop-checkbox::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.16s ease;
+}
+.artcraft-focus-popover .focus-pop-row.is-checked .focus-pop-checkbox { background: #4f8f1c; border: 0; color: transparent; }
+.artcraft-focus-popover .focus-pop-row.is-checked .focus-pop-checkbox::after { transform: translateX(12px); }
+.theme-dark .artcraft-focus-popover .focus-pop-checkbox { background: rgba(255, 255, 255, 0.2); }
+
+/* the tools: one straight list like the folders, never cut text */
+.artcraft-focus-popover .focus-pop-tools-grid { display: flex; flex-direction: column; gap: 0; }
+.artcraft-focus-popover .focus-pop-act-btn {
+  gap: 10px;
+  min-height: 0;
+  height: auto;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ac-o-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: normal;
+  transform: none;
+}
+.artcraft-focus-popover .focus-pop-act-btn:hover { background: var(--ac-o-hover); border: 0; box-shadow: none; transform: none; }
+.artcraft-focus-popover .focus-pop-act-btn::after { display: none; }
+.artcraft-focus-popover .focus-pop-act-btn svg {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  padding: 6px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ac-o-tint, #4f8f1c) 13%, transparent);
+  color: var(--ac-o-tint, #4f8f1c);
+}
+.artcraft-focus-popover .focus-pop-act-btn:hover svg { color: var(--ac-o-tint, #4f8f1c); }
+
+/* the folder colours, in turn */
+.artcraft-focus-popover :is(.focus-pop-row, .focus-pop-act-btn):nth-of-type(6n + 1) { --ac-o-tint: #4f8f1c; }
+.artcraft-focus-popover :is(.focus-pop-row, .focus-pop-act-btn):nth-of-type(6n + 2) { --ac-o-tint: #d97706; }
+.artcraft-focus-popover :is(.focus-pop-row, .focus-pop-act-btn):nth-of-type(6n + 3) { --ac-o-tint: #0284c7; }
+.artcraft-focus-popover :is(.focus-pop-row, .focus-pop-act-btn):nth-of-type(6n + 4) { --ac-o-tint: #7c3aed; }
+.artcraft-focus-popover :is(.focus-pop-row, .focus-pop-act-btn):nth-of-type(6n + 5) { --ac-o-tint: #e11d48; }
+.artcraft-focus-popover :is(.focus-pop-row, .focus-pop-act-btn):nth-of-type(6n + 6) { --ac-o-tint: #0d9488; }
+
+/* --- the View panel --- */
+.modal.artcraft-view-modal .acv-page-row + .acv-page-row { border-top: 0; padding-top: 0; }
+.modal.artcraft-view-modal .acv-page-row.acv-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 4px 2px;
+  border-top: 1px solid var(--ac-o-line);
+}
+.modal.artcraft-view-modal .acv-label + .acv-page-row.acv-line { border-top: 0; }
+.acv-line-label { font-size: 13.5px; font-weight: 550; color: var(--text-normal); }
+.acv-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--background-modifier-hover);
+}
+.acv-seg.is-single { background: transparent; padding: 0; }
+.modal.artcraft-view-modal .acv-seg button.acv-chip {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.modal.artcraft-view-modal .acv-seg button.acv-chip:hover { color: var(--text-normal); }
+.modal.artcraft-view-modal .acv-seg button.acv-chip.is-on {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.modal.artcraft-view-modal .acv-seg.is-single button.acv-chip { border: 1px solid var(--background-modifier-border); }
+/* a plain choice row (the light styles) is a grid of equal cells */
+.modal.artcraft-view-modal .acv-page-row.acv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 4px;
+  padding: 4px 0 8px;
+}
+.modal.artcraft-view-modal .acv-grid button.acv-chip {
+  justify-content: flex-start;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.modal.artcraft-view-modal .acv-grid button.acv-chip:hover { background: var(--background-modifier-hover); }
+.modal.artcraft-view-modal .acv-grid button.acv-chip.is-on { background: var(--ac-o-on); border-color: transparent; color: var(--text-normal); font-weight: 650; }
+.modal.artcraft-view-modal .acv-grid .acv-swatch { width: 12px; height: 12px; border-radius: 4px; }
+
+/* --- the fountain pen (5.47): blue ink that is wet for a moment and dries into the text colour --- */
+body[data-ac-caret="pen"] { --ac-caret: #205EA6; --ac-beam-a: rgba(32, 94, 166, 0.16); --ac-beam-b: rgba(32, 94, 166, 0.04); --ac-ghost-a: #205EA6; --ac-ghost-b: rgba(32, 94, 166, 0.06); }
+body.theme-dark[data-ac-caret="pen"], body.ac-tz-darkmode[data-ac-caret="pen"] { --ac-caret: #BCD6F0; --ac-beam-a: rgba(67, 133, 190, 0.34); --ac-beam-b: rgba(67, 133, 190, 0.1); --ac-ghost-a: #8FB9E0; }
+body[data-ac-caret="pen"] { --ac-hot-a: #1A4F8F; --ac-hot-b: #205EA6; --ac-hot-g: rgba(32, 94, 166, 0.35); --ac-hot-dur: 2.6s; }
+body[data-ac-ink="dark"][data-ac-caret="pen"] { --ac-hot-a: #E4EEF8; --ac-hot-b: #8FB9E0; --ac-hot-g: rgba(67, 133, 190, 0.6); }
+@keyframes ac-hot-pen {
+  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.04em var(--ac-hot-g), 0.015em 0.03em 0.07em var(--ac-hot-g); }
+  40% { color: var(--ac-hot-b); text-shadow: 0 0 0.03em var(--ac-hot-g); }
+}
+body.ac-glow-caret[data-ac-caret="pen"] .cm-content .ac-hot { animation-name: ac-hot-pen; animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1); }
+.artcraft-focus-popover .focus-tab-btn:not(.is-active) { background: transparent; box-shadow: none; border: 0; color: var(--ac-o-mute); }
+.artcraft-focus-popover .focus-tab-btn.is-active { background: #fff; color: var(--ac-o-ink); border: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+.theme-dark .artcraft-focus-popover .focus-tab-btn.is-active { background: rgba(255, 255, 255, 0.12); }
+.artcraft-focus-popover .ac-pg-style .ac-pg-style-name em {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  margin: 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #57534E;
+  line-height: 13px;
+  opacity: 1;
+}
+.artcraft-focus-popover .focus-pop-act-btn em { margin-left: 6px; font-style: normal; font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--ac-o-mute); }
+.modal.artcraft-view-modal .acv-pro-tag { margin-left: 4px; padding: 0; background: none; color: var(--ac-o-mute); font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.8; }
+.modal.artcraft-view-modal .acv-grid .acv-swatch { flex: 0 0 12px; }
+.modal.artcraft-view-modal .acv-grid button.acv-chip > span:not(.acv-swatch):not(.acv-pro-tag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

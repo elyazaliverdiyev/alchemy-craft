@@ -171,6 +171,21 @@ const DEFAULT_SETTINGS = {
   }
 };
 
+const AC_CALM_START = {
+  hoverCards: false,
+  sentenceFocus: false,
+  colorizeNumbers: false,
+  keySentenceMarker: false,
+  showEqualizer: false,
+  enableBentoGraph: false,
+  windChainFooter: false,
+  chronoInkAging: false,
+  chapterChord: false,
+  showCornerStamp: false,
+  typingZoom: false,
+  typingDark: false,
+};
+
 const PALETTE = [
   { key: "blue", name: "01 Sapphire (Blue)", color: "#2563EB", pinClass: "artcraft-pinned-blue", pro: false },
   { key: "orange", name: "02 Amber (Orange)", color: "#F59E0B", pinClass: "artcraft-pinned-orange", pro: false },
@@ -9116,7 +9131,7 @@ class AlchemyFlowPlugin extends Plugin {
           <div class="focus-pop-tools-grid">
             ${toolActions.map(it => `
               <button class="focus-pop-act-btn" data-pop-act="${it.act}">
-                ${sicraftIcon(it.icon)} <span>${it.title}</span>
+                ${sicraftIcon(it.icon)} <span>${it.title.replace(/ · Pro$/, "")}${/ · Pro$/.test(it.title) ? "<em>PRO</em>" : ""}</span>
               </button>
             `).join("")}
           </div>
@@ -9131,13 +9146,13 @@ class AlchemyFlowPlugin extends Plugin {
 
         <div class="focus-pop-tabs">
           <button class="focus-tab-btn ${curTab === "canvas" ? "is-active" : ""}" data-tab="canvas">
-            <span>📖</span> <span>${isRu ? "Холст" : "Canvas"}</span>
+            <span>${isRu ? "Холст" : "Canvas"}</span>
           </button>
           <button class="focus-tab-btn ${curTab === "focus" ? "is-active" : ""}" data-tab="focus">
-            <span>🎯</span> <span>${isRu ? "Фокус" : "Focus"}</span>
+            <span>${isRu ? "Фокус" : "Focus"}</span>
           </button>
           <button class="focus-tab-btn ${curTab === "tools" ? "is-active" : ""}" data-tab="tools">
-            <span>🛠️</span> <span>${isRu ? "Инструменты" : "Tools"}</span>
+            <span>${isRu ? "Инструменты" : "Tools"}</span>
           </button>
         </div>
 
@@ -14206,6 +14221,9 @@ class AlchemyFlowPlugin extends Plugin {
     const saved = (await this.loadData()) || {};
     this._freshInstall = Object.keys(saved).length === 0;
     this.settings = Object.assign({}, defaults, saved);
+    // 5.47 calm start: a new install begins with the reading mode and the writing light only; everything
+    // else waits until the user turns it on (people who already use the plugin keep their settings)
+    if (this._freshInstall) Object.assign(this.settings, AC_CALM_START);
     Object.keys(defaults).forEach((key) => {
       const d = defaults[key];
       const s = saved[key];
@@ -31492,6 +31510,7 @@ const AC_CARET_STYLES = [
   { id: "embers", ru: "Искры", en: "Embers", dot: "#FF7A2F" },
   { id: "snow", ru: "Снег", en: "Snow", dot: "#7CC4F5" },
   { id: "ink", ru: "Чернила", en: "Ink", dot: "#3B3452" },
+  { id: "pen", ru: "Перо", en: "Fountain pen", dot: "#205EA6" },
 ];
 const acCaretStyle = () => document.body.dataset.acCaret || "light";
 
@@ -31670,6 +31689,8 @@ const AC_LIGHT = {
   fireflies: { c: [110, 168, 18], d: [226, 255, 156], r: [[110, 168, 18], [128, 186, 30], [150, 200, 50], [170, 214, 80]], rd: [[240, 255, 200], [226, 255, 156], [200, 245, 110], [170, 225, 80]] },
   embers: { c: [244, 108, 32], d: [255, 206, 150], r: [[255, 176, 60], [250, 128, 40], [226, 84, 34], [180, 52, 30]], rd: [[255, 244, 206], [255, 196, 110], [255, 120, 46], [210, 60, 34]] },
   snow: { c: [58, 150, 222], d: [236, 248, 255], r: [[46, 140, 218], [64, 154, 226], [86, 168, 234], [110, 182, 240]], rd: [[255, 255, 255], [226, 244, 255], [190, 226, 255], [150, 204, 250]] },
+  // 5.47 fountain pen: Flexoki-like blue ink on warm paper (blue-600 on a light page, blue-400 on a dark one)
+  pen: { c: [32, 94, 166], d: [67, 133, 190], r: [[32, 94, 166], [36, 102, 172], [44, 112, 180], [56, 124, 188]], rd: [[188, 214, 240], [140, 184, 226], [102, 160, 210], [67, 133, 190]] },
   ink: { c: [42, 35, 62], d: [228, 220, 255], r: [[42, 35, 62], [58, 50, 82], [76, 68, 102], [96, 88, 122]], rd: [[236, 230, 255], [214, 206, 255], [190, 180, 250], [166, 156, 240]] },
 };
 const acLightSprites = new Map();
@@ -31851,6 +31872,9 @@ class AcLight {
       const m = R() < 0.7 ? 1 : 0;
       for (let i = 0; i < m; i++) add.call(this, { x: r.l + R() * w + (R() - 0.5) * h, y: r.t - R() * h * 0.5, vx: (R() - 0.5) * 0.3 - 0.08, vy: 0.12 + R() * 0.2, cr: R() < 0.42, s: k * (0.55 + R() * 1.05), rot: R() * 6.283, vr: (R() - 0.5) * 0.025, life: 130 + R() * 60 });
       if (R() < 0.3) add.call(this, { ...gl, kind: "glint", vx: 0, vy: 0, s: k * 0.9, life: 16 });
+    } else if (st === "pen") {
+      // no sparks: the fresh letters are wet ink, and now and then the wet ink catches a glint
+      if (R() < (nl ? 0.6 : 0.2)) add.call(this, { ...at(), kind: "wet", vx: 0, vy: 0, s: k * (0.7 + R() * 0.5), rot: (R() - 0.5) * 0.8, life: 34 + R() * 16 });
     } else if (st === "ink") {
       if (R() < (nl ? 0.9 : 0.5)) add.call(this, { ...at(true), kind: "drop", vx: 0.4 + R() * 0.7, vy: -0.9 - R() * 0.5, s: k * (0.75 + R() * 0.4), land: 9 + R() * 6, splat: 0, R: k * (1.7 + R() * 1.2), life: 60 + R() * 30 });
     } else {
@@ -32571,7 +32595,7 @@ class AcLight {
       const a = Math.min(1, p.age / 5) * (u < 0.4 ? 1 : Math.pow(1 - (u - 0.4) / 0.6, 1.4));
       const [fx, fy] = this.flow(p.x, p.y);
       const ps = p.st;
-      c.globalCompositeOperation = ps === "ink" && !this.dark ? "source-over" : add;
+      c.globalCompositeOperation = (ps === "ink" || ps === "pen") && !this.dark ? "source-over" : add;
       if (p.kind === "pull") {
         // drawn back into the caret, accelerating, and gone as it arrives
         const e = u * u;
@@ -32768,6 +32792,17 @@ class AcLight {
           c.fillStyle = css;
           c.beginPath();
           c.arc(p.x, p.y, p.s * 0.75, 0, 6.283);
+          c.fill();
+        }
+      } else if (ps === "pen") {
+        // a wet shine on the fresh stroke, drying away: white on a light page, a soft blue gleam on a dark one
+        const e = Math.sin(Math.min(1, u * 1.3) * 3.1416);
+        if (this.dark) this.glow(this.col("pen", u), p.x, p.y, p.s * 2.4, a * 0.32 * e, false);
+        else {
+          c.fillStyle = "#ffffff";
+          c.globalAlpha = a * 0.75 * e;
+          c.beginPath();
+          c.ellipse(p.x, p.y, p.s * 0.55, p.s * 0.22, p.rot - 0.6, 0, 6.283);
           c.fill();
         }
       } else if (ps === "ink") {
@@ -36081,6 +36116,80 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if ((this._acTrLang || null) !== want) {
       this.applyUiTranslation();
     }
+    return r;
+  };
+}
+
+// =========================================================================
+// 5.47: ORDER IN THE VIEW PANEL. Rows that were a loose pile of chips ("Heat: on · Pro" "Off") become
+// settings lines, the way the folders look in the sidebar: the name on the left, a small segmented
+// switch on the right, PRO as a quiet tag next to the name. Works on the finished, translated panel.
+// =========================================================================
+function acTidyViewRows(root) {
+  const colon = /^(.{2,48}?)\s*[:：]\s*(.+)$/;
+  const textEl = (b) => {
+    const spans = [...b.querySelectorAll("span")].filter((x) => !x.classList.contains("acv-swatch") && !x.children.length && x.textContent.trim());
+    return spans.length ? spans[spans.length - 1] : null;
+  };
+  root.querySelectorAll(".acv-page-row:not(.acv-line):not(.acv-grid)").forEach((row) => {
+    const btns = [...row.children].filter((x) => x.tagName === "BUTTON");
+    if (!btns.length || btns.length !== row.children.length) return;
+    const first = textEl(btns[0]) || (btns[0].children.length ? null : btns[0]);
+    const t = first ? first.textContent.trim() : "";
+    const m = t.match(colon);
+    if (!m) {
+      // a plain choice row (the light styles): "Sakura · Pro" gets the same quiet PRO tag
+      btns.forEach((b) => {
+        const el = textEl(b);
+        if (el && /\s*·\s*Pro$/i.test(el.textContent)) {
+          el.textContent = el.textContent.replace(/\s*·\s*Pro$/i, "");
+          b.createEl("em", { text: "PRO" });
+        }
+      });
+      row.addClass("acv-grid");
+      return;
+    }
+    const label = m[1];
+    let pro = false;
+    const proRe = /\s*·\s*Pro\b/i;
+    btns.forEach((b) => {
+      const el = textEl(b) || (b.children.length ? null : b);
+      if (!el) return;
+      let v = el.textContent.trim();
+      const mm = v.match(colon);
+      if (mm && mm[1] === label) v = mm[2];
+      if (proRe.test(v)) {
+        pro = true;
+        v = v.replace(proRe, "");
+      }
+      el.textContent = v.charAt(0).toUpperCase() + v.slice(1);
+      if (b.querySelector("em")) {
+        pro = true;
+        b.querySelectorAll("em").forEach((x) => x.remove());
+      }
+    });
+    row.addClass("acv-line");
+    const lab = createDiv({ cls: "acv-line-label" });
+    lab.createSpan({ text: label });
+    if (pro) lab.createSpan({ cls: "acv-line-pro", text: "PRO" });
+    const seg = createDiv({ cls: "acv-seg" + (btns.length === 1 ? " is-single" : "") });
+    btns.forEach((b) => seg.appendChild(b));
+    row.appendChild(lab);
+    row.appendChild(seg);
+  });
+}
+{
+  const _tidyRender = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    const r = _tidyRender.apply(this, arguments);
+    // after the translator has had its pass over the fresh panel (mutation observers run first)
+    queueMicrotask(() => {
+      try {
+        acTidyViewRows(this.contentEl);
+      } catch (e) {
+        console.error(e);
+      }
+    });
     return r;
   };
 }
