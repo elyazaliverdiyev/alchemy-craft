@@ -29,6 +29,13 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.46.0
+
+**A furious dragon, and your note's name written in light.**
+- **The dragon of light is alive now.** It bursts out of the line with a roar: a shock ring, jaws wide open, fire in its throat. Then it lunges forward the way you write. Along the way it snaps its jaws and glares with burning eyes that leave streaks. Its mane, back and tail burn like flame, and its claws row through the air. At the end it bursts into the particles of your style. Its colours follow your caret style.
+- **Your note's name is written in light (Pro).** When you open a note, its title is written out letter by letter. The same beam you see while typing runs ahead, the letters glow in your style's colour and cool down, and the style's particles rise from them. If your theme draws the title as a card, the card stays whole. The same note is not rewritten again for 10 minutes.
+- The light sweep over headings inside the text is gone, so the body of the note stays calm.
+
 ## What's new in 5.45.0
 
 **Clear words, light ahead.** The writing light now follows one rule: the light is in front of you, and the words behind you stay clean.

@@ -31805,9 +31805,13 @@ class AcLight {
   }
   wakeDragon(r, h) {
     this.dragonAt = performance.now();
-    // it takes off ahead of the caret, just above the line; if there is no room ahead it turns back
+    // it bursts out just ahead of the caret, above the line, and flies the way you write;
+    // if there is no room ahead it turns back
     const room = window.innerWidth - r.r;
-    this.dragon = { x0: r.r + h * 0.6, y0: r.t - h * 0.9, dir: room > h * 16 ? 1 : -1, t: 0, T: 210, h, st: acCaretStyle() };
+    const x0 = r.r + h * 0.6;
+    const y0 = r.t - h * 0.9;
+    this.dragon = { x0, y0, dir: room > h * 18 ? 1 : -1, t: 0, T: 230, h, st: acCaretStyle(), rings: [{ x: x0, y: y0, age: 0 }], eh: [], roared: 0 };
+    for (let i = 0; i < 5; i++) this.spawn({ l: r.l - h * i * 0.6, r: r.r, t: r.t }, h, true);
   }
   add(p) {
     p.age = 0;
@@ -31863,23 +31867,24 @@ class AcLight {
     }
     if (this.parts.length > 240) this.parts.splice(0, this.parts.length - 240);
   }
-  // the dragon of light: a serpent of the style's light that uncoils out of the line, rises in an S,
-  // sheds particles of its style from its body, and dissolves into them
+  // the dragon of light (5.46): furious and alive. It bursts out of the line with a roar (a shock ring, jaws
+  // wide open, fire in the throat), lunges forward the way you write, snaps its jaws, glares with burning
+  // eyes that leave streaks, its mane, back and tail burn like flame, its claws row through the air,
+  // and at the end it bursts into the particles of its style
   drawDragon(k, add) {
     const D = this.dragon;
     const c = this.ctx;
     D.t += k;
     const H = D.h;
-    const grow = D.T * 0.7;
-    // the head travels along a winding path; the body is the stretch of path just behind it and swims
-    const ease = (x) => 1 - Math.pow(1 - x, 2.4);
-    const uh = D.t < grow ? ease(D.t / grow) : 1 + ((D.t - grow) / (D.T - grow)) * 0.3;
+    const grow = D.T * 0.72;
+    const ease = (x) => 1 - Math.pow(1 - x, 2.2);
+    const uh = D.t < grow ? ease(D.t / grow) : 1 + ((D.t - grow) / (D.T - grow)) * 0.4;
     const path = (u) => ({
-      x: D.x0 + D.dir * u * H * 18,
-      y: D.y0 - u * H * 3.2 - Math.sin(u * 6.4) * H * 1.2 * (0.35 + Math.min(1, u)),
+      x: D.x0 + D.dir * u * H * 20,
+      y: D.y0 - u * H * 3.4 - Math.sin(u * 7.2) * H * 1.5 * (0.3 + Math.min(1, u)),
     });
-    const len = Math.min(uh, 0.5);
-    const N = 64;
+    const len = Math.min(uh, 0.52);
+    const N = 72;
     const pts = [];
     for (let i = 0; i < N; i++) {
       const f = i / (N - 1);
@@ -31891,27 +31896,69 @@ class AcLight {
       const dl = Math.hypot(dx, dy) || 1;
       dx /= dl;
       dy /= dl;
-      const sw = Math.sin(i * 0.33 - D.t * 0.22) * H * 0.45 * f;
+      const sw = Math.sin(i * 0.36 - D.t * 0.34) * H * 0.6 * f;
       pts.push({ x: q.x - dy * sw, y: q.y + dx * sw, nx: -dy, ny: dx, tx: dx, ty: dy });
     }
-    const fade = D.t < grow ? Math.min(1, D.t / 12) : Math.max(0, 1 - (D.t - grow) / (D.T - grow));
     if (D.t >= D.T) {
-      pts.forEach((q, i) => i % 4 === 0 && this.spawn({ l: q.x - 3, r: q.x + 3, t: q.y - H * 0.3 }, H, false));
+      pts.forEach((q, i) => i % 3 === 0 && this.spawn({ l: q.x - 4, r: q.x + 4, t: q.y - H * 0.3 }, H, i % 9 === 0));
       this.dragon = null;
       return;
     }
+    const fade = D.t < grow ? Math.min(1, D.t / 8) : Math.max(0, 1 - (D.t - grow) / (D.T - grow));
     const S = AC_LIGHT[D.st] || AC_LIGHT.light;
     const base = this.dark ? S.d : S.c;
     const ramp = this.dark ? S.rd : S.r;
+    const hot = this.dark ? [255, 255, 255] : ramp[0];
     const col = (rgb, al) => "rgba(" + rgb.join(",") + "," + al + ")";
+    const A = this.dark ? 1 : 0.8;
     const width = (i) => {
       const f = i / (N - 1);
-      return H * 0.48 * Math.pow(1 - f, 0.7) * (f < 0.06 ? 0.75 + f * 4 : 1) + 0.6;
+      const neck = 1 - 0.22 * Math.exp(-Math.pow((f - 0.07) / 0.03, 2));
+      return H * 0.7 * Math.pow(1 - f, 0.75) * neck * (f < 0.04 ? 0.8 + f * 5 : 1) + 0.7;
     };
+    // flicker of a flame: two beating waves per tongue
+    const fl = (i, sd) => 0.55 + 0.45 * Math.sin(D.t * 0.9 + i * 1.7 + sd) * Math.sin(D.t * 0.53 + i * 0.7 + sd * 2);
+    const up = (q) => (q.ny < 0 ? 1 : -1);
     c.globalCompositeOperation = add;
     c.lineCap = "round";
     c.lineJoin = "round";
-    // glow, body, spine: each is one smooth shape (an outline around the spine), so nothing doubles up
+    // ---- the roar: shock rings out of the mouth
+    D.rings.forEach((g) => (g.age += k));
+    D.rings = D.rings.filter((g) => g.age < 34);
+    D.rings.forEach((g) => {
+      const u = g.age / 34;
+      c.globalAlpha = (1 - u) * 0.7 * A;
+      c.strokeStyle = col(base, 1);
+      c.lineWidth = Math.max(0.5, 3 * (1 - u));
+      c.beginPath();
+      c.ellipse(g.x, g.y, H * (0.6 + u * 4.2), H * (0.4 + u * 2.6), 0, 0, 6.283);
+      c.stroke();
+      c.globalAlpha = (1 - u) * 0.4 * A;
+      c.beginPath();
+      c.ellipse(g.x, g.y, H * (0.3 + u * 2.6), H * (0.2 + u * 1.6), 0, 0, 6.283);
+      c.stroke();
+    });
+    // ---- flames along the back and the belly
+    c.globalAlpha = fade * 0.5 * A;
+    for (let i = 3; i < N - 2; i += 2) {
+      const q = pts[i];
+      const w = width(i);
+      for (const sd of [1, -1]) {
+        const o = up(q) * sd;
+        const L = w * (sd > 0 ? 1.1 + 1.1 * fl(i, sd) : 0.5 + 0.6 * fl(i, sd));
+        c.fillStyle = col(sd > 0 ? ramp[1] : ramp[2], sd > 0 ? 0.55 : 0.35);
+        const bx = q.x + q.nx * o * w * 0.4;
+        const by = q.y + q.ny * o * w * 0.4;
+        const tx = bx + q.nx * o * L - q.tx * w * 1.5;
+        const ty = by + q.ny * o * L - q.ty * w * 1.5;
+        c.beginPath();
+        c.moveTo(bx + q.tx * w * 0.5, by + q.ty * w * 0.5);
+        c.quadraticCurveTo(bx + q.nx * o * L * 0.6 + q.tx * w * 0.2, by + q.ny * o * L * 0.6 + q.ty * w * 0.2, tx, ty);
+        c.quadraticCurveTo(bx + q.nx * o * L * 0.3 - q.tx * w * 0.6, by + q.ny * o * L * 0.3 - q.ty * w * 0.6, bx - q.tx * w * 0.5, by - q.ty * w * 0.5);
+        c.fill();
+      }
+    }
+    // ---- the body: glow, body and a hot spine, each one smooth shape
     const outline = (wk) => {
       c.beginPath();
       for (let i = 0; i < N; i++) {
@@ -31931,93 +31978,405 @@ class AcLight {
       const g = c.createLinearGradient(pts[0].x, pts[0].y, pts[N - 1].x, pts[N - 1].y);
       g.addColorStop(0, col(rgb, al));
       g.addColorStop(0.6, col(rgb, al * 0.75));
-      g.addColorStop(1, col(rgb, al * 0.2));
+      g.addColorStop(1, col(rgb, al * 0.25));
       return g;
     };
     c.globalAlpha = fade;
-    c.filter = "blur(" + Math.round(H * 0.35) + "px)";
-    outline(3.4);
-    c.fillStyle = along(ramp[1], this.dark ? 0.32 : 0.2);
+    c.filter = "blur(" + Math.round(H * 0.4) + "px)";
+    outline(3.2);
+    c.fillStyle = along(ramp[1], this.dark ? 0.36 : 0.22);
     c.fill();
     c.filter = "none";
     outline(1);
-    c.fillStyle = along(base, this.dark ? 0.62 : 0.5);
+    c.fillStyle = along(base, this.dark ? 0.66 : 0.55);
     c.fill();
-    outline(0.32);
-    c.fillStyle = along(this.dark ? [255, 255, 255] : ramp[0], this.dark ? 0.9 : 0.8);
+    outline(0.3);
+    c.fillStyle = along(hot, this.dark ? 0.92 : 0.8);
     c.fill();
-    // a crest of fins along the back
-    c.fillStyle = col(base, this.dark ? 0.55 : 0.45);
-    for (let i = 6; i < N - 6; i += 4) {
+    // scales: bright chevrons down the body that shimmer as it moves
+    c.lineWidth = Math.max(0.8, H * 0.05);
+    for (let i = 5; i < N - 4; i += 3) {
       const q = pts[i];
       const w = width(i);
-      const fl = w * (1.5 + 0.4 * Math.sin(D.t * 0.3 + i));
-      c.globalAlpha = fade;
+      const sh = 0.35 + 0.65 * Math.max(0, Math.sin(this.t * 0.25 - i * 0.4));
+      c.globalAlpha = fade * sh * 0.55 * A;
+      c.strokeStyle = col(hot, 1);
       c.beginPath();
-      c.moveTo(q.x + q.nx * w * 0.45 - q.tx * w * 0.6, q.y + q.ny * w * 0.45 - q.ty * w * 0.6);
-      c.lineTo(q.x + q.nx * fl - q.tx * w * 1.2, q.y + q.ny * fl - q.ty * w * 1.2);
-      c.lineTo(q.x + q.nx * w * 0.45 + q.tx * w * 0.5, q.y + q.ny * w * 0.45 + q.ty * w * 0.5);
-      c.closePath();
+      c.moveTo(q.x + q.nx * w * 0.4 - q.tx * w * 0.2, q.y + q.ny * w * 0.4 - q.ty * w * 0.2);
+      c.lineTo(q.x + q.tx * w * 0.3, q.y + q.ty * w * 0.3);
+      c.lineTo(q.x - q.nx * w * 0.4 - q.tx * w * 0.2, q.y - q.ny * w * 0.4 - q.ty * w * 0.2);
+      c.stroke();
+    }
+    // ---- claws: two pairs of legs that row through the air
+    [0.18, 0.5].forEach((fr, li) => {
+      const i = Math.round(fr * (N - 1));
+      const q = pts[i];
+      const w = width(i);
+      const o = -up(q);
+      const ph = D.t * 0.32 + li * 2.1;
+      const sx = q.x + q.nx * o * w * 0.35;
+      const sy = q.y + q.ny * o * w * 0.35;
+      const ex = sx + q.nx * o * w * 0.95 - q.tx * w * (0.4 + 0.5 * Math.sin(ph));
+      const ey = sy + q.ny * o * w * 0.95 - q.ty * w * (0.4 + 0.5 * Math.sin(ph));
+      const px = ex + q.nx * o * w * 0.35 + q.tx * w * (0.6 + 0.4 * Math.sin(ph + 1));
+      const py = ey + q.ny * o * w * 0.35 + q.ty * w * (0.6 + 0.4 * Math.sin(ph + 1));
+      c.globalAlpha = fade * 0.85 * A;
+      c.strokeStyle = col(base, 1);
+      c.lineWidth = Math.max(1.2, w * 0.3);
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.quadraticCurveTo(ex, ey, px, py);
+      c.stroke();
+      c.strokeStyle = col(hot, 1);
+      c.lineWidth = Math.max(0.8, w * 0.1);
+      for (let j = -1; j <= 1; j++) {
+        const ca = Math.atan2(q.ty, q.tx) + j * 0.5 + o * 0.6;
+        c.beginPath();
+        c.moveTo(px, py);
+        c.quadraticCurveTo(px + Math.cos(ca) * w * 0.3, py + Math.sin(ca) * w * 0.3, px + Math.cos(ca + o * 0.6) * w * 0.5, py + Math.sin(ca + o * 0.6) * w * 0.5);
+        c.stroke();
+      }
+    });
+    // ---- the tail ends in a flame
+    {
+      const q = pts[N - 1];
+      const w = H * 0.5;
+      for (let j = 0; j < 3; j++) {
+        const L = H * (0.9 + 0.8 * fl(j * 3, j)) * (1 - j * 0.2);
+        const sp = (j - 1) * 0.45;
+        const ca = Math.atan2(-q.ty, -q.tx) + sp + Math.sin(D.t * 0.4 + j) * 0.2;
+        c.globalAlpha = fade * 0.6 * A;
+        c.fillStyle = col(j === 1 ? ramp[0] : ramp[1], 0.75);
+        c.beginPath();
+        c.moveTo(q.x + q.nx * w * 0.25, q.y + q.ny * w * 0.25);
+        c.quadraticCurveTo(q.x + Math.cos(ca) * L * 0.5 + q.nx * w * 0.3, q.y + Math.sin(ca) * L * 0.5 + q.ny * w * 0.3, q.x + Math.cos(ca) * L, q.y + Math.sin(ca) * L);
+        c.quadraticCurveTo(q.x + Math.cos(ca) * L * 0.5 - q.nx * w * 0.3, q.y + Math.sin(ca) * L * 0.5 - q.ny * w * 0.3, q.x - q.nx * w * 0.25, q.y - q.ny * w * 0.25);
+        c.fill();
+      }
+      this.glow(base, q.x, q.y, H * 0.9, fade * 0.5, false);
+    }
+    // ---- the head
+    const hd = pts[0];
+    const ang = Math.atan2(hd.ty, hd.tx);
+    const fy = Math.cos(ang) < 0 ? -1 : 1;
+    const s = H * 1.6;
+    // roars: one as it bursts out, one at the top of its flight; in between it snaps its jaws
+    const roarAt = (t0, d) => (D.t > t0 && D.t < t0 + d ? Math.sin(((D.t - t0) / d) * Math.PI) : 0);
+    const roar = Math.max(roarAt(0, 36), roarAt(grow - 18, 40));
+    const snap = Math.pow(Math.max(0, Math.sin(D.t * 0.12)), 5);
+    const ma = 0.08 + roar * 0.6 + snap * 0.4 * (1 - roar);
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const W = (lx, ly) => ({ x: hd.x + ca * lx - sa * ly * fy, y: hd.y + sa * lx + ca * ly * fy });
+    const mouth = W(s * 0.75, s * 0.12);
+    if (D.roared === 0 && D.t > grow - 12) {
+      D.roared = 1;
+      D.rings.push({ x: mouth.x, y: mouth.y, age: 0 }, { x: mouth.x, y: mouth.y, age: -8 });
+    }
+    // fire breath: sparks blown out of the open jaws
+    if (ma > 0.35 && Math.floor(D.t) % 2 === 0) {
+      const fx = mouth.x + hd.tx * s * 0.6;
+      const fy2 = mouth.y + hd.ty * s * 0.6;
+      this.spawn({ l: fx - 4, r: fx + s * 0.8 * (D.dir > 0 ? 1 : 0.2), t: fy2 + H * 0.4 }, H, false);
+    }
+    // burning eyes leave streaks behind the head
+    const eye = W(s * 0.32, -s * 0.2);
+    D.eh.push(eye);
+    if (D.eh.length > 12) D.eh.shift();
+    for (let j = 1; j < D.eh.length; j++) {
+      const u = j / D.eh.length;
+      c.globalAlpha = fade * u * 0.8 * A;
+      c.strokeStyle = col(hot, 1);
+      c.lineWidth = Math.max(0.6, s * 0.09 * u);
+      c.beginPath();
+      c.moveTo(D.eh[j - 1].x, D.eh[j - 1].y);
+      c.lineTo(D.eh[j].x, D.eh[j].y);
+      c.stroke();
+    }
+    c.save();
+    c.translate(hd.x, hd.y);
+    c.rotate(ang);
+    c.scale(1, fy);
+    c.globalAlpha = fade * (this.dark ? 0.8 : 0.5);
+    c.drawImage(acGlowSprite(base, false), -s * 1.3, -s * 1.0, s * 2.8, s * 2.0);
+    // mane: tongues of flame thrown back from the skull
+    for (let j = 0; j < 7; j++) {
+      const a0 = Math.PI * (0.62 + j * 0.11) + Math.sin(D.t * 0.5 + j * 1.3) * 0.12;
+      const L = s * (0.75 + 0.7 * fl(j * 5, 1));
+      const bx = -s * 0.25;
+      const by = -s * 0.1;
+      c.globalAlpha = fade * 0.55 * A;
+      c.fillStyle = col(j % 2 ? ramp[1] : ramp[2], 0.8);
+      c.beginPath();
+      c.moveTo(bx + Math.cos(a0 - 0.5) * s * 0.25, by + Math.sin(a0 - 0.5) * s * 0.25);
+      c.quadraticCurveTo(bx + Math.cos(a0 - 0.1) * L * 0.7, by + Math.sin(a0 - 0.1) * L * 0.7, bx + Math.cos(a0) * L, by + Math.sin(a0) * L);
+      c.quadraticCurveTo(bx + Math.cos(a0 + 0.2) * L * 0.5, by + Math.sin(a0 + 0.2) * L * 0.5, bx + Math.cos(a0 + 0.5) * s * 0.25, by + Math.sin(a0 + 0.5) * s * 0.25);
       c.fill();
     }
-    // scales catching the light
-    for (let i = 4; i < N; i += 6) {
-      const q = pts[i];
-      const tw = Math.max(0, Math.sin(this.t * 0.3 + i * 1.7));
-      this.glow(this.dark ? [255, 255, 255] : ramp[0], q.x + q.nx * width(i) * 0.25, q.y + q.ny * width(i) * 0.25, width(i) * 0.7 + 1.5, fade * tw * 0.55, true);
+    // horns: two long swept-back horns
+    c.fillStyle = col(this.dark ? ramp[0] : base, 0.9);
+    c.globalAlpha = fade * 0.9;
+    [[-s * 0.15, -s * 0.36, -s * 1.45, -s * 0.85, -s * 0.75, -s * 0.42], [-s * 0.3, -s * 0.24, -s * 1.2, -s * 0.38, -s * 0.75, -s * 0.18]].forEach(([x1, y1, x2, y2, cx, cy]) => {
+      c.beginPath();
+      c.moveTo(x1 + s * 0.08, y1);
+      c.quadraticCurveTo(cx, cy, x2, y2);
+      c.quadraticCurveTo(cx, cy + s * 0.12, x1 - s * 0.08, y1 + s * 0.1);
+      c.fill();
+    });
+    // the lower jaw swings open around its hinge
+    c.save();
+    c.translate(-s * 0.05, s * 0.07);
+    c.rotate(ma);
+    c.fillStyle = col(this.dark ? ramp[0] : base, 0.88);
+    c.beginPath();
+    c.moveTo(-s * 0.3, -s * 0.02);
+    c.lineTo(s * 0.92, -s * 0.02);
+    c.quadraticCurveTo(s * 0.9, s * 0.12, s * 0.7, s * 0.15);
+    c.lineTo(s * 0.35, s * 0.2);
+    c.lineTo(s * 0.28, s * 0.34);
+    c.lineTo(s * 0.18, s * 0.21);
+    c.quadraticCurveTo(-s * 0.15, s * 0.22, -s * 0.3, -s * 0.02);
+    c.fill();
+    c.fillStyle = col(hot, 1);
+    for (let x = 0.22; x < 0.9; x += 0.16) {
+      c.beginPath();
+      c.moveTo(s * (x - 0.035), -s * 0.02);
+      c.lineTo(s * x, -s * (0.02 + (x > 0.75 ? 0.15 : 0.09)));
+      c.lineTo(s * (x + 0.035), -s * 0.02);
+      c.fill();
     }
-    // whiskers: two long tendrils from the snout that trail back and wave
-    const hd = pts[0];
-    c.lineWidth = 1.1;
+    c.restore();
+    // fire in the throat, seen when the jaws are open
+    c.globalAlpha = fade * Math.min(1, ma * 1.6) * A;
+    c.drawImage(acGlowSprite(hot, true), s * 0.05, -s * 0.2 + ma * s * 0.2, s * 0.9, s * 0.55 + ma * s * 0.6);
+    // upper head: long snout, an angry brow, the back of the skull
+    c.globalAlpha = fade * 0.92;
+    c.fillStyle = col(this.dark ? ramp[0] : base, 0.9);
+    c.beginPath();
+    c.moveTo(s * 1.05, -s * 0.02);
+    c.quadraticCurveTo(s * 1.02, -s * 0.18, s * 0.82, -s * 0.2);
+    c.lineTo(s * 0.62, -s * 0.2);
+    c.lineTo(s * 0.5, -s * 0.28);
+    c.lineTo(s * 0.18, -s * 0.46);
+    c.quadraticCurveTo(-s * 0.15, -s * 0.5, -s * 0.42, -s * 0.3);
+    c.quadraticCurveTo(-s * 0.56, -s * 0.05, -s * 0.36, s * 0.12);
+    c.lineTo(-s * 0.05, s * 0.07);
+    c.lineTo(s * 1.0, s * 0.05);
+    c.closePath();
+    c.fill();
+    // upper fangs
+    c.fillStyle = col(hot, 1);
+    for (let x = 0.2; x < 0.95; x += 0.15) {
+      c.beginPath();
+      c.moveTo(s * (x - 0.035), s * 0.05);
+      c.lineTo(s * x, s * (0.05 + (x > 0.8 ? 0.17 : 0.1)));
+      c.lineTo(s * (x + 0.035), s * 0.05);
+      c.fill();
+    }
+    // nostril and a brow ridge that slants down to the snout: the glare
+    c.strokeStyle = col(hot, 1);
+    c.lineWidth = Math.max(1.2, s * 0.06);
+    c.globalAlpha = fade;
+    c.beginPath();
+    c.moveTo(s * 0.02, -s * 0.4);
+    c.quadraticCurveTo(s * 0.3, -s * 0.36, s * 0.52, -s * 0.24);
+    c.stroke();
+    c.beginPath();
+    c.arc(s * 0.9, -s * 0.12, Math.max(0.8, s * 0.03), 0, 6.283);
+    c.stroke();
+    // the eye: a narrow burning slit under the brow
+    c.fillStyle = col(hot, 1);
+    c.beginPath();
+    c.moveTo(s * 0.14, -s * 0.22);
+    c.quadraticCurveTo(s * 0.3, -s * 0.32, s * 0.48, -s * 0.22);
+    c.quadraticCurveTo(s * 0.32, -s * 0.15, s * 0.14, -s * 0.22);
+    c.fill();
+    this.glow(hot, s * 0.32, -s * 0.22, s * 0.38, fade * (0.75 + 0.25 * Math.sin(D.t * 0.6)), true);
+    c.restore();
+    // whiskers: two long tendrils from the snout that trail back and lash
+    c.lineWidth = Math.max(1, H * 0.07);
     for (const sd of [-1, 1]) {
-      c.globalAlpha = fade * 0.8;
+      c.globalAlpha = fade * 0.85 * A;
       c.strokeStyle = col(base, 1);
       c.beginPath();
-      for (let i = 0; i <= 22; i++) {
+      for (let i = 0; i <= 26; i++) {
         const q = pts[Math.min(N - 1, i)];
-        const off = H * (0.35 + i * 0.05) * sd + Math.sin(i * 0.5 - D.t * 0.35 + sd) * H * 0.25 * (i / 22);
-        const x = q.x + q.nx * off + hd.tx * H * 0.4 * (1 - i / 22);
-        const y = q.y + q.ny * off + hd.ty * H * 0.4 * (1 - i / 22);
+        const off = H * (0.3 + i * 0.055) * sd + Math.sin(i * 0.55 - D.t * 0.45 + sd) * H * 0.35 * (i / 26);
+        const lead = s * 0.9 * (1 - i / 26);
+        const x = q.x + q.nx * off + hd.tx * lead;
+        const y = q.y + q.ny * off + hd.ty * lead;
         if (i) c.lineTo(x, y);
         else c.moveTo(x, y);
       }
       c.stroke();
     }
-    // the head: a long glowing skull, swept horns and two bright eyes
-    const ang = Math.atan2(hd.ty, hd.tx);
-    c.save();
-    c.translate(hd.x, hd.y);
-    c.rotate(ang);
-    c.globalAlpha = fade * (this.dark ? 0.75 : 0.5);
-    c.drawImage(acGlowSprite(base, false), -H * 1.4, -H * 0.9, H * 2.8, H * 1.8);
-    c.globalAlpha = fade * 0.9;
-    c.fillStyle = col(this.dark ? ramp[0] : base, 0.85);
-    c.beginPath();
-    c.moveTo(H * 0.75, 0);
-    c.quadraticCurveTo(H * 0.3, -H * 0.42, -H * 0.35, -H * 0.3);
-    c.lineTo(-H * 0.35, H * 0.3);
-    c.quadraticCurveTo(H * 0.3, H * 0.42, H * 0.75, 0);
-    c.fill();
-    c.strokeStyle = col(base, 0.95);
-    c.lineWidth = 1.5;
-    for (const sd of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(-H * 0.1, sd * H * 0.22);
-      c.quadraticCurveTo(-H * 0.6, sd * H * 0.55, -H * 1.15, sd * H * 0.42);
-      c.stroke();
-      c.fillStyle = this.dark ? "#FFFFFF" : col(ramp[0], 1);
-      c.globalAlpha = fade;
-      c.beginPath();
-      c.arc(H * 0.22, sd * H * 0.13, Math.max(1.2, H * 0.06), 0, 6.283);
-      c.fill();
-      this.glow(this.dark ? [255, 255, 255] : base, H * 0.22, sd * H * 0.13, H * 0.25, fade * 0.8, true);
-    }
-    c.restore();
     // it sheds its style's particles as it flies
-    if (D.t < D.T * 0.85 && Math.floor(D.t) % 3 === 0) {
+    if (D.t < D.T * 0.88 && Math.floor(D.t) % 2 === 0) {
       const q = pts[Math.floor(Math.random() * N)];
       this.spawn({ l: q.x - 4, r: q.x + 4, t: q.y - H * 0.35 }, H, false);
     }
+  }
+  // the beam: a long soft light ahead of x (the place the next letters go), fine dust drifting in it,
+  // a small glow on the edge and, for the caret, a lit bar
+  beam(x, y, h, e, S, base, add, k, lv, bar) {
+    const c = this.ctx;
+    const L = h * (7 + 3 * e + lv * 1.5);
+    c.globalCompositeOperation = add;
+    c.save();
+    c.beginPath();
+    c.rect(x + 1, y - h * 3, L * 1.3, h * 6);
+    c.clip();
+    c.globalAlpha = e * (this.dark ? 0.62 : 0.3) * (1 + lv * 0.12);
+    c.drawImage(acGlowSprite(base, false), x - L * 0.92, y - h * 1.55, L * 1.9, h * 3.1);
+    c.globalAlpha = e * (this.dark ? 0.5 : 0.26);
+    c.drawImage(acGlowSprite(this.dark ? S.d : base, true), x - L * 0.4, y - h * 0.8, L, h * 1.6);
+    if (!this.bdust || this.bdust.length !== 22) this.bdust = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random() * 2 - 1, vx: 0.0006 + Math.random() * 0.0016, vy: (Math.random() - 0.5) * 0.004, s: 0.5 + Math.random() * 0.9, ph: Math.random() * 6.283 }));
+    c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
+    const ds = Math.max(1, h / 22);
+    this.bdust.forEach((d) => {
+      d.x += d.vx * k;
+      d.y += (d.vy + Math.sin(this.t * 0.03 + d.ph) * 0.002) * k;
+      if (d.x > 1 || Math.abs(d.y) > 1) {
+        d.x = Math.random() * 0.15;
+        d.y = Math.random() * 2 - 1;
+      }
+      const fall = Math.pow(1 - d.x, 1.6) * (1 - Math.abs(d.y) * 0.7);
+      c.globalAlpha = e * fall * (this.dark ? 0.8 : 0.55) * (0.6 + 0.4 * Math.sin(this.t * 0.12 + d.ph));
+      c.beginPath();
+      c.arc(x + 3 + d.x * L * 0.9, y + d.y * h * 1.2 * (0.5 + d.x * 0.6), d.s * ds, 0, 6.283);
+      c.fill();
+    });
+    c.restore();
+    c.globalAlpha = e * (this.dark ? 0.6 : 0.35);
+    c.drawImage(acGlowSprite(base, true), x - h * 0.3, y - h * 0.75, h * 0.6, h * 1.5);
+    if (!bar) return;
+    const bw = 2 + lv * 0.5;
+    c.globalAlpha = Math.min(1, 0.35 + e);
+    c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x - bw / 2, y - h * 0.52, bw, h * 1.04, bw / 2);
+    else c.rect(x - bw / 2, y - h * 0.52, bw, h * 1.04);
+    c.fill();
+  }
+  // 5.46: the note's name is written out with the light when the note opens: the letters appear one by
+  // one behind a beam, glow in the style's colour and cool down, and the style's particles rise from them
+  writeTitle(el) {
+    if (!el || !el.isConnected || this.reduce.matches || document.activeElement === el) return false;
+    const er = el.getBoundingClientRect();
+    if (!er.width || !er.height || er.bottom < 0 || er.top > window.innerHeight) return false;
+    const xs = [];
+    try {
+      const rg = document.createRange();
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = tw.nextNode()) && xs.length < 160) {
+        for (let i = 0; i < n.length; i++) {
+          rg.setStart(n, i);
+          rg.setEnd(n, i + 1);
+          const q = rg.getBoundingClientRect();
+          if (q.height) xs.push({ l: q.left - er.left, r: q.right - er.left, t: q.top - er.top, h: q.height, sp: !/\S/.test(n.data[i]) });
+        }
+      }
+    } catch (_) {
+      return false;
+    }
+    if (!xs.length) return false;
+    try {
+      const m = getComputedStyle(el).color.match(/[\d.]+/g);
+      this.inkDark = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 > 0.55;
+    } catch (_) {}
+    if (this.tw && this.tw.el !== el) this.endTitle();
+    const dur = Math.max(650, Math.min(1800, xs.length * 46));
+    // how to hide the letters not written yet: a title without its own background is clipped; a title that is
+    // a card of its own (a theme gives it a background) keeps its card, and the canvas covers the letters with
+    // the card's colour; anything else (a picture, a gradient, an inverted page) just gets the beam
+    const cs = getComputedStyle(el);
+    const bg = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
+    const b = document.body.classList;
+    const inv = b.contains("ac-tz-darkmode") && !b.contains("theme-dark");
+    let mode = "none";
+    if (cs.backgroundImage === "none" && bg.length === 4 && bg[3] === 0) mode = "clip";
+    else if (cs.backgroundImage === "none" && bg.length === 3 && !inv) mode = "cover";
+    this.tw = { el, xs, i: 0, t: -180, dur, W: er.width, mode, bg: "rgb(" + bg.slice(0, 3).join(",") + ")" };
+    if (mode === "clip") el.style.clipPath = "inset(-40% 100% -40% -40%)";
+    // if the window stops drawing (hidden, minimised), never leave the name hidden
+    const T0 = this.tw;
+    window.setTimeout(() => {
+      if (this.tw === T0) this.endTitle();
+      else if (T0.mode === "clip" && T0.el.style.clipPath) T0.el.style.clipPath = "";
+    }, dur + 2500);
+    el.style.setProperty("--ac-tw-dur", dur + 1700 + "ms");
+    el.removeClass("ac-tw");
+    void el.offsetWidth;
+    el.addClass("ac-tw");
+    window.clearTimeout(el._acTw);
+    el._acTw = window.setTimeout(() => el.removeClass("ac-tw"), dur + 1900);
+    this.wake();
+    return true;
+  }
+  endTitle() {
+    const T = this.tw;
+    if (!T) return;
+    T.el.style.clipPath = "";
+    this.tw = null;
+  }
+  drawTitle(k, add, S, base) {
+    const T = this.tw;
+    const c0 = this.ctx;
+    const el = T.el;
+    if (!el.isConnected || document.activeElement === el || T.t > T.dur + 700) {
+      if (document.activeElement === el) el.removeClass("ac-tw");
+      return this.endTitle();
+    }
+    T.t += k * 16.667;
+    if (T.t < 0) {
+      if (T.mode === "cover") {
+        const er0 = el.getBoundingClientRect();
+        c0.globalCompositeOperation = "source-over";
+        c0.globalAlpha = 1;
+        c0.fillStyle = T.bg;
+        T.xs.forEach((q) => c0.fillRect(er0.left + q.l, er0.top + q.t - 2, q.r - q.l + 1, q.h + 4));
+      }
+      return;
+    }
+    const n = T.xs.length;
+    const p = Math.min(1, T.t / T.dur);
+    // a writer's rhythm: quick runs and small stops, never perfectly even
+    const f = Math.min(n, (p + 0.035 * Math.sin(p * 19)) * n);
+    const i = Math.min(n - 1, Math.floor(f));
+    const ch = T.xs[i];
+    const er = el.getBoundingClientRect();
+    const x = p >= 1 ? T.xs[n - 1].r : ch.l + (ch.r - ch.l) * Math.max(0, Math.min(1, f - i));
+    // letters typed so far rise their particles, as when you type them
+    while (T.i < Math.min(n, Math.ceil(f))) {
+      const q = T.xs[T.i++];
+      if (!q.sp && Math.random() < 0.75) this.spawn({ l: er.left + q.l, r: er.left + q.r, t: er.top + q.t + q.h * 0.3 }, Math.min(q.h * 0.62, 40), false);
+    }
+    // reveal: the lines above fully, the current line up to the beam
+    if (T.mode === "cover") {
+      if (p < 1) {
+        c0.globalCompositeOperation = "source-over";
+        c0.globalAlpha = 1;
+        c0.fillStyle = T.bg;
+        let top = -1;
+        T.xs.forEach((q, j) => {
+          if (j < i || (j === i && q.r <= x)) return;
+          const l = j === i ? x : q.l;
+          if (l < q.r) c0.fillRect(er.left + l, er.top + q.t - 2, q.r - l + 1, q.h + 4);
+          top = q.t;
+        });
+        void top;
+      }
+    } else if (T.mode !== "clip") {
+      // nothing to hide
+    } else if (p >= 1) el.style.clipPath = "";
+    else {
+      const top = i && Math.abs(ch.t - T.xs[0].t) > ch.h * 0.5 ? ch.t + "px" : "-40%";
+      const bot = ch.t + ch.h + "px";
+      el.style.clipPath = "polygon(-40px -40%, " + (T.W + 40) + "px -40%, " + (T.W + 40) + "px " + top + ", " + x + "px " + top + ", " + x + "px " + bot + ", -40px " + bot + ")";
+    }
+    const e = p < 1 ? Math.min(1, T.t / 160) : Math.max(0, 1 - (T.t - T.dur) / 700);
+    if (e > 0) this.beam(er.left + x, er.top + ch.t + ch.h * 0.5, ch.h * 0.78, e, S, base, add, k, 0, p < 1);
   }
   // where the caret is on screen, read from the editor that was typed in last
   caret() {
@@ -32061,7 +32420,7 @@ class AcLight {
       this.rib = [];
       this.fit();
     }
-    const busy = this.energy > 0.012 || this.parts.length || this.rib.some((q) => q) || this.heat > 0 || this.dragon;
+    const busy = this.energy > 0.012 || this.parts.length || this.rib.some((q) => q) || this.heat > 0 || this.dragon || this.tw;
     this.raf = busy ? requestAnimationFrame(this.loop) : 0;
     if (!this.raf) {
       this.ctx.clearRect(0, 0, this.W, this.H);
@@ -32193,44 +32552,10 @@ class AcLight {
     if (cur && this.energy > 0.02 && !(st === "ink" && !this.dark)) {
       let e = Math.min(1, this.energy);
       if (st === "embers") e *= 0.85 + 0.15 * Math.sin(this.t * 0.9) * Math.sin(this.t * 0.37);
-      const h = cur.h;
-      const L = h * (7 + 3 * e + this.level * 1.5);
-      c.globalCompositeOperation = add;
-      c.save();
-      c.beginPath();
-      c.rect(cur.x + 1, cur.y - h * 3, L * 1.3, h * 6);
-      c.clip();
-      c.globalAlpha = e * (this.dark ? 0.62 : 0.3) * (1 + this.level * 0.12);
-      c.drawImage(acGlowSprite(base, false), cur.x - L * 0.92, cur.y - h * 1.55, L * 1.9, h * 3.1);
-      c.globalAlpha = e * (this.dark ? 0.5 : 0.26);
-      c.drawImage(acGlowSprite(this.dark ? S.d : base, true), cur.x - L * 0.4, cur.y - h * 0.8, L, h * 1.6);
-      // fine dust floating in the beam, it drifts slowly and is brightest near the caret
-      if (!this.bdust || this.bdust.length !== 22) this.bdust = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random() * 2 - 1, vx: 0.0006 + Math.random() * 0.0016, vy: (Math.random() - 0.5) * 0.004, s: 0.5 + Math.random() * 0.9, ph: Math.random() * 6.283 }));
-      c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
-      this.bdust.forEach((d) => {
-        d.x += d.vx * k;
-        d.y += (d.vy + Math.sin(this.t * 0.03 + d.ph) * 0.002) * k;
-        if (d.x > 1 || Math.abs(d.y) > 1) {
-          d.x = Math.random() * 0.15;
-          d.y = Math.random() * 2 - 1;
-        }
-        const fall = Math.pow(1 - d.x, 1.6) * (1 - Math.abs(d.y) * 0.7);
-        c.globalAlpha = e * fall * (this.dark ? 0.8 : 0.55) * (0.6 + 0.4 * Math.sin(this.t * 0.12 + d.ph));
-        c.beginPath();
-        c.arc(cur.x + 3 + d.x * L * 0.9, cur.y + d.y * h * 1.2 * (0.5 + d.x * 0.6), d.s, 0, 6.283);
-        c.fill();
-      });
-      c.restore();
-      c.globalAlpha = e * (this.dark ? 0.6 : 0.35);
-      c.drawImage(acGlowSprite(base, true), cur.x - h * 0.3, cur.y - h * 0.75, h * 0.6, h * 1.5);
-      const bw = 2 + this.level * 0.5;
-      c.globalAlpha = Math.min(1, 0.35 + e);
-      c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
-      c.beginPath();
-      if (c.roundRect) c.roundRect(cur.x - bw / 2, cur.y - h * 0.52, bw, h * 1.04, bw / 2);
-      else c.rect(cur.x - bw / 2, cur.y - h * 0.52, bw, h * 1.04);
-      c.fill();
+      this.beam(cur.x, cur.y, cur.h, e, S, base, add, k, this.level, true);
     }
+    // ---- the note's name being written out with the same light
+    if (this.tw) this.drawTitle(k, add, S, base, st);
     // ---- the particles
     const born = [];
     let alive = 0;
@@ -32665,134 +32990,49 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
 });
 
-// 5.45: the light passes over headings too. When a heading comes into view (or the pointer rests on it),
-// a soft beam sweeps across its letters in the colour of the caret style and leaves them as they were.
-const AC_HL_SEL = ".markdown-reading-view :is(h1, h2, h3), .inline-title, .markdown-source-view .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3):not(.cm-active)";
+// 5.46: the light writes the note's name. When a note opens, its title (the note's name) is written out
+// letter by letter with the same beam and particles as typing. Headings in the text are left alone.
 Object.assign(AlchemyFlowPlugin.prototype, {
   headingLightOn() {
     if (this.settings.headingLight === false) return false;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
     return typeof this.pgPro === "function" ? !!this.pgPro() : !!this.settings.isPro;
   },
-  sweepHeading(el) {
-    if (!el || !el.isConnected || el._acHlBusy) return;
-    const now = performance.now();
-    if (el._acHl && now - el._acHl < 2200) return;
-    // the band of light is a separate layer that only blends over the heading's letters; the heading
-    // itself is never touched, so no style of the page can hide it
-    let rc;
-    try {
-      // the box of the letters themselves (a heading block is often as wide as the page)
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      let L = Infinity;
-      let T = Infinity;
-      let Rr = -Infinity;
-      let B = -Infinity;
-      Array.from(r.getClientRects()).forEach((q) => {
-        if (q.width < 1 || q.height < 1) return;
-        L = Math.min(L, q.left);
-        T = Math.min(T, q.top);
-        Rr = Math.max(Rr, q.right);
-        B = Math.max(B, q.bottom);
-      });
-      if (L < Infinity) rc = { left: L, top: T, width: Rr - L, height: B - T, bottom: B };
-    } catch (_) {}
-    if (!rc || rc.width < 4) rc = el.getBoundingClientRect();
-    if (!rc.width || rc.bottom < 0 || rc.top > window.innerHeight) return;
-    el._acHl = now;
-    el._acHlBusy = true;
-    const pad = Math.min(14, rc.height * 0.25);
-    // two layers: the band that lights the letters, and a soft halo of light around it
-    const bw = Math.max(60, Math.min(220, rc.height * 3.2));
-    // the layers live inside the note's scroller, so they move with the text if the page scrolls
-    const host = el.closest(".markdown-preview-view, .cm-scroller") || document.body;
-    const hr = host === document.body ? { left: 0, top: 0 } : host.getBoundingClientRect();
-    if (host !== document.body && getComputedStyle(host).position === "static") host.style.position = "relative";
-    const ox = host === document.body ? 0 : host.scrollLeft - hr.left;
-    const oy = host === document.body ? 0 : host.scrollTop - hr.top;
-    const layers = ["ac-hl-halo", "ac-hl-beam"].map((cls) => {
-      const d = host.createDiv({ cls: cls + (host === document.body ? " is-fixed" : "") });
-      d.style.left = rc.left + ox - pad + "px";
-      d.style.top = rc.top + oy - pad * 0.5 + "px";
-      d.style.width = rc.width + pad * 2 + "px";
-      d.style.height = rc.height + pad + "px";
-      d.style.setProperty("--hl-w", bw + "px");
-      d.style.setProperty("--hl-x", rc.width + pad * 2 + bw + "px");
-      return d;
-    });
-    const done = () => {
-      layers.forEach((d) => d.remove());
-      el._acHlBusy = false;
-    };
-    window.setTimeout(done, 1500);
+  writeNoteTitle(leaf) {
+    const light = this._light;
+    const view = leaf && leaf.view;
+    const file = view && view.file;
+    if (!light || !file || !view.containerEl) return;
+    const el = view.containerEl.querySelector(".inline-title");
+    if (!el || !el.isConnected) return;
+    // a note's name is written when it is opened, not every time you click between tabs
+    this._acTw = this._acTw || new Map();
+    const now = Date.now();
+    if (now - (this._acTw.get(file.path) || 0) < 600000) return;
+    if (light.writeTitle(el)) this._acTw.set(file.path, now);
   },
   setupHeadingLight() {
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!this.headingLightOn()) return;
-        entries.forEach((en, i) => {
-          if (en.isIntersecting) {
-            io.unobserve(en.target);
-            window.setTimeout(() => this.sweepHeading(en.target), 520 + 120 * i);
-          }
-        });
-      },
-      { threshold: 0.6 }
-    );
-    const watched = new WeakSet();
-    const scan = (root) => {
-      if (!root || !root.querySelectorAll) return;
-      const list = root.matches && root.matches(AC_HL_SEL) ? [root] : [];
-      root.querySelectorAll(AC_HL_SEL).forEach((x) => list.push(x));
-      list.forEach((x) => {
-        if (watched.has(x)) return;
-        watched.add(x);
-        io.observe(x);
-      });
+    // a note opened in this tab, or a tab with another note brought forward (a new tab does not always
+    // report "file-open"); the same note is written once per 10 minutes
+    let tm = 0;
+    const later = (file) => {
+      if (!this.headingLightOn()) return;
+      window.clearTimeout(tm);
+      // wait for the view to lay the title out, then find the tab that shows this note
+      tm = window.setTimeout(() => {
+        const ws = this.app.workspace;
+        const act = ws.getActiveViewOfType ? ws.getActiveViewOfType(require("obsidian").MarkdownView) : null;
+        const f = file || (act && act.file);
+        if (!f) return;
+        let leaf = act && act.file === f ? act.leaf : null;
+        if (!leaf) leaf = ws.getLeavesOfType("markdown").find((l) => l.view && l.view.file === f && l.view.containerEl.offsetParent);
+        this.writeNoteTitle(leaf);
+      }, 40);
     };
-    let q = new Set();
-    let raf = 0;
-    const mo = new MutationObserver((ms) => {
-      ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && q.add(n)));
-      if (q.size && !raf)
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          const items = Array.from(q);
-          q = new Set();
-          items.forEach((n) => n.isConnected && scan(n));
-        });
-    });
-    mo.observe(document.body, { childList: true, subtree: true });
-    scan(document.body);
-    // opening a note lights its title and the headings in view, one after another
-    this.registerEvent(
-      this.app.workspace.on("file-open", () => {
-        if (!this.headingLightOn()) return;
-        window.setTimeout(() => {
-          const leaf = this.app.workspace.getMostRecentLeaf ? this.app.workspace.getMostRecentLeaf() : null;
-          const root = leaf && leaf.view && leaf.view.containerEl;
-          if (!root) return;
-          const list = Array.from(root.querySelectorAll(AC_HL_SEL)).filter((x) => {
-            const r = x.getBoundingClientRect();
-            return r.height && r.top < window.innerHeight && r.bottom > 0;
-          });
-          list.slice(0, 6).forEach((x, i) => {
-            x._acHl = 0;
-            window.setTimeout(() => this.sweepHeading(x), 140 * i);
-          });
-        }, 480);
-      })
-    );
-    // the pointer resting on a heading lights it again
-    this.registerDomEvent(document, "mouseover", (e) => {
-      const t = e.target && e.target.closest && e.target.closest(AC_HL_SEL);
-      if (t && this.headingLightOn()) this.sweepHeading(t);
-    });
+    this.registerEvent(this.app.workspace.on("file-open", (file) => file && later(file)));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => later(null)));
     this.register(() => {
-      mo.disconnect();
-      io.disconnect();
-      if (raf) cancelAnimationFrame(raf);
+      if (this._light) this._light.endTitle();
     });
   },
 });
@@ -33288,8 +33528,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       [s.writingDragon === false, L("Выкл", "Off"), () => this.setWritingOption("writingDragon", false)],
     ]);
     chips([
-      [this.headingLightOn(), L("Свет на заголовках: вкл · Pro", "Light on headings: on · Pro"), () => {
-        if (!this.settings.isPro && typeof this.pgNeedPro === "function" && this.pgNeedPro(L("Свет на заголовках", "Light on headings"))) return;
+      [this.headingLightOn(), L("Название пишется светом: вкл · Pro", "Note name written in light: on · Pro"), () => {
+        if (!this.settings.isPro && typeof this.pgNeedPro === "function" && this.pgNeedPro(L("Название пишется светом", "Note name written in light"))) return;
         this.setWritingOption("headingLight", true);
       }],
       [s.headingLight === false, L("Выкл", "Off"), () => this.setWritingOption("headingLight", false)],
