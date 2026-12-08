@@ -29,6 +29,18 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.43.0
+
+**The writing light, rebuilt as one thing.** The light now comes from your words instead of floating next to them:
+- the letters you have just typed glow for a moment and cool down to the ink of the page;
+- a soft bloom follows the caret on a spring and leaves a short trace of light under the words;
+- the particles rise out of the letters you typed, share one gentle current, and move with the page when it scrolls;
+- Backspace draws a few motes back into the caret, and the trace of light goes back with the letters.
+
+Each style shows the light its own way. Light leaves violet motes. Sakura petals turn and glide as they fall. Stars leave stardust joined by faint constellation lines. Fireflies blink and wander. Embers throw white-hot sparks that rise and cool from gold to red. Snow drifts down as six-armed crystals with frost glints. Ink leaves wet letters that dry, with drops that splash.
+
+The colours also follow the page you actually see, so "Lights off while typing" now gets real glowing light.
+
 ## What's new in 5.42.0
 
 **中文与日本語界面 / Chinese and Japanese interface.** The panels, popovers, menus, buttons, tooltips and notices now show in Simplified Chinese or Japanese (760 interface labels each), and the file list's group labels too. New installs pick the language from Obsidian's own language; anyone can switch in Settings → Alchemy Craft → Language. Longer hints are still in English for now.

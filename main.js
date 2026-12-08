@@ -31653,17 +31653,59 @@ class AcBeam {
   }
 }
 
-// 5.30.1: the caret trail lives on its own screen-wide canvas. Every particle has its own life and physics,
-// so petals flutter down, ink drops splash, embers rise and cool, instead of all vanishing together when
-// you stop typing. The loop runs only while something is still in the air.
-class AcTrail {
+// =========================================================================
+// 5.43: THE WRITING LIGHT. One light system instead of a caret, a beam and loose particles:
+// - the letters you have just typed hold the light for a moment and cool down (an editor decoration);
+// - a soft bloom follows the caret on a spring, and leaves a short trace of light under the words;
+// - the particles rise out of the very letters that were typed, ride one shared flow field, and move
+//   with the page when it scrolls, so the whole thing reads as one stream that comes from the writing.
+// Each style keeps the same structure and shows the light its own way (petals, stardust and constellations,
+// fireflies, sparks and cooling coals, frost, wet ink).
+// =========================================================================
+const AC_LIGHT = {
+  // c = colour on a light page, d = on a dark page; r = the cooling ramp of the particles (light / dark)
+  light: { c: [112, 94, 238], d: [214, 206, 255], r: [[104, 84, 236], [118, 98, 242], [132, 112, 246], [148, 130, 250]], rd: [[236, 232, 255], [206, 196, 255], [170, 156, 255], [140, 124, 250]] },
+  sakura: { c: [236, 96, 146], d: [255, 196, 218], r: [[236, 96, 146], [244, 124, 166], [248, 150, 184], [250, 176, 202]], rd: [[255, 186, 210], [252, 160, 194], [244, 136, 178], [232, 118, 164]] },
+  stars: { c: [222, 156, 0], d: [255, 232, 160], r: [[214, 148, 0], [226, 164, 14], [236, 180, 40], [242, 194, 70]], rd: [[255, 248, 214], [255, 232, 160], [255, 212, 110], [250, 190, 80]] },
+  fireflies: { c: [110, 168, 18], d: [226, 255, 156], r: [[110, 168, 18], [128, 186, 30], [150, 200, 50], [170, 214, 80]], rd: [[240, 255, 200], [226, 255, 156], [200, 245, 110], [170, 225, 80]] },
+  embers: { c: [244, 108, 32], d: [255, 206, 150], r: [[255, 176, 60], [250, 128, 40], [226, 84, 34], [180, 52, 30]], rd: [[255, 244, 206], [255, 196, 110], [255, 120, 46], [210, 60, 34]] },
+  snow: { c: [58, 150, 222], d: [236, 248, 255], r: [[46, 140, 218], [64, 154, 226], [86, 168, 234], [110, 182, 240]], rd: [[255, 255, 255], [226, 244, 255], [190, 226, 255], [150, 204, 250]] },
+  ink: { c: [42, 35, 62], d: [228, 220, 255], r: [[42, 35, 62], [58, 50, 82], [76, 68, 102], [96, 88, 122]], rd: [[236, 230, 255], [214, 206, 255], [190, 180, 250], [166, 156, 240]] },
+};
+const acLightSprites = new Map();
+// a soft round glow of one colour, drawn once and reused (radial gradients per particle per frame are slow)
+function acGlowSprite(rgb, hard) {
+  const key = rgb.join(",") + (hard ? "h" : "s");
+  let s = acLightSprites.get(key);
+  if (s) return s;
+  s = document.createElement("canvas");
+  s.width = s.height = 64;
+  const g = s.getContext("2d");
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const c = "rgba(" + rgb.join(",") + ",";
+  const stops = hard ? [[0, 1], [0.22, 0.85], [0.45, 0.28], [0.7, 0.06], [1, 0]] : [[0, 0.85], [0.18, 0.55], [0.42, 0.2], [0.7, 0.05], [1, 0]];
+  stops.forEach(([o, a]) => gr.addColorStop(o, c + a + ")"));
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  acLightSprites.set(key, s);
+  return s;
+}
+
+class AcLight {
   constructor() {
     this.cv = document.body.createEl("canvas", { cls: "ac-trail" });
     this.ctx = this.cv.getContext("2d");
     this.parts = [];
+    this.rib = [];
+    this.head = null;
+    this.energy = 0;
     this.raf = 0;
     this.t = 0;
     this.last = 0;
+    this.view = null;
+    this.anchor = null;
+    this.lastStar = null;
+    this.reduce = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
     this.fit = () => {
       const d = window.devicePixelRatio || 1;
       this.W = window.innerWidth;
@@ -31680,54 +31722,145 @@ class AcTrail {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.cv.remove();
   }
-  // A small, quiet trail: a few tiny particles right behind the caret that melt within a second.
-  // x, y = the caret's middle on screen, h = its height (only used to keep them near the line).
-  burst(x, y, h, n) {
-    const st = acCaretStyle();
-    const R = Math.random;
-    // 5.41: particles scale with the line (a little larger than before), and each keystroke sends a small stream
-    const k = Math.max(1.3, Math.min(2.4, h / 14));
-    const add = (p) => {
-      p.age = 0;
-      p.ph = R() * 6.283;
-      p.st = st;
-      this.parts.push(p);
-    };
-    const near = () => ({ x: x - 1 + R() * 4, y: y + (R() - 0.5) * h * 0.5 });
-    const chance = (q) => R() < Math.min(0.95, q * 1.5);
-    const reps = st === "light" || !st ? 1 : 2 + (n > 2 ? 1 : 0);
-    for (let rep = 0; rep < reps; rep++) {
-    if (st === "sakura") {
-      if (chance(0.45)) add({ ...near(), vx: 0.3 + R() * 0.6, vy: -0.45 - R() * 0.35, s: k * (2 + R() * 0.9), rot: R() * 6.283, vr: (R() - 0.5) * 0.05, flip: R() * 6.283, vf: 0.07 + R() * 0.06, life: 75 + R() * 35 });
-    } else if (st === "stars") {
-      if (chance(0.6)) add({ x: x - 1 - R() * 4, y: y - h * 0.32 + (R() - 0.5) * h * 0.3, vx: -0.6 - R() * 1.1, vy: -0.35 - R() * 0.55, s: k * (0.85 + R() * 0.7), rot: R() * 6.283, life: 85 + R() * 45 });
-    } else if (st === "fireflies") {
-      if (chance(0.35)) add({ ...near(), vx: 0.15, vy: -0.1, dir: -0.5 + (R() - 0.5), sp: 0.18 + R() * 0.15, s: k * (0.8 + R() * 0.4), life: 80 + R() * 40 });
-    } else if (st === "embers") {
-      add({ ...near(), vx: -0.2 + R() * 0.9, vy: -0.45 - R() * 0.5, s: k * (0.55 + R() * 0.35), life: 30 + R() * 22 });
-    } else if (st === "snow") {
-      if (chance(0.55)) add({ ...near(), vx: 0.15 + R() * 0.35, vy: 0.08 + R() * 0.2, s: k * (0.7 + R() * 0.7), rot: R() * 6.283, vr: (R() - 0.5) * 0.03, life: 65 + R() * 40 });
-    } else if (st === "ink") {
-      if (chance(0.4)) add({ ...near(), vx: 0.5 + R() * 0.7, vy: -0.7 - R() * 0.4, s: k * (0.8 + R() * 0.4), land: 7 + R() * 5, splat: 0, R: k * (1.8 + R() * 1.3), life: 55 + R() * 30 });
-    } else {
-      // 5.41: "Light" is a flowing stream: motes left behind the caret drift back and up on a gentle wave,
-      // most of them small bright points, some soft out-of-focus orbs, now and then a twinkle
-      const sc = k * 0.85;
-      const m = Math.min(6, 3 + Math.round(n * 0.8));
-      for (let i = 0; i < m; i++) {
-        const kind = R();
-        const base = { x: x - 1 - R() * 4, y: y - h * 0.3 + (R() - 0.5) * h * 0.3, vx: -0.55 - R() * 1.1, vy: -0.3 - R() * 0.5, amp: 0.15 + R() * 0.25, wf: 0.05 + R() * 0.05 };
-        if (kind < 0.18) add({ ...base, s: sc * (2.6 + R() * 2.6), orb: true, life: 70 + R() * 45 });
-        else if (kind < 0.28) add({ ...base, s: sc * (1.1 + R() * 0.6), spark: true, life: 60 + R() * 40 });
-        else add({ ...base, s: sc * (0.9 + R() * 1.1), life: 75 + R() * 55 });
+  wake() {
+    if (this.raf) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+  // the shared current: two slow interfering waves, so neighbouring particles drift together like one stream
+  flow(x, y) {
+    const t = this.t;
+    return [Math.sin(y * 0.021 + t * 0.017) + 0.6 * Math.sin((x + y) * 0.013 - t * 0.011), Math.cos(x * 0.019 - t * 0.014) + 0.6 * Math.cos((x - y) * 0.015 + t * 0.009)];
+  }
+  // text landed: r = the screen box of the new letters, h = the line height, nl = a new line
+  // is the paper under the words dark? Read from the text colour itself, because a style, a wallpaper or
+  // "lights off while typing" can darken the screen around a page that stays light
+  paper(view) {
+    try {
+      const m = getComputedStyle(view.contentDOM).color.match(/[\d.]+/g);
+      const L = m ? (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 : 0;
+      const dark = L > 0.55;
+      this.inkDark = dark;
+      const v = dark ? "dark" : "light";
+      if (document.body.dataset.acInk !== v) document.body.dataset.acInk = v;
+    } catch (_) {}
+  }
+  type(view, r, h, nl) {
+    if (view !== this.view || !this._pt || performance.now() - this._pt > 1500) {
+      this.paper(view);
+      this._pt = performance.now();
+    }
+    this.view = view;
+    this.energy = Math.min(1.25, this.energy + 0.3);
+    if (nl) this.rib.push(null);
+    if (!this.reduce.matches) this.spawn(r, h, nl);
+    this.wake();
+  }
+  // text erased at the caret: a few motes are drawn back into it
+  erase(view, x, y, h) {
+    this.view = view;
+    this.energy = Math.min(1.25, this.energy + 0.12);
+    // the trace of light goes back with the letters
+    this.rib = this.rib.filter((q) => !q || q.x <= x + 1 || Math.abs(q.y - (y + h * 0.4)) > h * 0.5);
+    if (this.head && this.head.x > x) this.head.x = x;
+    if (!this.reduce.matches) {
+      const st = acCaretStyle();
+      const R = Math.random;
+      const k = Math.max(1.2, Math.min(2.4, h / 14));
+      for (let i = 0; i < 4; i++) {
+        const a = R() * 6.283;
+        const d = h * (0.7 + R() * 0.5);
+        this.add({ st, kind: "pull", x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, tx: x, ty: y, vx: 0, vy: 0, s: k * (0.7 + R() * 0.5), life: 16 + R() * 6 });
       }
     }
+    this.wake();
+  }
+  add(p) {
+    p.age = 0;
+    if (p.ph === undefined) p.ph = Math.random() * 6.283;
+    this.parts.push(p);
+    return p;
+  }
+  spawn(r, h, nl) {
+    const st = acCaretStyle();
+    const R = Math.random;
+    const k = Math.max(1.2, Math.min(2.4, h / 14));
+    const w = Math.max(2, r.r - r.l);
+    // a point inside the new letters (their upper part: x-height and above)
+    const at = (top) => ({ x: r.l + R() * w, y: r.t + (top ? R() * h * 0.45 : h * 0.2 + R() * h * 0.6) });
+    const gl = { x: r.r - 1, y: r.t + h * 0.22 };
+    if (st === "sakura") {
+      if (R() < (nl ? 1 : 0.55)) add.call(this, { ...at(true), vx: -0.25 + R() * 0.6, vy: -0.7 - R() * 0.5, s: k * (2.1 + R() * 1.1), rot: R() * 6.283, vr: (R() - 0.5) * 0.06, flip: R() * 6.283, vf: 0.06 + R() * 0.07, life: 120 + R() * 60 });
+    } else if (st === "stars") {
+      const m = 2 + (R() < 0.4 ? 1 : 0);
+      for (let i = 0; i < m; i++) {
+        const big = R() < 0.32;
+        const p = add.call(this, { ...at(true), vx: -0.18 - R() * 0.45, vy: -0.3 - R() * 0.5, s: k * (big ? 1.05 + R() * 0.6 : 0.45 + R() * 0.4), big, life: big ? 110 + R() * 50 : 80 + R() * 40 });
+        if (big) {
+          const prev = this.lastStar;
+          if (prev && prev.age < prev.life * 0.6 && Math.hypot(prev.x - p.x, prev.y - p.y) < h * 5) p.link = prev;
+          this.lastStar = p;
+        }
+      }
+      if (R() < 0.45) add.call(this, { ...gl, kind: "glint", vx: 0, vy: 0, s: k * (1 + R() * 0.5), life: 18 });
+    } else if (st === "fireflies") {
+      const alive = this.parts.reduce((n, p) => n + (p.st === "fireflies" ? 1 : 0), 0);
+      if (alive < 16 && R() < (nl ? 0.9 : 0.42)) add.call(this, { ...at(false), vx: (R() - 0.5) * 0.4, vy: -0.25 - R() * 0.2, dir: -1.57 + (R() - 0.5) * 2, sp: 0.28 + R() * 0.22, s: k * (0.9 + R() * 0.5), life: 170 + R() * 90 });
+    } else if (st === "embers") {
+      const m = 2 + (R() < 0.6 ? 1 : 0) + (nl ? 2 : 0);
+      for (let i = 0; i < m; i++) add.call(this, { ...at(true), vx: (R() - 0.5) * 0.9 - 0.12, vy: -0.9 - R() * 1.3, s: k * (0.65 + R() * 0.55), life: 46 + R() * 36 });
+    } else if (st === "snow") {
+      const m = 1 + (R() < 0.6 ? 1 : 0);
+      for (let i = 0; i < m; i++) add.call(this, { x: r.l + R() * w + (R() - 0.5) * h, y: r.t - R() * h * 0.5, vx: (R() - 0.5) * 0.3 - 0.08, vy: 0.12 + R() * 0.2, cr: R() < 0.42, s: k * (0.55 + R() * 1.05), rot: R() * 6.283, vr: (R() - 0.5) * 0.025, life: 130 + R() * 60 });
+      if (R() < 0.3) add.call(this, { ...gl, kind: "glint", vx: 0, vy: 0, s: k * 0.9, life: 16 });
+    } else if (st === "ink") {
+      add.call(this, { x: (r.l + r.r) / 2, y: r.t + h * 0.55, kind: "wash", vx: 0, vy: 0, R: h * (0.5 + R() * 0.25), life: 46 });
+      if (R() < (nl ? 0.9 : 0.5)) add.call(this, { ...at(true), kind: "drop", vx: 0.4 + R() * 0.7, vy: -0.9 - R() * 0.5, s: k * (0.75 + R() * 0.4), land: 9 + R() * 6, splat: 0, R: k * (1.7 + R() * 1.2), life: 60 + R() * 30 });
+    } else {
+      const m = 2 + (R() < 0.5 ? 1 : 0) + (nl ? 2 : 0);
+      for (let i = 0; i < m; i++) {
+        const q = R();
+        const kind = q < 0.14 ? "orb" : q < 0.26 ? "glint" : "mote";
+        add.call(this, { ...at(true), kind, vx: -0.2 - R() * 0.5, vy: -0.3 - R() * 0.55, s: k * (kind === "orb" ? 2.6 + R() * 2 : 0.75 + R() * 0.9), life: kind === "orb" ? 90 + R() * 40 : 70 + R() * 50 });
+      }
     }
-    const cap = 170;
-    if (this.parts.length > cap) this.parts.splice(0, this.parts.length - cap);
-    if (this.parts.length && !this.raf) {
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.loop);
+    function add(p) {
+      p.st = st;
+      return this.add(p);
+    }
+    if (this.parts.length > 240) this.parts.splice(0, this.parts.length - 240);
+  }
+  // where the caret is on screen, read from the editor that was typed in last
+  caret() {
+    const v = this.view;
+    if (!v || !v.dom || !v.dom.isConnected || !v.hasFocus) return null;
+    try {
+      const c = v.coordsAtPos(v.state.selection.main.head);
+      if (!c) return null;
+      const b = v.contentDOM.getBoundingClientRect();
+      return { x: c.left, y: (c.top + c.bottom) / 2, h: Math.max(10, c.bottom - c.top), ax: b.left, ay: b.top };
+    } catch (_) {
+      return null;
+    }
+  }
+  shift(dx, dy) {
+    this.parts.forEach((p) => {
+      p.x += dx;
+      p.y += dy;
+      if (p.tx !== undefined) {
+        p.tx += dx;
+        p.ty += dy;
+      }
+    });
+    this.rib.forEach((q) => {
+      if (q) {
+        q.x += dx;
+        q.y += dy;
+      }
+    });
+    if (this.head) {
+      this.head.x += dx;
+      this.head.y += dy;
     }
   }
   loop = (now) => {
@@ -31736,13 +31869,31 @@ class AcTrail {
     } catch (e) {
       console.error(e);
       this.parts = [];
-      this.fit(); // a fresh canvas state if a frame broke halfway through a save()/restore()
+      this.rib = [];
+      this.fit();
     }
-    this.raf = this.parts.length ? requestAnimationFrame(this.loop) : 0;
-    if (!this.raf) this.ctx.clearRect(0, 0, this.W, this.H);
+    const busy = this.energy > 0.012 || this.parts.length || this.rib.some((q) => q);
+    this.raf = busy ? requestAnimationFrame(this.loop) : 0;
+    if (!this.raf) {
+      this.ctx.clearRect(0, 0, this.W, this.H);
+      this.rib = [];
+      this.head = null;
+    }
   };
-  // a tiny four-point twinkle
-  twinkle(c, x, y, r, rot) {
+  col(st, u) {
+    const s = AC_LIGHT[st] || AC_LIGHT.light;
+    const ramp = this.dark ? s.rd : s.r;
+    return ramp[Math.min(3, Math.max(0, Math.floor(u * 4)))];
+  }
+  glow(rgb, x, y, r, a, hard) {
+    if (a <= 0.004 || r <= 0.2) return;
+    const c = this.ctx;
+    c.globalAlpha = Math.min(1, a);
+    c.drawImage(acGlowSprite(rgb, hard), x - r, y - r, r * 2, r * 2);
+  }
+  // a four-point twinkle
+  star(x, y, r, rot) {
+    const c = this.ctx;
     c.save();
     c.translate(x, y);
     c.rotate(rot);
@@ -31750,7 +31901,7 @@ class AcTrail {
     for (let j = 0; j < 4; j++) {
       const a = (j * Math.PI) / 2;
       c.lineTo(Math.cos(a) * r * 2, Math.sin(a) * r * 2);
-      c.lineTo(Math.cos(a + Math.PI / 4) * r * 0.4, Math.sin(a + Math.PI / 4) * r * 0.4);
+      c.lineTo(Math.cos(a + Math.PI / 4) * r * 0.36, Math.sin(a + Math.PI / 4) * r * 0.36);
     }
     c.closePath();
     c.fill();
@@ -31762,142 +31913,308 @@ class AcTrail {
     this.t += k;
     const c = this.ctx;
     c.clearRect(0, 0, this.W, this.H);
-    const dark = acDark();
+    // "lights off while typing" inverts a light page with a filter: the words are dark ink underneath, but the
+    // screen is dark, and this canvas sits outside the filter, so it has to glow like on a dark page
+    const b = document.body.classList;
+    const inverted = b.contains("ac-tz-darkmode") && !b.contains("theme-dark");
+    this.dark = (this.inkDark === undefined ? b.contains("theme-dark") : this.inkDark) !== inverted;
+    const st = acCaretStyle();
+    const S = AC_LIGHT[st] || AC_LIGHT.light;
+    const base = this.dark ? S.d : S.c;
     const R = Math.random;
+    this.energy *= Math.pow(0.962, k);
+    // ---- follow the caret; the page may have scrolled under the light
+    const cur = this.caret();
+    if (cur) {
+      if (this.anchor && this.anchor.v === this.view) {
+        const dx = cur.ax - this.anchor.x;
+        const dy = cur.ay - this.anchor.y;
+        if (Math.abs(dx) > 0.3 || Math.abs(dy) > 0.3) this.shift(dx, dy);
+      }
+      this.anchor = { v: this.view, x: cur.ax, y: cur.ay };
+      const hd = this.head;
+      if (!hd || Math.abs(cur.y - hd.y) > cur.h * 0.7 || Math.abs(cur.x - hd.x) > cur.h * 12) {
+        this.head = { x: cur.x, y: cur.y, h: cur.h, vx: 0 };
+        this.rib.push(null);
+      } else {
+        // a fast spring: the light slides after the caret instead of jumping letter by letter
+        const f = 1 - Math.pow(1 - 0.38, k);
+        const ox = hd.x;
+        hd.x += (cur.x - hd.x) * f;
+        hd.y += (cur.y - hd.y) * f;
+        hd.h = cur.h;
+        hd.vx = (hd.x - ox) / k;
+        if (Math.abs(hd.x - ox) > 0.4 && this.energy > 0.08 && st !== "fireflies" && !(st === "ink" && !this.dark)) this.rib.push({ x: hd.x, y: hd.y + hd.h * 0.4, age: 0, e: Math.min(1, this.energy) });
+      }
+    } else this.energy *= Math.pow(0.85, k);
+    const add = this.dark ? "lighter" : "source-over";
+    // ---- the trace of light under the words
+    this.rib.forEach((q) => q && (q.age += k));
+    while (this.rib.length && (!this.rib[0] || this.rib[0].age > 42)) this.rib.shift();
+    if (this.rib.length > 1) {
+      c.globalCompositeOperation = add;
+      c.lineCap = "round";
+      for (let i = 1; i < this.rib.length; i++) {
+        const a = this.rib[i - 1];
+        const b = this.rib[i];
+        if (!a || !b) continue;
+        const u = b.age / 42;
+        const fade = Math.pow(1 - u, 1.6) * b.e;
+        const rgb = st === "embers" ? this.col("embers", u) : base;
+        const css = "rgb(" + rgb.join(",") + ")";
+        c.strokeStyle = css;
+        c.globalAlpha = fade * (this.dark ? 0.22 : 0.13);
+        c.lineWidth = (st === "snow" ? 3.5 : 5.5) * (1 - u * 0.5);
+        c.beginPath();
+        c.moveTo(a.x, a.y);
+        c.lineTo(b.x, b.y);
+        c.stroke();
+        c.globalAlpha = fade * (this.dark ? 0.85 : 0.6);
+        c.lineWidth = (st === "stars" || st === "snow" ? 0.9 : 1.4) * (1 - u * 0.6);
+        c.beginPath();
+        c.moveTo(a.x, a.y);
+        c.lineTo(b.x, b.y);
+        c.stroke();
+      }
+      // frost and gold catch the light along the thread
+      if ((st === "stars" || st === "snow") && this.rib.length > 3) {
+        const q = this.rib[this.rib.length - 1 - (Math.floor(this.t / 6) % Math.min(8, this.rib.length - 1))];
+        if (q) {
+          c.fillStyle = "rgb(" + base.join(",") + ")";
+          c.globalAlpha = Math.pow(1 - q.age / 42, 2) * q.e * 0.8;
+          this.star(q.x, q.y, 1.6, 0);
+        }
+      }
+    }
+    // ---- the bloom on the caret
+    const hd = this.head;
+    if (hd && this.energy > 0.02 && !(st === "ink" && !this.dark)) {
+      let e = Math.min(1, this.energy);
+      if (st === "embers") e *= 0.82 + 0.18 * Math.sin(this.t * 0.7) * Math.sin(this.t * 0.31);
+      if (st === "fireflies") e *= 0.7 + 0.3 * Math.sin(this.t * 0.08);
+      c.globalCompositeOperation = add;
+      const h = hd.h;
+      c.globalAlpha = e * (this.dark ? 0.5 : 0.3);
+      c.drawImage(acGlowSprite(base, false), hd.x - h * 0.9, hd.y - h * 1.25, h * 1.8, h * 2.5);
+      c.globalAlpha = e * (this.dark ? 0.55 : 0.32);
+      c.drawImage(acGlowSprite(this.dark ? [255, 255, 255] : base, true), hd.x - h * 0.16, hd.y - h * 0.62, h * 0.32, h * 1.24);
+    }
+    // ---- the particles
     const born = [];
     let alive = 0;
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
-      const st = p.st;
       p.age += k;
       const u = p.age / p.life;
-      if (u >= 1 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      if (u >= 1 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+        p.dead = true;
+        continue;
+      }
       this.parts[alive++] = p;
-      // appear at once, melt away softly
-      const a = Math.min(1, p.age / 4) * (u < 0.45 ? 1 : 1 - (u - 0.45) / 0.55);
-      c.globalCompositeOperation = dark && st !== "ink" ? "lighter" : "source-over";
-      if (st === "sakura") {
-        p.vy = Math.min(p.vy + 0.016 * k, 0.42);
-        p.vx = p.vx * Math.pow(0.985, k) + Math.sin(this.t * 0.04 + p.ph) * 0.01 * k;
+      const a = Math.min(1, p.age / 5) * (u < 0.4 ? 1 : Math.pow(1 - (u - 0.4) / 0.6, 1.4));
+      const [fx, fy] = this.flow(p.x, p.y);
+      const ps = p.st;
+      c.globalCompositeOperation = ps === "ink" && !this.dark ? "source-over" : add;
+      if (p.kind === "pull") {
+        // drawn back into the caret, accelerating, and gone as it arrives
+        const e = u * u;
+        const x = p.x + (p.tx - p.x) * e;
+        const y = p.y + (p.ty - p.y) * e;
+        const rgb = this.col(ps, 0.2);
+        this.glow(rgb, x, y, p.s * 4, a * (this.dark ? 0.55 : 0.4), false);
+        c.fillStyle = "rgb(" + rgb.join(",") + ")";
+        c.globalAlpha = a * 0.9;
+        c.beginPath();
+        c.arc(x, y, p.s * 0.8 * (1 - e * 0.6), 0, 6.283);
+        c.fill();
+        continue;
+      }
+      if (p.kind === "glint") {
+        // a letter catches the light for a blink
+        const g = Math.sin(Math.min(1, u) * Math.PI);
+        const rgb = this.dark ? [255, 255, 255] : base;
+        this.glow(base, p.x, p.y, p.s * 6 * g, g * (this.dark ? 0.6 : 0.35), false);
+        c.fillStyle = "rgb(" + rgb.join(",") + ")";
+        c.globalAlpha = g;
+        this.star(p.x, p.y, p.s * 1.2 * g, 0.4);
+        continue;
+      }
+      if (ps === "sakura") {
+        p.flip += p.vf * k;
+        p.vy = Math.min(p.vy + 0.02 * k, 0.55);
+        // a petal glides sideways as it turns, and the current carries it
+        p.vx = p.vx * Math.pow(0.975, k) + (Math.sin(p.flip) * 0.045 + fx * 0.008) * k;
         p.x += p.vx * k;
         p.y += p.vy * k;
-        p.rot += p.vr * k;
-        p.flip += p.vf * k;
+        p.rot += p.vr * k + p.vx * 0.004;
         const s = p.s;
+        if (this.dark) this.glow(base, p.x, p.y, s * 3.2, a * 0.22, false);
+        // a petal is a thing, not a light: it is painted, never added
+        c.globalCompositeOperation = "source-over";
         c.save();
         c.translate(p.x, p.y);
         c.rotate(p.rot);
-        c.scale(0.3 + 0.7 * Math.abs(Math.cos(p.flip)), 1);
-        c.globalAlpha = a * 0.92;
-        c.fillStyle = dark ? "#FFC4D8" : "#F28BB0";
+        c.scale(0.25 + 0.75 * Math.abs(Math.cos(p.flip)), 1);
+        const rgb = this.col("sakura", u * 0.6);
+        c.globalAlpha = a * 0.9;
+        c.fillStyle = "rgb(" + rgb.join(",") + ")";
         c.beginPath();
         c.moveTo(0, s);
-        c.bezierCurveTo(s * 0.95, s * 0.5, s * 0.8, -s * 0.6, s * 0.25, -s);
-        c.lineTo(0, -s * 0.72);
-        c.lineTo(-s * 0.25, -s);
-        c.bezierCurveTo(-s * 0.8, -s * 0.6, -s * 0.95, s * 0.5, 0, s);
+        c.bezierCurveTo(s * 0.95, s * 0.45, s * 0.8, -s * 0.6, s * 0.24, -s);
+        c.lineTo(0, -s * 0.7);
+        c.lineTo(-s * 0.24, -s);
+        c.bezierCurveTo(-s * 0.8, -s * 0.6, -s * 0.95, s * 0.45, 0, s);
+        c.fill();
+        c.globalAlpha = a * 0.45;
+        c.fillStyle = this.dark ? "#FFE4EE" : "#FFE1EC";
+        c.beginPath();
+        c.ellipse(-s * 0.18, -s * 0.15, s * 0.22, s * 0.48, 0.2, 0, 6.283);
         c.fill();
         c.restore();
-      } else if (st === "stars") {
-        p.vx *= Math.pow(0.985, k);
-        p.vy *= Math.pow(0.983, k);
-        p.x += p.vx * k;
-        p.y += (p.vy + Math.sin(p.age * 0.07 + p.ph) * 0.18) * k;
-        const tw = 0.55 + 0.45 * Math.sin(p.age * 0.35 + p.ph);
-        // a soft glow under each star, so the stream reads as light, not as specks
-        const gr = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.s * 2.6);
-        gr.addColorStop(0, dark ? "rgba(255,226,140," + 0.24 * a + ")" : "rgba(245,190,40," + 0.18 * a + ")");
-        gr.addColorStop(1, "rgba(255,226,140,0)");
-        c.globalAlpha = 1;
-        c.fillStyle = gr;
-        c.beginPath();
-        c.arc(p.x, p.y, p.s * 2.6, 0, 6.283);
-        c.fill();
-        c.globalAlpha = a * (0.5 + 0.5 * tw);
-        c.fillStyle = dark ? "#FFF1C2" : "#E3A300";
-        this.twinkle(c, p.x, p.y, p.s * (0.7 + 0.5 * tw), p.rot + p.age * 0.01);
-      } else if (st === "fireflies") {
-        p.dir += (R() - 0.5) * 0.2 * k;
-        p.vx += (Math.cos(p.dir) * p.sp - p.vx) * 0.06 * k;
-        p.vy += (Math.sin(p.dir) * p.sp - 0.06 - p.vy) * 0.06 * k;
+      } else if (ps === "stars") {
+        p.vx = p.vx * Math.pow(0.984, k) + fx * 0.008 * k;
+        p.vy = p.vy * Math.pow(0.984, k) + (fy * 0.006 - 0.003) * k;
         p.x += p.vx * k;
         p.y += p.vy * k;
-        const pulse = 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(p.age * 0.12 + p.ph), 2);
-        const r = p.s * 3.4;
-        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-        g.addColorStop(0, dark ? "rgba(225,255,150,1)" : "rgba(130,180,20,0.95)");
-        g.addColorStop(0.3, dark ? "rgba(190,240,90,0.45)" : "rgba(150,200,40,0.35)");
-        g.addColorStop(1, "rgba(160,220,60,0)");
-        c.globalAlpha = a * pulse;
-        c.fillStyle = g;
-        c.beginPath();
-        c.arc(p.x, p.y, r, 0, 6.283);
-        c.fill();
-      } else if (st === "embers") {
-        const px = p.x;
-        const py = p.y;
-        p.vy -= 0.006 * k;
-        p.vx += (R() - 0.5) * 0.08 * k;
+        const tw = 0.5 + 0.5 * Math.sin(p.age * 0.3 + p.ph);
+        const rgb = this.col("stars", u);
+        if (p.link && !p.link.dead) {
+          // a thin constellation line to the star before it
+          const la = Math.min(a, 1 - p.link.age / p.link.life) * (this.dark ? 0.4 : 0.3);
+          c.strokeStyle = "rgb(" + rgb.join(",") + ")";
+          c.lineWidth = 0.6;
+          c.globalAlpha = la;
+          c.beginPath();
+          c.moveTo(p.link.x, p.link.y);
+          c.lineTo(p.x, p.y);
+          c.stroke();
+        }
+        this.glow(rgb, p.x, p.y, p.s * (p.big ? 6 : 4.5), a * (0.25 + 0.25 * tw) * (this.dark ? 1.4 : 1), false);
+        c.fillStyle = this.dark ? "rgb(255,250,226)" : "rgb(" + rgb.join(",") + ")";
+        c.globalAlpha = a * (0.55 + 0.45 * tw);
+        if (p.big) this.star(p.x, p.y, p.s * (0.75 + 0.35 * tw), p.ph + p.age * 0.006);
+        else {
+          c.beginPath();
+          c.arc(p.x, p.y, p.s * (0.7 + 0.3 * tw), 0, 6.283);
+          c.fill();
+        }
+      } else if (ps === "fireflies") {
+        p.dir += (R() - 0.5) * 0.16 * k + fx * 0.01 * k;
+        p.vx += (Math.cos(p.dir) * p.sp - p.vx) * 0.05 * k;
+        p.vy += (Math.sin(p.dir) * p.sp * 0.7 - 0.05 - p.vy) * 0.05 * k;
         p.x += p.vx * k;
         p.y += p.vy * k;
-        const col = u < 0.35 ? "255,230,160" : u < 0.7 ? "255,150,60" : "225,80,45";
-        c.globalAlpha = a * (0.75 + 0.25 * Math.sin(p.age * 0.9 + p.ph));
-        c.strokeStyle = "rgb(" + col + ")";
-        c.lineWidth = p.s;
+        // they blink: a slow breath of light with a dark pause
+        const b = Math.max(0, Math.sin(p.age * 0.075 + p.ph));
+        const pulse = 0.12 + 0.88 * b * b;
+        this.glow(base, p.x, p.y, p.s * 9, a * pulse * (this.dark ? 0.55 : 0.4), false);
+        this.glow(this.dark ? [246, 255, 210] : base, p.x, p.y, p.s * 2.4, a * (0.35 + 0.65 * pulse), true);
+      } else if (ps === "embers") {
+        const ox = p.x;
+        const oy = p.y;
+        // hot air: they rise while hot, swirl with the current, and slow as they cool
+        p.vy += -0.016 * (1 - u) * k + fy * 0.012 * k;
+        p.vx += fx * 0.03 * k + (R() - 0.5) * 0.09 * k;
+        p.vx *= Math.pow(0.975, k);
+        p.vy *= Math.pow(0.975, k);
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        const rgb = this.col("embers", u);
+        const fl = 0.75 + 0.25 * Math.sin(p.age * 1.3 + p.ph);
+        this.glow(rgb, p.x, p.y, p.s * 7, a * fl * (this.dark ? 0.75 : 0.5) * (1 - u * 0.5), false);
+        c.strokeStyle = "rgb(" + rgb.join(",") + ")";
+        c.globalAlpha = a * fl;
+        c.lineWidth = p.s * (1 - u * 0.4);
         c.lineCap = "round";
         c.beginPath();
-        c.moveTo(px - p.vx * 2, py - p.vy * 2);
+        c.moveTo(ox - p.vx * 2.2, oy - p.vy * 2.2);
         c.lineTo(p.x, p.y);
         c.stroke();
-      } else if (st === "snow") {
-        p.x += (p.vx + Math.sin(this.t * 0.05 + p.ph) * 0.12) * k;
+        if (u < 0.45) {
+          // the white-hot core of a fresh spark
+          c.fillStyle = this.dark ? "rgb(255,250,228)" : "rgb(255,214,140)";
+          c.globalAlpha = a * fl * (1 - u / 0.45);
+          c.beginPath();
+          c.arc(p.x, p.y, p.s * 0.45, 0, 6.283);
+          c.fill();
+        }
+        if (!p.kid && u < 0.5 && R() < 0.007 * k) born.push({ st: "embers", kid: true, x: p.x, y: p.y, vx: p.vx + (R() - 0.5) * 1.2, vy: p.vy - R() * 0.4, s: p.s * 0.55, life: 22 + R() * 14, age: 0, ph: R() * 6.283 });
+      } else if (ps === "snow") {
+        p.vy += (0.28 + p.s * 0.03 - p.vy) * 0.02 * k;
+        p.x += (p.vx + Math.sin(p.age * 0.045 + p.ph) * 0.22 + fx * 0.06) * k;
         p.y += p.vy * k;
         p.rot += p.vr * k;
+        const rgb = this.col("snow", u * 0.5);
+        const css = "rgb(" + rgb.join(",") + ")";
+        if (this.dark) this.glow(rgb, p.x, p.y, p.s * 4, a * 0.3, false);
         c.globalAlpha = a * 0.95;
-        if (p.s > 1.2) {
-          // a tiny crystal
+        if (p.cr) {
+          // a six-armed crystal with small branches
           c.save();
           c.translate(p.x, p.y);
           c.rotate(p.rot);
-          c.strokeStyle = dark ? "#F4FAFF" : "#6AB0E4";
-          c.lineWidth = 0.7;
+          c.strokeStyle = css;
+          c.lineWidth = 0.8;
+          c.lineCap = "round";
           c.beginPath();
-          for (let j = 0; j < 3; j++) {
+          const L = p.s * 1.7;
+          for (let j = 0; j < 6; j++) {
             const ang = (j * Math.PI) / 3;
-            c.moveTo(-Math.cos(ang) * p.s * 1.5, -Math.sin(ang) * p.s * 1.5);
-            c.lineTo(Math.cos(ang) * p.s * 1.5, Math.sin(ang) * p.s * 1.5);
+            const cx = Math.cos(ang);
+            const cy = Math.sin(ang);
+            c.moveTo(0, 0);
+            c.lineTo(cx * L, cy * L);
+            const bx = cx * L * 0.55;
+            const by = cy * L * 0.55;
+            const b = L * 0.32;
+            c.moveTo(bx, by);
+            c.lineTo(bx + Math.cos(ang + 0.7) * b, by + Math.sin(ang + 0.7) * b);
+            c.moveTo(bx, by);
+            c.lineTo(bx + Math.cos(ang - 0.7) * b, by + Math.sin(ang - 0.7) * b);
           }
           c.stroke();
           c.restore();
         } else {
-          c.fillStyle = dark ? "#FFFFFF" : "#7EBDEB";
+          c.fillStyle = css;
           c.beginPath();
-          c.arc(p.x, p.y, p.s, 0, 6.283);
+          c.arc(p.x, p.y, p.s * 0.75, 0, 6.283);
           c.fill();
         }
-      } else if (st === "ink") {
-        const col = dark ? "rgb(226,218,255)" : "rgb(46,39,66)";
-        c.fillStyle = col;
-        if (!p.splat) {
+      } else if (ps === "ink") {
+        const rgb = this.col("ink", 0);
+        const css = "rgb(" + rgb.join(",") + ")";
+        if (p.kind === "wash") {
+          // the paper soaks up a little ink around the fresh letters
+          const e = 1 - Math.pow(1 - Math.min(1, u * 1.6), 3);
+          if (this.dark) this.glow(rgb, p.x, p.y, p.R * (0.6 + e * 0.8), a * 0.24, false);
+          else {
+            c.globalAlpha = a * 0.028 * (1 - u);
+            c.fillStyle = css;
+            c.beginPath();
+            c.ellipse(p.x, p.y, p.R * (0.5 + e * 0.6), p.R * (0.3 + e * 0.3), 0, 0, 6.283);
+            c.fill();
+          }
+        } else if (!p.splat) {
           p.vy += 0.14 * k;
           p.x += p.vx * k;
           p.y += p.vy * k;
+          c.fillStyle = css;
           c.globalAlpha = a * 0.85;
           c.beginPath();
-          c.arc(p.x, p.y, p.s, 0, 6.283);
+          // a falling drop stretches along its path
+          const sp = Math.hypot(p.vx, p.vy);
+          c.ellipse(p.x, p.y, p.s * (1 + sp * 0.12), p.s * 0.85, Math.atan2(p.vy, p.vx), 0, 6.283);
           c.fill();
           if (p.age >= p.land) {
-            // the drop lands: a small blot, one or two droplets
             p.splat = p.age;
-            p.blob = Array.from({ length: 6 }, () => 0.8 + R() * 0.35);
-            // only a falling drop splashes; its droplets just land (no chain of splashes)
+            p.blob = Array.from({ length: 7 }, () => 0.78 + R() * 0.4);
             const m = p.kid ? 0 : R() < 0.5 ? 1 : 2;
-            for (let j = 0; j < m; j++)
-              born.push({ kid: true, st: "ink", x: p.x, y: p.y, vx: (R() - 0.2) * 1.2, vy: -0.4 - R() * 0.5, s: p.s * 0.45, land: 5 + R() * 4, splat: 0, R: p.s * 0.9, life: 45 + R() * 20, age: 0, ph: R() * 6.283 });
+            for (let j = 0; j < m; j++) born.push({ kid: true, st: "ink", kind: "drop", x: p.x, y: p.y, vx: (R() - 0.2) * 1.2, vy: -0.45 - R() * 0.5, s: p.s * 0.45, land: 5 + R() * 4, splat: 0, R: p.s * 0.9, life: 45 + R() * 20, age: 0, ph: R() * 6.283 });
           }
         } else {
           const e = 1 - Math.pow(1 - Math.min(1, (p.age - p.splat) / 14), 3);
           const r = p.R * e;
+          c.fillStyle = css;
           c.globalAlpha = a * 0.7;
           c.beginPath();
           const n = p.blob.length;
@@ -31905,7 +32222,7 @@ class AcTrail {
             const ang = (j / n) * 6.283 + p.ph;
             const rr = r * p.blob[j % n];
             const px = p.x + Math.cos(ang) * rr;
-            const py = p.y + Math.sin(ang) * rr * 0.75;
+            const py = p.y + Math.sin(ang) * rr * 0.72;
             if (j === 0) c.moveTo(px, py);
             else c.lineTo(px, py);
           }
@@ -31913,51 +32230,38 @@ class AcTrail {
           c.fill();
         }
       } else {
-        // the stream: drift with a soft wave, colour cooling from violet to lavender as it fades
-        p.vx *= Math.pow(0.985, k);
-        p.vy *= Math.pow(0.99, k);
+        // light: motes leave the letters, lean back against the writing and rise on the current
+        p.vx = p.vx * Math.pow(0.984, k) + fx * 0.01 * k;
+        p.vy = p.vy * Math.pow(0.986, k) + (fy * 0.008 - 0.002) * k;
         p.x += p.vx * k;
-        p.y += (p.vy + Math.sin(p.age * (p.wf || 0.06) + p.ph) * (p.amp || 0.2)) * k;
-        const cr = dark ? [241 - 40 * u, 238 - 50 * u, 255] : [108 + 60 * u, 92 + 70 * u, 231 + 15 * u];
-        const col = "rgb(" + (cr[0] | 0) + "," + (cr[1] | 0) + "," + (cr[2] | 0) + ")";
-        if (p.orb) {
-          const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.s);
-          g.addColorStop(0, "rgba(" + (cr[0] | 0) + "," + (cr[1] | 0) + "," + (cr[2] | 0) + "," + (dark ? 0.32 : 0.26) * a + ")");
-          g.addColorStop(1, "rgba(" + (cr[0] | 0) + "," + (cr[1] | 0) + "," + (cr[2] | 0) + ",0)");
-          c.globalAlpha = 1;
-          c.fillStyle = g;
-          c.beginPath();
-          c.arc(p.x, p.y, p.s, 0, 6.283);
-          c.fill();
-        } else if (p.spark) {
-          // now and then a speck catches the light
+        p.y += p.vy * k;
+        const rgb = this.col("light", u);
+        if (p.kind === "orb") this.glow(rgb, p.x, p.y, p.s * 1.6, a * (this.dark ? 0.2 : 0.14), false);
+        else if (p.kind === "glint") {
+          this.glow(rgb, p.x, p.y, p.s * 5, a * 0.35, false);
+          c.fillStyle = this.dark ? "rgb(250,248,255)" : "rgb(" + rgb.join(",") + ")";
           c.globalAlpha = a;
-          c.fillStyle = col;
-          this.twinkle(c, p.x, p.y, p.s * (0.8 + 0.45 * Math.sin(p.age * 0.35 + p.ph)), p.ph);
+          this.star(p.x, p.y, p.s * (0.8 + 0.4 * Math.sin(p.age * 0.3 + p.ph)), p.ph);
         } else {
-          // a bright core with a faint halo
-          c.globalAlpha = a * (dark ? 0.35 : 0.22);
-          c.fillStyle = col;
+          this.glow(rgb, p.x, p.y, p.s * 4.2, a * (this.dark ? 0.5 : 0.42), false);
+          c.fillStyle = this.dark ? "rgb(248,246,255)" : "rgb(" + rgb.join(",") + ")";
+          c.globalAlpha = a * (this.dark ? 0.95 : 0.95);
           c.beginPath();
-          c.arc(p.x, p.y, p.s * 2.4, 0, 6.283);
-          c.fill();
-          c.globalAlpha = a * (dark ? 0.95 : 0.85);
-          c.beginPath();
-          c.arc(p.x, p.y, p.s, 0, 6.283);
+          c.arc(p.x, p.y, p.s * 0.62, 0, 6.283);
           c.fill();
         }
       }
     }
     this.parts.length = alive;
     born.forEach((b) => this.parts.push(b));
-    if (this.parts.length > 170) this.parts.splice(0, this.parts.length - 170);
+    if (this.parts.length > 260) this.parts.splice(0, this.parts.length - 260);
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }
 }
 
 Object.assign(AlchemyFlowPlugin.prototype, {
-  // ---------- the caret in the editor ----------
+  // ---------- the light in the editor ----------
   setupGlowCaret() {
     if (this.settings.glowCaret === undefined) this.settings.glowCaret = true;
     document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
@@ -31966,58 +32270,85 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       document.body.removeClass("ac-glow-caret");
       delete document.body.dataset.acCaret;
     });
-    const beam = new AcBeam(document.body, true);
-    this.register(() => beam.el.remove());
-    const trail = new AcTrail();
-    this.register(() => trail.destroy());
-    let pending = 0;
-    let raf = 0;
-    const loop = () => {
-      beam.energy *= 0.968;
-      // Obsidian draws the browser's own caret, so the place comes from the editor itself
-      let rect = null;
-      try {
-        const mv = this.app.workspace.getActiveViewOfType(require("obsidian").MarkdownView);
-        const cm = mv && mv.editor && mv.editor.cm;
-        if (cm && (cm.hasFocus || cm.contentDOM.contains(document.activeElement))) {
-          const c = cm.coordsAtPos(cm.state.selection.main.head);
-          if (c) rect = { left: c.left, top: c.top, height: c.bottom - c.top };
-        }
-      } catch (_) {}
-      const cur = rect;
-      if (cur && pending) {
-        // the particles are born at the caret and then live on their own
-        trail.burst(cur.left, cur.top + cur.height / 2, cur.height || 18, pending);
-        pending = 0;
-      }
-      if (!cur || beam.energy < 0.02) {
-        beam.el.style.opacity = "0";
-        if (beam.energy < 0.02) {
-          raf = 0;
-          return;
-        }
-      } else {
-        const r = cur;
-        const h = Math.max(12, Math.min(48, r.height || 18));
-        beam.size(h);
-        beam.el.style.transform = `translate(${Math.round(r.left - 1)}px, ${Math.round(r.top + r.height / 2 - beam.H / 2)}px)`;
-        beam.el.style.opacity = Math.min(1, beam.energy).toFixed(3);
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    this.registerDomEvent(
-      document,
-      "keydown",
-      (e) => {
-        if (!this.settings.glowCaret || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (!e.target || !e.target.closest || !e.target.closest(".cm-editor")) return;
-        if (e.key.length > 1 && !["Backspace", "Delete", "Enter", "Tab"].includes(e.key)) return;
-        beam.energy = Math.min(1.25, beam.energy + 0.32);
-        pending += e.key === " " || e.key === "Enter" ? 3 : 2;
-        if (!raf) raf = requestAnimationFrame(loop);
-      },
-      true
-    );
+    const light = new AcLight();
+    this._light = light;
+    this.register(() => light.destroy());
+    const plugin = this;
+    try {
+      const { ViewPlugin, Decoration } = require("@codemirror/view");
+      const HOT = 1500;
+      let seq = 0;
+      const hotMark = (h, now) => Decoration.mark({ class: "ac-hot", attributes: { style: "animation-delay:-" + Math.round(now - h.t) + "ms", "data-h": String(h.id) } }).range(h.from, h.to);
+      const ext = ViewPlugin.fromClass(
+        class {
+          constructor() {
+            this.hot = [];
+            this.decorations = Decoration.none;
+          }
+          update(u) {
+            if (!u.docChanged) return;
+            const now = performance.now();
+            this.hot = this.hot
+              .filter((h) => now - h.t < HOT)
+              .map((h) => ({ ...h, from: u.changes.mapPos(h.from, 1), to: u.changes.mapPos(h.to, -1) }))
+              .filter((h) => h.to > h.from);
+            const on = plugin.settings.glowCaret && u.view.hasFocus;
+            let typed = null;
+            let erased = false;
+            if (on && u.transactions.length === 1) {
+              const tr = u.transactions[0];
+              if (tr.isUserEvent("input.type") && !tr.isUserEvent("input.type.compose") && !u.view.composing) {
+                tr.changes.iterChanges((fA, tA, fB, tB, ins) => {
+                  const s = ins.toString();
+                  if (tB - fB > 0 && tB - fB <= 4) typed = { from: fB, to: tB, nl: s.indexOf("\n") !== -1 };
+                });
+              } else if (tr.isUserEvent("delete")) erased = true;
+            }
+            if (typed && !typed.nl && /\S/.test(u.state.doc.sliceString(typed.from, typed.to))) {
+              this.hot.push({ from: typed.from, to: typed.to, t: now, id: ++seq });
+              if (this.hot.length > 28) this.hot.shift();
+            }
+            const list = this.hot.slice().sort((a, b) => a.from - b.from);
+            const rs = [];
+            let end = -1;
+            list.forEach((h) => {
+              if (h.from >= end) {
+                rs.push(hotMark(h, now));
+                end = h.to;
+              }
+            });
+            this.decorations = rs.length ? Decoration.set(rs) : Decoration.none;
+            if (!typed && !erased) return;
+            const view = u.view;
+            const head = u.state.selection.main.head;
+            view.requestMeasure({
+              key: "ac-light",
+              read: () => {
+                if (typed) {
+                  const a = view.coordsAtPos(typed.nl ? head : typed.from, 1);
+                  const b = view.coordsAtPos(typed.nl ? head : typed.to, -1);
+                  if (!a || !b) return null;
+                  const sameLine = Math.abs(a.top - b.top) < 4;
+                  return { t: "type", l: sameLine ? a.left : b.left - 8, r: Math.max(b.left, (sameLine ? a.left : b.left) + 2), top: b.top, h: b.bottom - b.top, nl: typed.nl };
+                }
+                const c = view.coordsAtPos(head);
+                return c ? { t: "erase", x: c.left, y: (c.top + c.bottom) / 2, h: c.bottom - c.top } : null;
+              },
+              write: (m) => {
+                if (!m) return;
+                if (m.t === "type") light.type(view, { l: m.l, r: m.r, t: m.top }, Math.max(10, m.h), m.nl);
+                else light.erase(view, m.x, m.y, Math.max(10, m.h));
+              },
+            });
+          }
+        },
+        { decorations: (v) => v.decorations }
+      );
+      this.registerEditorExtension(ext);
+      this.app.workspace.updateOptions();
+    } catch (e) {
+      console.error(e);
+    }
     this.addCommand({
       id: "toggle-glow-caret",
       name: "Luminous caret: on / off",

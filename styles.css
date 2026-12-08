@@ -20680,3 +20680,35 @@ html body .ac-st-modal .ac-st-preview h2:not(#ac-i):not(#ac-j)::before { content
 .markdown-source-view.mod-cm6 .cm-line.ac-dust-land { animation: ac-dust-land 0.42s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
 /* the backlinks block in the editor stays inside the sheet too */
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .embedded-backlinks:not(#ac-i):not(#ac-j) { max-width: 100%; box-sizing: border-box; width: auto; margin-left: 0; margin-right: 0; }
+/* =========================================================================
+   5.43: THE WRITING LIGHT. Fresh letters hold the light for a moment and cool down to the ink of the page.
+   a = the first colour of a new letter, b = halfway, g = its glow; each caret style lights them its own way.
+   ========================================================================= */
+body { --ac-hot-a: #6A58E8; --ac-hot-b: #8E80F0; --ac-hot-g: rgba(124, 108, 242, 0.55); --ac-hot-dur: 1.1s; }
+body[data-ac-caret="sakura"] { --ac-hot-a: #E0457F; --ac-hot-b: #EC7FA6; --ac-hot-g: rgba(242, 123, 165, 0.55); --ac-hot-dur: 1.2s; }
+body[data-ac-caret="stars"] { --ac-hot-a: #C88A00; --ac-hot-b: #D9A11E; --ac-hot-g: rgba(245, 190, 50, 0.7); --ac-hot-dur: 1.1s; }
+body[data-ac-caret="fireflies"] { --ac-hot-a: #5E9A0C; --ac-hot-b: #7FB52A; --ac-hot-g: rgba(150, 205, 40, 0.65); --ac-hot-dur: 1.4s; }
+body[data-ac-caret="embers"] { --ac-hot-a: #F08A1E; --ac-hot-b: #D9471F; --ac-hot-g: rgba(255, 130, 40, 0.7); --ac-hot-dur: 1.4s; }
+body[data-ac-caret="snow"] { --ac-hot-a: #2D8BD6; --ac-hot-b: #6DB2E8; --ac-hot-g: rgba(120, 195, 245, 0.7); --ac-hot-dur: 1.1s; }
+body[data-ac-caret="ink"] { --ac-hot-a: #120D24; --ac-hot-b: #241D3A; --ac-hot-g: rgba(30, 22, 60, 0.45); --ac-hot-dur: 1.3s; }
+body[data-ac-ink="dark"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #D9D2FF; --ac-hot-g: rgba(170, 155, 255, 0.85); }
+body[data-ac-ink="dark"][data-ac-caret="sakura"] { --ac-hot-a: #FFF3F7; --ac-hot-b: #FFC2D6; --ac-hot-g: rgba(255, 150, 190, 0.85); }
+body[data-ac-ink="dark"][data-ac-caret="stars"] { --ac-hot-a: #FFFBEA; --ac-hot-b: #FFE29A; --ac-hot-g: rgba(255, 205, 90, 0.9); }
+body[data-ac-ink="dark"][data-ac-caret="fireflies"] { --ac-hot-a: #F6FFDC; --ac-hot-b: #D8FF8A; --ac-hot-g: rgba(190, 245, 90, 0.9); }
+body[data-ac-ink="dark"][data-ac-caret="embers"] { --ac-hot-a: #FFF4D0; --ac-hot-b: #FF9C45; --ac-hot-g: rgba(255, 120, 40, 0.95); }
+body[data-ac-ink="dark"][data-ac-caret="snow"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #CDEBFF; --ac-hot-g: rgba(160, 215, 255, 0.9); }
+body[data-ac-ink="dark"][data-ac-caret="ink"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #E4DEFF; --ac-hot-g: rgba(210, 200, 255, 0.6); }
+@keyframes ac-hot {
+  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.5em var(--ac-hot-g), 0 0 0.14em var(--ac-hot-g); }
+  30% { color: var(--ac-hot-b); text-shadow: 0 0 0.36em var(--ac-hot-g), 0 0 0.06em var(--ac-hot-g); }
+}
+/* wet ink on a light page: the letter is darker and bleeds a little, then dries */
+@keyframes ac-hot-ink {
+  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.09em var(--ac-hot-g), 0 0.02em 0.16em var(--ac-hot-g); }
+  45% { color: var(--ac-hot-b); text-shadow: 0 0 0.05em var(--ac-hot-g); }
+}
+body.ac-glow-caret .cm-content .ac-hot { animation: ac-hot var(--ac-hot-dur) cubic-bezier(0.22, 0.7, 0.3, 1) backwards; }
+body.ac-glow-caret[data-ac-caret="ink"]:not([data-ac-ink="dark"]) .cm-content .ac-hot { animation-name: ac-hot-ink; }
+@media (prefers-reduced-motion: reduce) {
+  body.ac-glow-caret .cm-content .ac-hot { animation-duration: 0.35s; }
+}
