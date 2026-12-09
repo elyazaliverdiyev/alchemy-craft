@@ -21001,3 +21001,87 @@ body.ac-glow-caret[data-ac-caret="pen"] .cm-content .ac-hot { animation-name: ac
 .modal.artcraft-view-modal .acv-pro-tag { margin-left: 4px; padding: 0; background: none; color: var(--ac-o-mute); font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.8; }
 .modal.artcraft-view-modal .acv-grid .acv-swatch { flex: 0 0 12px; }
 .modal.artcraft-view-modal .acv-grid button.acv-chip > span:not(.acv-swatch):not(.acv-pro-tag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- 5.48: nothing floats. Every choice sits in a tray, lone buttons are action lines --- */
+.modal.artcraft-view-modal .acv-page-row.acv-grid {
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 3px;
+  padding: 3px;
+  margin: 2px 0 10px;
+  border-radius: 10px;
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--ac-o-line);
+}
+.modal.artcraft-view-modal .acv-grid button.acv-chip { height: 30px; border-radius: 7px; color: var(--text-muted); }
+.modal.artcraft-view-modal .acv-grid button.acv-chip:hover { background: var(--background-primary); color: var(--text-normal); }
+.modal.artcraft-view-modal .acv-grid button.acv-chip.is-on {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.modal.artcraft-view-modal .acv-sub {
+  margin: 10px 2px 4px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--text-normal);
+}
+.modal.artcraft-view-modal .acv-page-row.acv-action { display: block; padding: 2px 0 8px; }
+.modal.artcraft-view-modal .acv-action button.acv-chip {
+  width: 100%;
+  justify-content: flex-start;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--ac-o-line);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: visible;
+}
+.modal.artcraft-view-modal .acv-action button.acv-chip::after { content: "→"; margin-left: auto; color: var(--ac-o-mute); }
+.modal.artcraft-view-modal .acv-action button.acv-chip:hover { background: var(--background-modifier-hover); }
+.modal.artcraft-view-modal .acv-action button.acv-chip span { overflow: visible; text-overflow: clip; }
+/* a single on/off is a switch: the pill slides, the word is hidden */
+.modal.artcraft-view-modal .acv-seg.acv-switch { padding: 0; background: transparent; }
+.modal.artcraft-view-modal .acv-switch button.acv-chip {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  font-size: 0;
+  color: transparent;
+  box-shadow: none;
+  transition: background 0.18s ease;
+}
+.modal.artcraft-view-modal .acv-switch button.acv-chip * { display: none; }
+.modal.artcraft-view-modal .acv-switch button.acv-chip::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s ease;
+}
+.modal.artcraft-view-modal .acv-switch button.acv-chip.is-on { background: #4f8f1c; }
+.modal.artcraft-view-modal .acv-switch button.acv-chip.is-on::before { transform: translateX(16px); }
+.modal.artcraft-view-modal .acv-page-row.acv-grid:has(.acv-swatch) { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+/* the fox's blade: one line, the switch on the left, its colours in a row */
+.modal.artcraft-view-modal .acv-page-row.acv-blade-row.acv-grid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 3px 3px;
+}
+.modal.artcraft-view-modal .acv-blade-row button.acv-chip { flex: 0 0 auto; width: auto; }
+.modal.artcraft-view-modal .acv-blade-row button.acv-chip + .acv-blade-dot { margin-left: auto; }
+.modal.artcraft-view-modal .acv-blade-row .acv-blade-dot { flex: 0 0 auto; }

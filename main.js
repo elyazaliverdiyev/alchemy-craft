@@ -19789,6 +19789,7 @@ class AcViewModal extends Modal {
       this.render();
     };
     const srow = sec4.createDiv({ cls: "acv-page-row" });
+    srow.dataset.acvLabel = L("Бумага", "Paper");
     AC_SURFACE_TILES.forEach((t) => {
       const b = srow.createEl("button", { cls: "acv-chip acv-surface" + (t.id === surface ? " is-on" : "") });
       const sw = b.createSpan({ cls: "acv-swatch" });
@@ -19804,6 +19805,7 @@ class AcViewModal extends Modal {
 
     // 4b. Page theme: as Obsidian, light, or a dark page whatever Obsidian uses (Pro)
     const trow2 = sec4.createDiv({ cls: "acv-page-row" });
+    trow2.dataset.acvLabel = L("Тема страницы", "Page theme");
     const curTheme = s.pageTheme || (s.darkCraftTheme ? "dark" : "auto");
     AC_PAGE_THEMES.forEach((t) => {
       const b = trow2.createEl("button", { cls: "acv-chip acv-surface" + (t.id === curTheme ? " is-on" : "") });
@@ -19835,6 +19837,7 @@ class AcViewModal extends Modal {
     const sec6 = el.createDiv({ cls: "acv-section" });
     sec6.createDiv({ cls: "acv-label", text: L("Компаньон в углу", "Companion in the corner") });
     const crow = sec6.createDiv({ cls: "acv-page-row" });
+    crow.dataset.acvLabel = L("Кто в углу", "Who sits there");
     const cur = s.companion || "fox";
     [
       ["fox", "Лисёнок", "Fox"],
@@ -19850,8 +19853,8 @@ class AcViewModal extends Modal {
     });
     const trow = sec6.createDiv({ cls: "acv-page-row" });
     [
-      [true, "Фразы: вкл", "Phrases on"],
-      [false, "Фразы: выкл", "Phrases off"],
+      [true, "Фразы: вкл", "Phrases: on"],
+      [false, "Фразы: выкл", "Phrases: off"],
     ].forEach(([on, ru, en]) => {
       const b = trow.createEl("button", { cls: "acv-chip" + ((s.foxTalk !== false) === on ? " is-on" : ""), text: L(ru, en) });
       b.onclick = async () => {
@@ -22714,6 +22717,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (anchor) el.insertBefore(sec, anchor);
     sec.createDiv({ cls: "acv-label", text: L("Элементы заметок", "Note elements") });
     const row = sec.createDiv({ cls: "acv-page-row" });
+    row.dataset.acvLabel = L("Цвета", "Colours");
     const cur = this.elementsStyle();
     [
       ["warm", "Тёплые", "Warm"],
@@ -33525,6 +33529,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
           modal.render();
         };
       });
+      return row;
     };
     const glow = s.glowCaret !== false;
     chips([
@@ -33533,7 +33538,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     ]);
     if (glow) {
       const cur = s.caretStyle || "light";
-      chips(AC_CARET_STYLES.map((st) => [cur === st.id, L(st.ru, st.en) + (st.id !== "light" ? " · Pro" : ""), () => this.setWritingOption("caretStyle", st.id), st.dot]));
+      chips(AC_CARET_STYLES.map((st) => [cur === st.id, L(st.ru, st.en) + (st.id !== "light" ? " · Pro" : ""), () => this.setWritingOption("caretStyle", st.id), st.dot])).dataset.acvLabel = L("Стиль света", "Light style");
     }
     const z = s.typingZoom !== false;
     const zs = Number(s.typingZoomScale) || 1.9;
@@ -36137,7 +36142,8 @@ function acTidyViewRows(root) {
     const first = textEl(btns[0]) || (btns[0].children.length ? null : btns[0]);
     const t = first ? first.textContent.trim() : "";
     const m = t.match(colon);
-    if (!m) {
+    const given = row.dataset.acvLabel;
+    if (!m || given) {
       // a plain choice row (the light styles): "Sakura · Pro" gets the same quiet PRO tag
       btns.forEach((b) => {
         const el = textEl(b);
@@ -36146,7 +36152,26 @@ function acTidyViewRows(root) {
           b.createEl("em", { text: "PRO" });
         }
       });
+      // 5.48: a lone button is an action line, not a word floating in the air
+      if (btns.length === 1 && !given) {
+        row.addClass("acv-action");
+        return;
+      }
+      const swatches = row.querySelector(".acv-swatch");
+      if (given && btns.length <= 4 && !swatches) {
+        // a short choice with a name: the same line as the switches, name left, segments right
+        row.addClass("acv-line");
+        const lab = createDiv({ cls: "acv-line-label" });
+        lab.createSpan({ text: given });
+        const seg = createDiv({ cls: "acv-seg" });
+        btns.forEach((b) => seg.appendChild(b));
+        row.appendChild(lab);
+        row.appendChild(seg);
+        return;
+      }
+      // a longer choice sits in one tray, with its name above it
       row.addClass("acv-grid");
+      if (given) row.before(createDiv({ cls: "acv-sub", text: given }));
       return;
     }
     const label = m[1];
@@ -36173,6 +36198,11 @@ function acTidyViewRows(root) {
     lab.createSpan({ text: label });
     if (pro) lab.createSpan({ cls: "acv-line-pro", text: "PRO" });
     const seg = createDiv({ cls: "acv-seg" + (btns.length === 1 ? " is-single" : "") });
+    // an on/off that is a single button ("Sheet on a desk: on") reads as a switch
+    if (btns.length === 1) {
+      seg.addClass("acv-switch");
+      if (btns[0].classList.contains("is-on")) seg.addClass("is-on");
+    }
     btns.forEach((b) => seg.appendChild(b));
     row.appendChild(lab);
     row.appendChild(seg);

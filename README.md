@@ -29,6 +29,14 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.48.0
+
+**Nothing floats in the View panel any more.**
+- Every choice now sits in one tray, like a segmented control: the light styles, paper, page theme, ready-made sets and voices. Before, the words just hung in the air.
+- Short choices got a name and became settings lines: Colours, Who sits there, Phrases.
+- Single buttons ("Try it on a scratch page", "Show me around") are full-width action lines and are no longer cut off.
+- "Sheet on a desk" is a real switch, and the fox's light blade fits on one line with its colours.
+
 ## What's new in 5.47.0
 
 **Order and a calm start.**
