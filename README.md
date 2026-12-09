@@ -29,6 +29,15 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.50.0
+
+**The trail cools like metal, two more caret looks, and the words ahead light up.**
+- **The trail cools down.** Fresh letters glow in your style's colour, pass through a muted half tone and only then settle into the text colour, like metal cooling.
+- **Two new caret looks** (View → While you write → Caret look, Pro):
+  - **Comet:** a bright head at the caret and a thin tapering tail in the gap under the fresh words, never over the letters. The faster you type, the longer the tail.
+  - **Neon:** the caret is a glowing glass tube with two coloured outlines and nothing ahead.
+- **Words ahead (Pro).** When you write in the middle of a line, the next words take the light's colour for a moment, strongest at the caret and fading to the right, then cool back. It can be turned off in the same section.
+
 ## What's new in 5.49.0
 
 **A calmer, softer writing light, and three caret looks to choose from.**

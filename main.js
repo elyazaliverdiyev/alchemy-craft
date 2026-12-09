@@ -32265,7 +32265,37 @@ class AcLight {
     let R = 0;
     let V = 0;
     let cx = x;
-    if (look === "candle") {
+    if (look === "comet") {
+      // a small bright head right at the caret and a short tail that streams along the line gap under the
+      // fresh words (empty space, never over the letters). Its length follows the typing speed, not the
+      // caret's screen path (with typing zoom the page moves, not the caret)
+      const ty = y + h * 0.6;
+      const x0 = x - 2 - h * (1.2 + 4.2 * e + lv * 0.6);
+      const len = x - 2 - x0;
+      if (len > 2) {
+        const w = h * 0.11;
+        const gr = c.createLinearGradient(x0, 0, x - 2, 0);
+        const rc = "rgba(" + base.join(",") + ",";
+        gr.addColorStop(0, rc + "0)");
+        gr.addColorStop(1, rc + (dk ? 0.85 : 0.6) + ")");
+        c.globalAlpha = e;
+        c.fillStyle = gr;
+        c.beginPath();
+        c.moveTo(x0, ty);
+        c.quadraticCurveTo(x0 + len * 0.6, ty - w * 0.5, x - 2, ty - w / 2);
+        c.lineTo(x - 2, ty + w / 2);
+        c.quadraticCurveTo(x0 + len * 0.6, ty + w * 0.5, x0, ty);
+        c.fill();
+      }
+      c.globalAlpha = e * (dk ? 0.55 : 0.32);
+      c.drawImage(acGlowSprite(base, false), x - h * 0.5, y - h * 0.9, h * 2.6, h * 1.8);
+      c.globalAlpha = e * (dk ? 0.6 : 0.4);
+      c.drawImage(acGlowSprite(base, true), x - h * 0.45, ty - h * 0.3, h * 0.9, h * 0.6);
+    } else if (look === "neon") {
+      // nothing ahead: the caret itself is a neon tube (drawn below with the bar), with a faint room glow
+      c.globalAlpha = e * (dk ? 0.35 : 0.2);
+      c.drawImage(acGlowSprite(base, false), x - h * 1.1, y - h * 1.1, h * 2.2, h * 2.2);
+    } else if (look === "candle") {
       const fl = 0.93 + 0.05 * Math.sin(this.t * 0.21) + 0.03 * Math.sin(this.t * 0.53 + 1.3);
       c.globalAlpha = e * (dk ? 0.9 : 0.6);
       c.drawImage(acGlowSprite(base, false), x + h * 0.7 - h * 1.8 * fl, y - h * 1.9 * fl, h * 3.6 * fl, h * 3.8 * fl);
@@ -32324,6 +32354,31 @@ class AcLight {
     const hw = h * (halo ? 1.0 : 0.6);
     c.drawImage(acGlowSprite(base, true), x - hw / 2, y - h * (halo ? 0.95 : 0.75), hw, h * (halo ? 1.9 : 1.5));
     if (!bar) return;
+    if (look === "neon") {
+      // two coloured outlines around a white core, like a bent glass tube
+      const nh = h * 1.12;
+      const col = "rgb(" + base.join(",") + ")";
+      c.save();
+      c.shadowColor = col;
+      c.shadowBlur = h * 0.55;
+      c.strokeStyle = col;
+      [[3, 1.6, 1], [6.5, 1.1, 0.5]].forEach(([o, lw, m]) => {
+        c.globalAlpha = Math.min(1, 0.3 + e) * m;
+        c.lineWidth = lw;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(x - 1 - o, y - nh / 2 - o, 2 + o * 2, nh + o * 2, 1 + o);
+        else c.rect(x - 1 - o, y - nh / 2 - o, 2 + o * 2, nh + o * 2);
+        c.stroke();
+      });
+      c.restore();
+      c.globalAlpha = Math.min(1, 0.45 + e);
+      c.fillStyle = dk ? "rgb(255,255,255)" : col;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x - 1, y - nh / 2, 2, nh, 1);
+      else c.rect(x - 1, y - nh / 2, 2, nh);
+      c.fill();
+      return;
+    }
     const bw = halo ? Math.max(3, h * 0.12) + lv * 0.5 : 2 + lv * 0.5;
     c.globalAlpha = Math.min(1, 0.35 + e);
     c.fillStyle = dk || halo ? (dk ? "rgb(255,255,255)" : "rgb(" + base.map((v) => Math.round(v * 0.85)).join(",") + ")") : "rgb(" + base.join(",") + ")";
@@ -32975,7 +33030,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this._light = light;
     light.heatFn = () => this.writingHeatOn();
     light.dragonFn = () => this.settings.writingDragon !== false;
-    // 5.49: the look of the caret light; the soft beam is free, the halo and the candle are Pro
+    // 5.49: the look of the caret light; the soft beam is free, the others (halo, candle, comet, neon) are Pro
     light.lookFn = () => (this.writingHeatOn() ? this.settings.caretLook || "beam" : "beam");
     if (!document.body.dataset.acInk) document.body.dataset.acInk = document.body.classList.contains("theme-dark") ? "dark" : "light";
     try {
@@ -33019,12 +33074,21 @@ Object.assign(AlchemyFlowPlugin.prototype, {
               this.hot.push({ from: typed.from, to: typed.to, t: now, id: ++seq });
               if (this.hot.length > 90) this.hot.shift();
             }
-            const list = this.hot.slice().sort((a, b) => a.from - b.from);
+            const list = this.hot.slice().map((h) => ({ ...h, k: "hot" }));
+            // 5.50: writing in the middle of a line, the words just ahead of the caret take the light's colour
+            // for a moment and fade back (Pro, "Words ahead")
+            if (typed && !typed.nl && plugin.settings.aheadTint !== false && plugin.writingHeatOn()) {
+              const head = u.state.selection.main.head;
+              const line = u.state.doc.lineAt(head);
+              const to = Math.min(line.to, head + 36);
+              if (to > head && /\S/.test(u.state.doc.sliceString(head, to))) list.push({ from: head, to, k: "ahead", id: ++seq });
+            }
+            list.sort((a, b) => a.from - b.from);
             const rs = [];
             let end = -1;
             list.forEach((h) => {
               if (h.from >= end) {
-                rs.push(hotMark(h, now));
+                rs.push(h.k === "ahead" ? Decoration.mark({ class: "ac-ahead", attributes: { "data-a": String(h.id) } }).range(h.from, h.to) : hotMark(h, now));
                 end = h.to;
               }
             });
@@ -33535,6 +33599,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
 
   async setWritingOption(key, value, notify) {
+    if (key === "aheadTint" && value && !this.settings.isPro) {
+      if (this.pgNeedPro(this.isRuUi() ? "Слова впереди" : "Words ahead")) return;
+    }
     if (key === "caretLook" && value && value !== "beam" && !this.settings.isPro) {
       if (this.pgNeedPro(this.isRuUi() ? "Вид курсора" : "Caret look")) return;
     }
@@ -33597,7 +33664,13 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         ["beam", "Луч", "Beam"],
         ["halo", "Ореол · Pro", "Halo · Pro"],
         ["candle", "Свеча · Pro", "Candle · Pro"],
+        ["comet", "Комета · Pro", "Comet · Pro"],
+        ["neon", "Неон · Pro", "Neon · Pro"],
       ].map(([id, ru2, en2]) => [lk === id, L(ru2, en2), () => this.setWritingOption("caretLook", id)])).dataset.acvLabel = L("Вид курсора", "Caret look");
+      chips([
+        [this.writingHeatOn() && s.aheadTint !== false, L("Слова впереди: вкл · Pro", "Words ahead: on · Pro"), () => this.setWritingOption("aheadTint", true)],
+        [!this.writingHeatOn() || s.aheadTint === false, L("Выкл", "Off"), () => this.setWritingOption("aheadTint", false)],
+      ]);
     }
     const z = s.typingZoom !== false;
     const zs = Number(s.typingZoomScale) || 1.9;

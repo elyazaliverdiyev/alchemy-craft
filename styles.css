@@ -20702,7 +20702,9 @@ body[data-ac-ink="dark"][data-ac-caret="ink"] { --ac-hot-a: #FFFFFF; --ac-hot-b:
   0% { color: var(--ac-hot-a); text-shadow: 0 0 0.36em var(--ac-hot-g), 0 0 0.08em var(--ac-hot-g); }
   22% { color: var(--ac-hot-b); text-shadow: 0 0 0.24em var(--ac-hot-g); }
   /* 5.49: the trail holds its colour longer, so a fast run leaves a long calm wake, not a short flicker */
-  62% { color: var(--ac-hot-b); text-shadow: 0 0 0.1em var(--ac-hot-g); }
+  52% { color: var(--ac-hot-b); text-shadow: 0 0 0.1em var(--ac-hot-g); }
+  /* 5.50: then it cools like metal: a muted half tone before it settles into the text colour */
+  78% { color: color-mix(in srgb, var(--ac-hot-b) 42%, var(--text-normal)); text-shadow: none; }
 }
 /* wet ink on a light page: the letter is darker and bleeds a little, then dries */
 @keyframes ac-hot-ink {
@@ -21087,3 +21089,26 @@ body.ac-glow-caret[data-ac-caret="pen"] .cm-content .ac-hot { animation-name: ac
 .modal.artcraft-view-modal .acv-blade-row button.acv-chip { flex: 0 0 auto; width: auto; }
 .modal.artcraft-view-modal .acv-blade-row button.acv-chip + .acv-blade-dot { margin-left: auto; }
 .modal.artcraft-view-modal .acv-blade-row .acv-blade-dot { flex: 0 0 auto; }
+
+/* --- 5.50: words ahead. Writing in the middle of a line, the next words take the light's colour, strongest at
+   the caret and fading to the right, then cool back into the text colour (Pro) --- */
+@property --ac-ah {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@keyframes ac-ahead {
+  0%, 35% { --ac-ah: var(--ac-hot-b); }
+  100% { --ac-ah: var(--text-normal); }
+}
+body.ac-glow-caret .cm-content .ac-ahead {
+  --ac-ah: var(--text-normal);
+  background-image: linear-gradient(90deg, var(--ac-ah), var(--text-normal) 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ac-ahead 2.6s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.ac-glow-caret .cm-content .ac-ahead { animation-duration: 0.4s; }
+}
