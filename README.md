@@ -29,6 +29,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.49.0
+
+**A calmer, softer writing light, and three caret looks to choose from.**
+- **A longer wake.** Fresh letters keep their colour about twice as long, so a fast run leaves a long calm trail instead of a short flicker.
+- **No more sliding rectangle.** The light ahead of the caret used to have a hard edge and stretched when you typed fast. Now it is one soft cone: brightest at the caret and fading ahead. It glides after the caret instead of jumping letter by letter.
+- **Caret look** (View → While you write):
+  - **Beam** (free): the soft cone of light ahead.
+  - **Halo** (Pro): a thick bright caret in a big glow, with a round cloud right next to it.
+  - **Candle** (Pro): a warm flickering light at the caret only, nothing ahead.
+
 ## What's new in 5.48.0
 
 **Nothing floats in the View panel any more.**

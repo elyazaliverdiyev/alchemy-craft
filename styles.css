@@ -20684,13 +20684,13 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-
    5.43: THE WRITING LIGHT. Fresh letters hold the light for a moment and cool down to the ink of the page.
    a = the first colour of a new letter, b = halfway, g = its glow; each caret style lights them its own way.
    ========================================================================= */
-body { --ac-hot-a: #6A58E8; --ac-hot-b: #8E80F0; --ac-hot-g: rgba(124, 108, 242, 0.55); --ac-hot-dur: 1.6s; }
-body[data-ac-caret="sakura"] { --ac-hot-a: #E0457F; --ac-hot-b: #EC7FA6; --ac-hot-g: rgba(242, 123, 165, 0.55); --ac-hot-dur: 1.7s; }
-body[data-ac-caret="stars"] { --ac-hot-a: #C88A00; --ac-hot-b: #D9A11E; --ac-hot-g: rgba(245, 190, 50, 0.7); --ac-hot-dur: 1.6s; }
-body[data-ac-caret="fireflies"] { --ac-hot-a: #5E9A0C; --ac-hot-b: #7FB52A; --ac-hot-g: rgba(150, 205, 40, 0.65); --ac-hot-dur: 1.9s; }
-body[data-ac-caret="embers"] { --ac-hot-a: #F08A1E; --ac-hot-b: #D9471F; --ac-hot-g: rgba(255, 130, 40, 0.7); --ac-hot-dur: 2s; }
-body[data-ac-caret="snow"] { --ac-hot-a: #2D8BD6; --ac-hot-b: #6DB2E8; --ac-hot-g: rgba(120, 195, 245, 0.7); --ac-hot-dur: 1.6s; }
-body[data-ac-caret="ink"] { --ac-hot-a: #120D24; --ac-hot-b: #241D3A; --ac-hot-g: rgba(30, 22, 60, 0.45); --ac-hot-dur: 1.8s; }
+body { --ac-hot-a: #6A58E8; --ac-hot-b: #8E80F0; --ac-hot-g: rgba(124, 108, 242, 0.55); --ac-hot-dur: 3.4s; }
+body[data-ac-caret="sakura"] { --ac-hot-a: #E0457F; --ac-hot-b: #EC7FA6; --ac-hot-g: rgba(242, 123, 165, 0.55); --ac-hot-dur: 3.6s; }
+body[data-ac-caret="stars"] { --ac-hot-a: #C88A00; --ac-hot-b: #D9A11E; --ac-hot-g: rgba(245, 190, 50, 0.7); --ac-hot-dur: 3.4s; }
+body[data-ac-caret="fireflies"] { --ac-hot-a: #5E9A0C; --ac-hot-b: #7FB52A; --ac-hot-g: rgba(150, 205, 40, 0.65); --ac-hot-dur: 4s; }
+body[data-ac-caret="embers"] { --ac-hot-a: #F08A1E; --ac-hot-b: #D9471F; --ac-hot-g: rgba(255, 130, 40, 0.7); --ac-hot-dur: 4.2s; }
+body[data-ac-caret="snow"] { --ac-hot-a: #2D8BD6; --ac-hot-b: #6DB2E8; --ac-hot-g: rgba(120, 195, 245, 0.7); --ac-hot-dur: 3.4s; }
+body[data-ac-caret="ink"] { --ac-hot-a: #120D24; --ac-hot-b: #241D3A; --ac-hot-g: rgba(30, 22, 60, 0.45); --ac-hot-dur: 3.8s; }
 body[data-ac-ink="dark"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #D9D2FF; --ac-hot-g: rgba(170, 155, 255, 0.85); }
 body[data-ac-ink="dark"][data-ac-caret="sakura"] { --ac-hot-a: #FFF3F7; --ac-hot-b: #FFC2D6; --ac-hot-g: rgba(255, 150, 190, 0.85); }
 body[data-ac-ink="dark"][data-ac-caret="stars"] { --ac-hot-a: #FFFBEA; --ac-hot-b: #FFE29A; --ac-hot-g: rgba(255, 205, 90, 0.9); }
@@ -20700,7 +20700,9 @@ body[data-ac-ink="dark"][data-ac-caret="snow"] { --ac-hot-a: #FFFFFF; --ac-hot-b
 body[data-ac-ink="dark"][data-ac-caret="ink"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #E4DEFF; --ac-hot-g: rgba(210, 200, 255, 0.6); }
 @keyframes ac-hot {
   0% { color: var(--ac-hot-a); text-shadow: 0 0 0.36em var(--ac-hot-g), 0 0 0.08em var(--ac-hot-g); }
-  30% { color: var(--ac-hot-b); text-shadow: 0 0 0.24em var(--ac-hot-g); }
+  22% { color: var(--ac-hot-b); text-shadow: 0 0 0.24em var(--ac-hot-g); }
+  /* 5.49: the trail holds its colour longer, so a fast run leaves a long calm wake, not a short flicker */
+  62% { color: var(--ac-hot-b); text-shadow: 0 0 0.1em var(--ac-hot-g); }
 }
 /* wet ink on a light page: the letter is darker and bleeds a little, then dries */
 @keyframes ac-hot-ink {
@@ -20975,7 +20977,7 @@ body.theme-dark {
 /* --- the fountain pen (5.47): blue ink that is wet for a moment and dries into the text colour --- */
 body[data-ac-caret="pen"] { --ac-caret: #205EA6; --ac-beam-a: rgba(32, 94, 166, 0.16); --ac-beam-b: rgba(32, 94, 166, 0.04); --ac-ghost-a: #205EA6; --ac-ghost-b: rgba(32, 94, 166, 0.06); }
 body.theme-dark[data-ac-caret="pen"], body.ac-tz-darkmode[data-ac-caret="pen"] { --ac-caret: #BCD6F0; --ac-beam-a: rgba(67, 133, 190, 0.34); --ac-beam-b: rgba(67, 133, 190, 0.1); --ac-ghost-a: #8FB9E0; }
-body[data-ac-caret="pen"] { --ac-hot-a: #1A4F8F; --ac-hot-b: #205EA6; --ac-hot-g: rgba(32, 94, 166, 0.35); --ac-hot-dur: 2.6s; }
+body[data-ac-caret="pen"] { --ac-hot-a: #1A4F8F; --ac-hot-b: #205EA6; --ac-hot-g: rgba(32, 94, 166, 0.35); --ac-hot-dur: 4.6s; }
 body[data-ac-ink="dark"][data-ac-caret="pen"] { --ac-hot-a: #E4EEF8; --ac-hot-b: #8FB9E0; --ac-hot-g: rgba(67, 133, 190, 0.6); }
 @keyframes ac-hot-pen {
   0% { color: var(--ac-hot-a); text-shadow: 0 0 0.04em var(--ac-hot-g), 0.015em 0.03em 0.07em var(--ac-hot-g); }
@@ -21074,7 +21076,7 @@ body.ac-glow-caret[data-ac-caret="pen"] .cm-content .ac-hot { animation-name: ac
 }
 .modal.artcraft-view-modal .acv-switch button.acv-chip.is-on { background: #4f8f1c; }
 .modal.artcraft-view-modal .acv-switch button.acv-chip.is-on::before { transform: translateX(16px); }
-.modal.artcraft-view-modal .acv-page-row.acv-grid:has(.acv-swatch) { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.modal.artcraft-view-modal .acv-page-row.acv-grid:has(.acv-swatch) { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 /* the fox's blade: one line, the switch on the left, its colours in a row */
 .modal.artcraft-view-modal .acv-page-row.acv-blade-row.acv-grid {
   display: flex;

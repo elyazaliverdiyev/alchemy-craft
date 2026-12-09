@@ -32244,46 +32244,93 @@ class AcLight {
       this.spawn({ l: q.x - 4, r: q.x + 4, t: q.y - H * 0.35 }, H, false);
     }
   }
-  // the beam: a long soft light ahead of x (the place the next letters go), fine dust drifting in it,
-  // a small glow on the edge and, for the caret, a lit bar
-  beam(x, y, h, e, S, base, add, k, lv, bar) {
+  // the beam: soft light ahead of x (the place the next letters go), fine dust drifting in it, and for the
+  // caret a lit bar. 5.49: no hard edge any more (a fast run used to look like a sliding rectangle): the light
+  // is a round soft cloud that glides after the caret, and there are three looks to choose from:
+  // "beam" (a soft cloud ahead), "halo" (a thick bright bar in a big glow, the cloud close to it), "candle"
+  // (a warm flame of light around the caret only, nothing ahead)
+  beam(x, y, h, e, S, base, add, k, lv, bar, glide) {
     const c = this.ctx;
-    const L = h * (7 + 3 * e + lv * 1.5);
+    const look = this.lookFn ? this.lookFn() : "beam";
+    let gx = x;
+    if (glide) {
+      const g = this.bglide || (this.bglide = { x, y });
+      if (Math.abs(g.y - y) > h * 0.5 || Math.abs(g.x - x) > h * 6) g.x = x;
+      g.y = y;
+      g.x += (x - g.x) * Math.min(1, 0.22 * k);
+      gx = Math.max(g.x, x - h * 0.8);
+    }
+    const dk = this.dark;
     c.globalCompositeOperation = add;
-    c.save();
-    c.beginPath();
-    c.rect(x + 1, y - h * 3, L * 1.3, h * 6);
-    c.clip();
-    c.globalAlpha = e * (this.dark ? 0.62 : 0.3) * (1 + lv * 0.12);
-    c.drawImage(acGlowSprite(base, false), x - L * 0.92, y - h * 1.55, L * 1.9, h * 3.1);
-    c.globalAlpha = e * (this.dark ? 0.5 : 0.26);
-    c.drawImage(acGlowSprite(this.dark ? S.d : base, true), x - L * 0.4, y - h * 0.8, L, h * 1.6);
-    if (!this.bdust || this.bdust.length !== 22) this.bdust = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random() * 2 - 1, vx: 0.0006 + Math.random() * 0.0016, vy: (Math.random() - 0.5) * 0.004, s: 0.5 + Math.random() * 0.9, ph: Math.random() * 6.283 }));
-    c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
-    const ds = Math.max(1, h / 22);
-    this.bdust.forEach((d) => {
-      d.x += d.vx * k;
-      d.y += (d.vy + Math.sin(this.t * 0.03 + d.ph) * 0.002) * k;
-      if (d.x > 1 || Math.abs(d.y) > 1) {
-        d.x = Math.random() * 0.15;
-        d.y = Math.random() * 2 - 1;
+    let R = 0;
+    let V = 0;
+    let cx = x;
+    if (look === "candle") {
+      const fl = 0.93 + 0.05 * Math.sin(this.t * 0.21) + 0.03 * Math.sin(this.t * 0.53 + 1.3);
+      c.globalAlpha = e * (dk ? 0.9 : 0.6);
+      c.drawImage(acGlowSprite(base, false), x + h * 0.7 - h * 1.8 * fl, y - h * 1.9 * fl, h * 3.6 * fl, h * 3.8 * fl);
+      c.globalAlpha = e * (dk ? 0.75 : 0.5);
+      c.drawImage(acGlowSprite(dk ? S.d : base, true), x - h * 0.3, y - h * 0.85 * fl, h * 1.2, h * 1.6 * fl);
+    } else {
+      const halo = look === "halo";
+      R = h * (halo ? 2.4 + 0.35 * e + lv * 0.2 : 2.6 + 0.8 * e + lv * 0.3);
+      V = h * (halo ? 1.65 : 1.2);
+      cx = gx + R * (halo ? 0.5 : 0.62);
+      if (halo) {
+        c.globalAlpha = e * (dk ? 0.78 : 0.5) * (1 + lv * 0.1);
+        c.drawImage(acGlowSprite(base, false), cx - R, y - V, R * 2, V * 2);
+        c.globalAlpha = e * (dk ? 0.5 : 0.38);
+        const cr = h * 0.9;
+        c.drawImage(acGlowSprite(dk ? S.d : base, true), x - cr * 0.15, y - cr * 0.62, cr * 1.5, cr * 1.24);
+      } else {
+        // one cone of light: brightest at the caret, wider and fainter ahead, no edge and no gap anywhere
+        const g = 1 + 0.25 * e + 0.1 * lv;
+        const A = e * (dk ? 0.5 : 0.3) * (1 + lv * 0.1);
+        [
+          [0.3, 0.8, 0.62, 1],
+          [1.0, 1.25, 0.82, 0.62],
+          [1.9, 1.75, 0.98, 0.4],
+          [3.0, 2.3, 1.1, 0.22],
+        ].forEach(([o, rx, ry, m]) => {
+          const ox = x + o * h * g;
+          c.globalAlpha = A * m;
+          c.drawImage(acGlowSprite(base, false), ox - rx * h * g, y - ry * h, rx * h * g * 2, ry * h * 2);
+        });
+        c.globalAlpha = e * (dk ? 0.42 : 0.24);
+        c.drawImage(acGlowSprite(dk ? S.d : base, true), x - h * 0.2, y - h * 0.5, h * 1.1, h);
       }
-      const fall = Math.pow(1 - d.x, 1.6) * (1 - Math.abs(d.y) * 0.7);
-      c.globalAlpha = e * fall * (this.dark ? 0.8 : 0.55) * (0.6 + 0.4 * Math.sin(this.t * 0.12 + d.ph));
-      c.beginPath();
-      c.arc(x + 3 + d.x * L * 0.9, y + d.y * h * 1.2 * (0.5 + d.x * 0.6), d.s * ds, 0, 6.283);
-      c.fill();
-    });
-    c.restore();
-    c.globalAlpha = e * (this.dark ? 0.6 : 0.35);
-    c.drawImage(acGlowSprite(base, true), x - h * 0.3, y - h * 0.75, h * 0.6, h * 1.5);
+      if (!this.bdust || this.bdust.length !== 22) this.bdust = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random() * 2 - 1, vx: 0.0006 + Math.random() * 0.0016, vy: (Math.random() - 0.5) * 0.004, s: 0.5 + Math.random() * 0.9, ph: Math.random() * 6.283 }));
+      c.fillStyle = dk ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
+      const ds = Math.max(1, h / 22);
+      this.bdust.forEach((d) => {
+        d.x += d.vx * k;
+        d.y += (d.vy + Math.sin(this.t * 0.03 + d.ph) * 0.002) * k;
+        if (d.x > 1 || Math.abs(d.y) > 1) {
+          d.x = Math.random() * 0.15;
+          d.y = Math.random() * 2 - 1;
+        }
+        // inside the round cloud only, thinning towards its rim
+        const px = x + 3 + d.x * (cx + R * 0.85 - x);
+        const py = y + d.y * V * 0.8 * Math.sqrt(Math.max(0, 1 - Math.pow((px - cx) / R, 2)));
+        const fall = Math.pow(1 - d.x, 1.3) * (1 - Math.abs(d.y) * 0.6);
+        c.globalAlpha = e * fall * (dk ? 0.8 : 0.55) * (0.6 + 0.4 * Math.sin(this.t * 0.12 + d.ph));
+        c.beginPath();
+        c.arc(px, py, d.s * ds, 0, 6.283);
+        c.fill();
+      });
+    }
+    const halo = look === "halo";
+    c.globalAlpha = e * (dk ? (halo ? 0.9 : 0.6) : halo ? 0.65 : 0.35);
+    const hw = h * (halo ? 1.0 : 0.6);
+    c.drawImage(acGlowSprite(base, true), x - hw / 2, y - h * (halo ? 0.95 : 0.75), hw, h * (halo ? 1.9 : 1.5));
     if (!bar) return;
-    const bw = 2 + lv * 0.5;
+    const bw = halo ? Math.max(3, h * 0.12) + lv * 0.5 : 2 + lv * 0.5;
     c.globalAlpha = Math.min(1, 0.35 + e);
-    c.fillStyle = this.dark ? "rgb(255,255,255)" : "rgb(" + base.join(",") + ")";
+    c.fillStyle = dk || halo ? (dk ? "rgb(255,255,255)" : "rgb(" + base.map((v) => Math.round(v * 0.85)).join(",") + ")") : "rgb(" + base.join(",") + ")";
     c.beginPath();
-    if (c.roundRect) c.roundRect(x - bw / 2, y - h * 0.52, bw, h * 1.04, bw / 2);
-    else c.rect(x - bw / 2, y - h * 0.52, bw, h * 1.04);
+    const bh = h * (halo ? 1.12 : 1.04);
+    if (c.roundRect) c.roundRect(x - bw / 2, y - bh / 2, bw, bh, bw / 2);
+    else c.rect(x - bw / 2, y - bh / 2, bw, bh);
     c.fill();
   }
   // 5.46: the note's name is written out with the light when the note opens: the letters appear one by
@@ -32580,7 +32627,7 @@ class AcLight {
     if (cur && this.energy > 0.02 && !(st === "ink" && !this.dark)) {
       let e = Math.min(1, this.energy);
       if (st === "embers") e *= 0.85 + 0.15 * Math.sin(this.t * 0.9) * Math.sin(this.t * 0.37);
-      this.beam(cur.x, cur.y, cur.h, e, S, base, add, k, this.level, true);
+      this.beam(cur.x, cur.y, cur.h, e, S, base, add, k, this.level, true, true);
     }
     // ---- the note's name being written out with the same light
     if (this.tw) this.drawTitle(k, add, S, base, st);
@@ -32928,6 +32975,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this._light = light;
     light.heatFn = () => this.writingHeatOn();
     light.dragonFn = () => this.settings.writingDragon !== false;
+    // 5.49: the look of the caret light; the soft beam is free, the halo and the candle are Pro
+    light.lookFn = () => (this.writingHeatOn() ? this.settings.caretLook || "beam" : "beam");
     if (!document.body.dataset.acInk) document.body.dataset.acInk = document.body.classList.contains("theme-dark") ? "dark" : "light";
     try {
       this.setupHeadingLight();
@@ -32938,7 +32987,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const plugin = this;
     try {
       const { ViewPlugin, Decoration } = require("@codemirror/view");
-      const HOT = 3800;
+      const HOT = 9000;
       let seq = 0;
       const hotMark = (h, now) => Decoration.mark({ class: "ac-hot", attributes: { style: "animation-delay:-" + Math.round(now - h.t) + "ms", "data-h": String(h.id) } }).range(h.from, h.to);
       const ext = ViewPlugin.fromClass(
@@ -32968,7 +33017,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
             }
             if (typed && !typed.nl && /\S/.test(u.state.doc.sliceString(typed.from, typed.to))) {
               this.hot.push({ from: typed.from, to: typed.to, t: now, id: ++seq });
-              if (this.hot.length > 28) this.hot.shift();
+              if (this.hot.length > 90) this.hot.shift();
             }
             const list = this.hot.slice().sort((a, b) => a.from - b.from);
             const rs = [];
@@ -33486,6 +33535,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
 
   async setWritingOption(key, value, notify) {
+    if (key === "caretLook" && value && value !== "beam" && !this.settings.isPro) {
+      if (this.pgNeedPro(this.isRuUi() ? "Вид курсора" : "Caret look")) return;
+    }
     if (key === "caretStyle" && value && value !== "light" && !this.settings.isPro) {
       const st = AC_CARET_STYLES.find((x) => x.id === value);
       if (this.pgNeedPro(st ? (this.isRuUi() ? st.ru : st.en) : value)) return;
@@ -33539,6 +33591,13 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (glow) {
       const cur = s.caretStyle || "light";
       chips(AC_CARET_STYLES.map((st) => [cur === st.id, L(st.ru, st.en) + (st.id !== "light" ? " · Pro" : ""), () => this.setWritingOption("caretStyle", st.id), st.dot])).dataset.acvLabel = L("Стиль света", "Light style");
+      // 5.49: how the caret itself shines
+      const lk = s.caretLook || "beam";
+      chips([
+        ["beam", "Луч", "Beam"],
+        ["halo", "Ореол · Pro", "Halo · Pro"],
+        ["candle", "Свеча · Pro", "Candle · Pro"],
+      ].map(([id, ru2, en2]) => [lk === id, L(ru2, en2), () => this.setWritingOption("caretLook", id)])).dataset.acvLabel = L("Вид курсора", "Caret look");
     }
     const z = s.typingZoom !== false;
     const zs = Number(s.typingZoomScale) || 1.9;
