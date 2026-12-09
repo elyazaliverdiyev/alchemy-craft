@@ -36303,6 +36303,7 @@ function acTidyViewRows(root) {
       }
       // a longer choice sits in one tray, with its name above it
       row.addClass("acv-grid");
+      if (row.querySelector(".acv-swatch")) row.addClass("acv-swatch-grid");
       if (given) row.before(createDiv({ cls: "acv-sub", text: given }));
       return;
     }

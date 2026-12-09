@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.50.1
+
+- Removed the last `:has()` selector from the stylesheet. The colour grids in the View panel now get a plain class, so Obsidian no longer warns about slow selectors.
+
 ## What's new in 5.50.0
 
 **The trail cools like metal, two more caret looks, and the words ahead light up.**

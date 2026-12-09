@@ -21078,7 +21078,7 @@ body.ac-glow-caret[data-ac-caret="pen"] .cm-content .ac-hot { animation-name: ac
 }
 .modal.artcraft-view-modal .acv-switch button.acv-chip.is-on { background: #4f8f1c; }
 .modal.artcraft-view-modal .acv-switch button.acv-chip.is-on::before { transform: translateX(16px); }
-.modal.artcraft-view-modal .acv-page-row.acv-grid:has(.acv-swatch) { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.modal.artcraft-view-modal .acv-page-row.acv-grid.acv-swatch-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 /* the fox's blade: one line, the switch on the left, its colours in a row */
 .modal.artcraft-view-modal .acv-page-row.acv-blade-row.acv-grid {
   display: flex;
