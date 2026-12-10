@@ -21437,3 +21437,166 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
   opacity: 0.7;
 }
 .ide-wrap-btn.is-on { opacity: 1; border-color: rgba(79, 143, 28, 0.34); background: rgba(79, 143, 28, 0.1); }
+/* 5.55: THE TYPING METER. A small live pill at the bottom of the page: an odometer of what you typed, your
+   speed, a ring that fills toward the next milestone, and a frame that warms up with your pace. */
+.ac-meter {
+  --ac-m-heat: 0;
+  --ac-m-glow: var(--ac-hot-a, #e0457f);
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 19px;
+  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ac-m-glow) calc(18% + var(--ac-m-heat) * 50%), var(--background-modifier-border));
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.12),
+    0 0 calc(4px + var(--ac-m-heat) * 26px) color-mix(in srgb, var(--ac-m-glow) calc(var(--ac-m-heat) * 70%), transparent);
+  backdrop-filter: blur(10px);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 14px) scale(0.96);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.4s ease, border-color 0.4s ease;
+}
+.ac-meter.is-on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
+.ac-meter.is-on.is-idle { opacity: 0.45; }
+.ac-meter.is-on.is-idle:hover { opacity: 1; }
+.ac-meter-spark {
+  font-size: 14px;
+  color: var(--ac-m-glow);
+  filter: drop-shadow(0 0 calc(2px + var(--ac-m-heat) * 6px) var(--ac-m-glow));
+  animation: ac-meter-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes ac-meter-twinkle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(45deg) scale(1.18); }
+}
+.ac-meter-num { display: inline-flex; height: 1em; overflow: hidden; font-size: 19px; font-weight: 750; line-height: 1; letter-spacing: -0.01em; }
+.ac-meter-d { display: inline-block; width: 0.6em; height: 1em; overflow: hidden; text-align: center; }
+.ac-meter-d.is-sep { width: 0.28em; }
+.ac-meter-d.is-sep .ac-meter-col { display: none; }
+.ac-meter-d.is-sep::after { content: attr(data-c); }
+.ac-meter-col { display: flex; flex-direction: column; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.ac-meter-col > span { display: block; height: 1em; line-height: 1; }
+.ac-meter-unit { font-size: 11.5px; color: var(--text-muted); margin-left: -2px; }
+.ac-meter-sep { width: 1px; height: 16px; background: var(--background-modifier-border); }
+.ac-meter:not(.has-wpm) .ac-meter-sep { display: none; }
+.ac-meter-wpm { font-size: 12.5px; font-weight: 650; color: color-mix(in srgb, var(--ac-m-glow) calc(var(--ac-m-heat) * 100%), var(--text-muted)); min-width: 0; }
+.ac-meter-wpm:empty { display: none; }
+/* a small ring that fills toward the next milestone */
+.ac-meter-ring {
+  --p: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ac-m-glow) calc(var(--p) * 360deg), var(--background-modifier-border) 0);
+  -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+  mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+  transition: background 0.4s ease;
+}
+.ac-meter.is-pulse { animation: ac-meter-pulse 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@keyframes ac-meter-pulse {
+  0% { transform: translate(-50%, 0) scale(1); }
+  35% { transform: translate(-50%, -3px) scale(1.12); box-shadow: 0 0 34px var(--ac-m-glow); }
+  100% { transform: translate(-50%, 0) scale(1); }
+}
+.ac-meter-say {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  padding: 6px 14px;
+  border-radius: 14px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+  color: #fff;
+  background: var(--ac-m-glow);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--ac-m-glow) 45%, transparent);
+  opacity: 0;
+  transform: translate(-50%, 8px) scale(0.9);
+  transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  pointer-events: none;
+}
+.ac-meter-say.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.ac-meter-say.is-record { background: linear-gradient(90deg, #f5a524, var(--ac-m-glow)); }
+.ac-meter-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ac-m-glow);
+  box-shadow: 0 0 8px var(--ac-m-glow);
+  pointer-events: none;
+  animation: ac-meter-burst 0.95s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+}
+@keyframes ac-meter-burst {
+  0% { transform: translate(-50%, -50%); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(0.3); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-meter, .ac-meter-col, .ac-meter-say { transition: none; }
+  .ac-meter-spark, .ac-meter.is-pulse, .ac-meter-burst { animation: none; }
+}
+
+/* the records card */
+.modal.ac-meter-modal { width: min(620px, 94vw); }
+.ac-meter-modal .ac-mm-head { margin: 2px 0 16px; }
+.ac-meter-modal .ac-mm-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ac-hot-a, var(--text-accent)); }
+.ac-meter-modal .ac-mm-title { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+.ac-meter-modal .ac-mm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+.ac-meter-modal .ac-mm-tile {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--ac-o-line, var(--background-modifier-border));
+}
+.ac-meter-modal .ac-mm-tile.is-record {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ac-hot-a, #e0457f) 14%, var(--background-primary)), var(--background-primary));
+  border-color: color-mix(in srgb, var(--ac-hot-a, #e0457f) 35%, transparent);
+}
+.ac-meter-modal .ac-mm-k { font-size: 11.5px; color: var(--text-muted); }
+.ac-meter-modal .ac-mm-v { font-size: 26px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ac-meter-modal .ac-mm-s { font-size: 11px; color: var(--text-faint); }
+.ac-meter-modal .ac-mm-sub { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 8px; }
+.ac-meter-modal .ac-mm-bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; align-items: end; height: 120px; }
+.ac-meter-modal .ac-mm-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.ac-meter-modal .ac-mm-bar {
+  width: 100%;
+  height: calc(var(--h) * 0.85%);
+  min-height: 2px;
+  border-radius: 5px 5px 2px 2px;
+  background: color-mix(in srgb, var(--ac-hot-a, #e0457f) 45%, var(--background-modifier-border));
+  transform-origin: bottom;
+  animation: ac-mm-grow 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.ac-meter-modal .ac-mm-col.is-today .ac-mm-bar { background: var(--ac-hot-a, #e0457f); box-shadow: 0 0 12px color-mix(in srgb, var(--ac-hot-a, #e0457f) 50%, transparent); }
+@keyframes ac-mm-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.ac-meter-modal .ac-mm-day { font-size: 10px; color: var(--text-faint); }
+.ac-meter-modal .ac-mm-total { margin: 12px 0 18px; font-size: 13px; color: var(--text-muted); }
+.ac-meter-modal .ac-mm-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.ac-meter-modal .ac-mm-badge {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--background-modifier-border);
+  color: var(--text-faint);
+}
+.ac-meter-modal .ac-mm-badge.is-got {
+  border: 1px solid color-mix(in srgb, var(--ac-hot-a, #e0457f) 40%, transparent);
+  background: color-mix(in srgb, var(--ac-hot-a, #e0457f) 8%, var(--background-primary));
+  color: var(--text-normal);
+}
+.ac-meter-modal .ac-mm-badge-ic { font-size: 14px; color: var(--ac-hot-a, #e0457f); }
+.ac-meter-modal .ac-mm-badge-n { font-size: 12.5px; font-weight: 650; }
+.ac-meter-modal .ac-mm-badge-s { font-size: 11px; color: var(--text-faint); }
+.ac-meter-modal .ac-mm-foot { margin-top: 16px; display: flex; justify-content: flex-end; }

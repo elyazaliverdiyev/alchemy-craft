@@ -29,6 +29,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.55.0
+
+**The typing meter (Pro).** A small live counter at the bottom of the page while you write.
+- The characters you typed this session roll up like an odometer, with your speed beside them.
+- A ring fills toward the next milestone, and the frame glows warmer the faster you type.
+- At 50, 100, 250, 500, 1,000 characters and beyond, the meter flashes a word of encouragement. A new record throws sparks.
+- Click it for your records: today, this session, best session, best day, top speed and days in a row. You also get the last two weeks as bars and badges to unlock, from "First thousand" to "Lightning".
+- Only typed characters count, not pasted text.
+- Turn it on or off in View → While you write.
+
 ## What's new in 5.54.0
 
 - **Code windows wrap long lines.** A long line no longer runs off the side, so you can read the whole block without scrolling sideways. Each wrapped line keeps its number, on the first row. A new "Wrap" button next to "Copy" switches wrapping on and off for every code window at once and remembers your choice. Wrapping is on by default.

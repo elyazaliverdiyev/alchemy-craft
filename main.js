@@ -33897,6 +33897,337 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+// 5.55: THE TYPING METER (Pro). A small live counter at the bottom of the page: the characters you typed this
+// session roll up like an odometer, with your speed beside it, and the frame glows warmer the faster you go.
+// Milestones flash a word of encouragement; a new record throws sparks. Records are kept (best session, best
+// day, best speed, all time, days in a row, badges) and open in a card with the last two weeks as bars.
+// Only typed characters count (not pasted text). Off in View → While you write.
+const AC_METER_STEPS = [50, 100, 250, 500, 1000, 2000, 3000, 5000, 7500, 10000];
+const AC_METER_WORDS = {
+  en: ["Warming up", "Nice flow", "Keep going", "You're on a roll", "On fire", "Unstoppable", "Pages are filling", "What a session", "Marathon mode", "Legendary"],
+  ru: ["Разогрев", "Хороший поток", "Так держать", "Пошло!", "Горишь", "Не остановить", "Страницы заполняются", "Вот это сессия", "Марафон", "Легенда"],
+};
+const AC_METER_BADGES = [
+  { id: "k1", en: "First thousand", ru: "Первая тысяча", d: (s) => s.total >= 1000, sub: "1,000" },
+  { id: "k10", en: "Ten thousand", ru: "Десять тысяч", d: (s) => s.total >= 10000, sub: "10,000" },
+  { id: "k100", en: "A small book", ru: "Маленькая книга", d: (s) => s.total >= 100000, sub: "100,000" },
+  { id: "m1", en: "A million", ru: "Миллион", d: (s) => s.total >= 1000000, sub: "1,000,000" },
+  { id: "day5", en: "Big day", ru: "Большой день", d: (s) => s.bestDay >= 5000, sub: "5,000 / day" },
+  { id: "ses3", en: "Deep session", ru: "Глубокая сессия", d: (s) => s.bestSession >= 3000, sub: "3,000 / session" },
+  { id: "w60", en: "Fast fingers", ru: "Быстрые пальцы", d: (s) => s.bestWpm >= 60, sub: "60 wpm" },
+  { id: "w80", en: "Blazing", ru: "Пылаешь", d: (s) => s.bestWpm >= 80, sub: "80 wpm" },
+  { id: "w100", en: "Lightning", ru: "Молния", d: (s) => s.bestWpm >= 100, sub: "100 wpm" },
+  { id: "st7", en: "A week in a row", ru: "Неделя подряд", d: (s, streak) => streak >= 7, sub: "7 days" },
+  { id: "st30", en: "A month in a row", ru: "Месяц подряд", d: (s, streak) => streak >= 30, sub: "30 days" },
+];
+function acDayKey(d) {
+  const x = d || new Date();
+  return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+}
+function acFmt(n, ru) {
+  return Math.round(n).toLocaleString(ru ? "ru-RU" : "en-US");
+}
+
+class AcMeterModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.p = plugin;
+  }
+  onOpen() {
+    const p = this.p;
+    const ru = p.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const s = p.meterStats();
+    const streak = p.meterStreak();
+    this.modalEl.addClass("ac-meter-modal");
+    const el = this.contentEl;
+    el.empty();
+    const head = el.createDiv({ cls: "ac-mm-head" });
+    head.createDiv({ cls: "ac-mm-kicker", text: L("Счётчик печати", "Typing meter") });
+    head.createDiv({ cls: "ac-mm-title", text: L("Твои рекорды", "Your records") });
+    const today = (s.days || {})[acDayKey()] || 0;
+    const tiles = [
+      [L("Сегодня", "Today"), acFmt(today, ru), L("знаков", "characters")],
+      [L("Эта сессия", "This session"), acFmt(p._meter ? p._meter.session : 0, ru), L("знаков", "characters")],
+      [L("Рекорд сессии", "Best session"), acFmt(s.bestSession || 0, ru), s.bestSessionAt || "—", true],
+      [L("Лучший день", "Best day"), acFmt(s.bestDay || 0, ru), s.bestDayAt || "—", true],
+      [L("Лучшая скорость", "Top speed"), acFmt(s.bestWpm || 0, ru), L("слов в минуту", "words per minute"), true],
+      [L("Дней подряд", "Days in a row"), String(streak), L("дней", "days")],
+    ];
+    const grid = el.createDiv({ cls: "ac-mm-grid" });
+    tiles.forEach(([k, v, sub, rec]) => {
+      const t = grid.createDiv({ cls: "ac-mm-tile" + (rec ? " is-record" : "") });
+      t.createDiv({ cls: "ac-mm-k", text: k });
+      t.createDiv({ cls: "ac-mm-v", text: v });
+      t.createDiv({ cls: "ac-mm-s", text: sub });
+    });
+    // the last 14 days as bars
+    const chart = el.createDiv({ cls: "ac-mm-chart" });
+    chart.createDiv({ cls: "ac-mm-sub", text: L("Последние две недели", "The last two weeks") });
+    const bars = chart.createDiv({ cls: "ac-mm-bars" });
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push([d, (s.days || {})[acDayKey(d)] || 0]);
+    }
+    const max = Math.max(1, ...days.map((x) => x[1]));
+    days.forEach(([d, n], i) => {
+      const col = bars.createDiv({ cls: "ac-mm-col" + (i === 13 ? " is-today" : "") });
+      col.setAttr("aria-label", d.toLocaleDateString(ru ? "ru-RU" : "en-US", { day: "numeric", month: "short" }) + ": " + acFmt(n, ru));
+      const b = col.createDiv({ cls: "ac-mm-bar" });
+      b.style.setProperty("--h", String(Math.max(n ? 6 : 2, Math.round((n / max) * 100))));
+      col.createDiv({ cls: "ac-mm-day", text: String(d.getDate()) });
+    });
+    el.createDiv({ cls: "ac-mm-total", text: L("Всего напечатано: ", "Typed in total: ") + acFmt(s.total || 0, ru) + L(" знаков", " characters") });
+    // badges
+    const bw = el.createDiv({ cls: "ac-mm-badges" });
+    bw.createDiv({ cls: "ac-mm-sub", text: L("Награды", "Badges") });
+    const bg = bw.createDiv({ cls: "ac-mm-badge-grid" });
+    AC_METER_BADGES.forEach((b) => {
+      const got = (s.badges || {})[b.id];
+      const it = bg.createDiv({ cls: "ac-mm-badge" + (got ? " is-got" : "") });
+      it.createDiv({ cls: "ac-mm-badge-ic", text: got ? "✦" : "○" });
+      it.createDiv({ cls: "ac-mm-badge-n", text: ru ? b.ru : b.en });
+      it.createDiv({ cls: "ac-mm-badge-s", text: got ? got : b.sub });
+    });
+    const foot = el.createDiv({ cls: "ac-mm-foot" });
+    const off = foot.createEl("button", { text: p.meterOn() ? L("Выключить счётчик", "Turn the meter off") : L("Включить счётчик", "Turn the meter on") });
+    off.onclick = async () => {
+      await p.setWritingOption("typingMeter", !p.meterOn());
+      this.close();
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  meterOn() {
+    return this.settings.typingMeter !== false && this.pgPro();
+  },
+  meterStats() {
+    const s = this.settings.typeStats && typeof this.settings.typeStats === "object" ? this.settings.typeStats : {};
+    s.total = s.total || 0;
+    s.days = s.days || {};
+    s.badges = s.badges || {};
+    this.settings.typeStats = s;
+    return s;
+  },
+  meterStreak() {
+    const days = this.meterStats().days;
+    let n = 0;
+    const d = new Date();
+    if (!days[acDayKey(d)]) d.setDate(d.getDate() - 1);
+    while (days[acDayKey(d)] > 0) {
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  },
+  openMeterStats() {
+    new AcMeterModal(this.app, this).open();
+  },
+  meterSaveSoon() {
+    clearTimeout(this._meterSaveT);
+    this._meterSaveT = setTimeout(() => this.saveSettings(), 4000);
+  },
+  // the pill: built once, updated on each keystroke
+  meterEl() {
+    const m = this._meter;
+    if (m.el && m.el.isConnected) return m.el;
+    const el = document.body.createDiv({ cls: "ac-meter" });
+    el.setAttr("aria-label", this.isRuUi() ? "Счётчик печати: клик — рекорды" : "Typing meter: click for records");
+    const spark = el.createSpan({ cls: "ac-meter-spark" });
+    spark.setText("✦");
+    m.num = el.createSpan({ cls: "ac-meter-num" });
+    el.createSpan({ cls: "ac-meter-unit", text: this.isRuUi() ? "знаков" : "chars" });
+    el.createSpan({ cls: "ac-meter-sep" });
+    m.wpm = el.createSpan({ cls: "ac-meter-wpm" });
+    m.ring = el.createSpan({ cls: "ac-meter-ring" });
+    m.say = el.createDiv({ cls: "ac-meter-say" });
+    el.onclick = () => this.openMeterStats();
+    m.el = el;
+    m.slots = [];
+    return el;
+  },
+  // odometer digits: every digit is a column of 0-9 that slides to its value
+  meterRoll(n) {
+    const m = this._meter;
+    const s = acFmt(n, this.isRuUi());
+    const chars = Array.from(s);
+    while (m.slots.length < chars.length) {
+      const slot = createSpan({ cls: "ac-meter-d" });
+      const col = slot.createSpan({ cls: "ac-meter-col" });
+      for (let i = 0; i <= 9; i++) col.createSpan({ text: String(i) });
+      m.num.prepend(slot);
+      m.slots.unshift({ slot, col });
+    }
+    while (m.slots.length > chars.length) m.slots.shift().slot.remove();
+    chars.forEach((c, i) => {
+      const { slot, col } = m.slots[i];
+      if (/\d/.test(c)) {
+        slot.removeClass("is-sep");
+        slot.removeAttribute("data-c");
+        col.style.transform = "translateY(" + -Number(c) + "em)";
+      } else {
+        slot.addClass("is-sep");
+        slot.setAttr("data-c", c === " " || c === " " ? " " : c);
+      }
+    });
+  },
+  meterSay(text, kind) {
+    const m = this._meter;
+    if (!m.say) return;
+    m.say.setText(text);
+    m.say.className = "ac-meter-say is-on" + (kind ? " is-" + kind : "");
+    m.el.removeClass("is-pulse");
+    void m.el.offsetWidth;
+    m.el.addClass("is-pulse");
+    if (kind === "record") this.meterSparks();
+    clearTimeout(m.sayT);
+    m.sayT = setTimeout(() => m.say && m.say.removeClass("is-on"), 2600);
+  },
+  meterSparks() {
+    const m = this._meter;
+    for (let i = 0; i < 18; i++) {
+      const sp = m.el.createSpan({ cls: "ac-meter-burst" });
+      const a = (Math.PI * 2 * i) / 18 + Math.random() * 0.3;
+      const r = 40 + Math.random() * 46;
+      sp.style.setProperty("--x", Math.cos(a) * r + "px");
+      sp.style.setProperty("--y", Math.sin(a) * r * 0.7 - 10 + "px");
+      setTimeout(() => sp.remove(), 1000);
+    }
+  },
+  meterType(n) {
+    if (!this.meterOn() || n <= 0) return;
+    const now = Date.now();
+    const m = this._meter;
+    const ru = this.isRuUi();
+    if (now - m.last > 20 * 60 * 1000) {
+      m.session = 0;
+      m.stepI = 0;
+      m.recorded = false;
+    }
+    if (now - m.last > 4000) m.burst = now;
+    m.last = now;
+    m.session += n;
+    m.hits.push([now, n]);
+    while (m.hits.length && now - m.hits[0][0] > 60000) m.hits.shift();
+    const s = this.meterStats();
+    const day = acDayKey();
+    s.total += n;
+    s.days[day] = (s.days[day] || 0) + n;
+    // speed over the last minute of this burst (at least 10 seconds so the first keys do not spike it)
+    const span = Math.max(10000, Math.min(60000, now - Math.max(m.burst, m.hits.length ? m.hits[0][0] : now)));
+    const inWin = m.hits.reduce((a, h) => (now - h[0] <= span ? a + h[1] : a), 0);
+    const wpm = Math.round(inWin / 5 / (span / 60000));
+    if (span >= 20000 && wpm > (s.bestWpm || 0) && wpm < 250) {
+      const first = !s.bestWpm;
+      s.bestWpm = wpm;
+      s.bestWpmAt = day;
+      if (!first && !m.wpmToldAt) {
+        m.wpmToldAt = now;
+        this.meterSay(ru ? "Рекорд скорости: " + wpm + " слов/мин" : "Speed record: " + wpm + " wpm", "record");
+      }
+    }
+    if (s.days[day] > (s.bestDay || 0)) {
+      s.bestDay = s.days[day];
+      s.bestDayAt = day;
+    }
+    let toldRecord = false;
+    if (m.session > (s.bestSession || 0)) {
+      const was = s.bestSession || 0;
+      s.bestSession = m.session;
+      s.bestSessionAt = day;
+      if (!m.recorded && was >= 300) {
+        m.recorded = true;
+        toldRecord = true;
+        this.meterSay(ru ? "Новый рекорд сессии!" : "New session record!", "record");
+      }
+    }
+    // milestones
+    const step = AC_METER_STEPS[m.stepI] || (Math.floor(m.session / 5000) + 1) * 5000;
+    if (m.session >= step) {
+      const words = AC_METER_WORDS[ru ? "ru" : "en"];
+      if (!toldRecord) this.meterSay(words[Math.min(m.stepI, words.length - 1)] + " · " + acFmt(step, ru), "step");
+      m.stepI++;
+    }
+    // badges
+    const streak = this.meterStreak();
+    AC_METER_BADGES.forEach((b) => {
+      if (!s.badges[b.id] && b.d(s, streak)) {
+        s.badges[b.id] = day;
+        if (!toldRecord) setTimeout(() => this.meterSay("✦ " + (ru ? b.ru : b.en), "badge"), 900);
+      }
+    });
+    this.meterSaveSoon();
+    // the pill
+    const el = this.meterEl();
+    el.addClass("is-on");
+    el.removeClass("is-idle");
+    this.meterRoll(m.session);
+    const showWpm = span >= 10000 && m.session > 20;
+    m.wpm.setText(showWpm ? wpm + (ru ? " сл/мин" : " wpm") : "");
+    el.toggleClass("has-wpm", showWpm);
+    el.style.setProperty("--ac-m-heat", String(Math.min(1, wpm / 90)));
+    const next = AC_METER_STEPS[m.stepI] || (Math.floor(m.session / 5000) + 1) * 5000;
+    const prev = m.stepI > 0 ? AC_METER_STEPS[m.stepI - 1] || next - 5000 : 0;
+    m.ring.style.setProperty("--p", String(Math.max(0, Math.min(1, (m.session - prev) / Math.max(1, next - prev)))));
+    m.ring.setAttr("aria-label", (ru ? "До " : "Next: ") + acFmt(next, ru));
+    clearTimeout(m.idleT);
+    clearTimeout(m.hideT);
+    m.idleT = setTimeout(() => el.addClass("is-idle"), 3500);
+    m.hideT = setTimeout(() => el.removeClass("is-on"), 90000);
+  },
+  setupTypingMeter() {
+    this._meter = { session: 0, last: 0, burst: 0, hits: [], stepI: 0, slots: [] };
+    this.register(() => {
+      if (this._meter && this._meter.el) this._meter.el.remove();
+      clearTimeout(this._meterSaveT);
+    });
+    try {
+      const { EditorView } = require("@codemirror/view");
+      this.registerEditorExtension(
+        EditorView.updateListener.of((u) => {
+          if (!u.docChanged || !this.meterOn()) return;
+          let n = 0;
+          u.transactions.forEach((tr) => {
+            if (!tr.isUserEvent("input.type") || tr.isUserEvent("input.type.compose")) return;
+            tr.changes.iterChanges((fA, tA, fB, tB, ins) => {
+              const t = ins.toString();
+              // fast typing can arrive as a few letters in one change; pasting is a different event and is not counted
+              if (t.length <= 120) n += t.replace(/\n/g, "").length;
+            });
+          });
+          if (n) this.meterType(n);
+        })
+      );
+    } catch (e) {
+      console.error(e);
+    }
+    const ru = this.isRuUi();
+    this.addCommand({ id: "typing-meter-records", name: ru ? "Счётчик печати: мои рекорды" : "Typing meter: my records", callback: () => this.openMeterStats() });
+    this.addCommand({
+      id: "typing-meter-toggle",
+      name: ru ? "Счётчик печати: вкл / выкл" : "Typing meter: on / off",
+      callback: () => this.setWritingOption("typingMeter", !this.meterOn(), true),
+    });
+  },
+});
+{
+  const _onload5 = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload5.apply(this, arguments);
+    try {
+      this.setupTypingMeter();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the
 // big green check and show the date as small, faint text. The note itself is not changed.
 const AC_DONE_RE = /(\u2705\uFE0F?)\s*(\d{4}-\d{2}-\d{2})/g;
@@ -34378,6 +34709,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (key === "aheadTint" && value && !this.settings.isPro) {
       if (this.pgNeedPro(this.isRuUi() ? "Слова впереди" : "Words ahead")) return;
     }
+    if (key === "typingMeter" && value && !this.settings.isPro) {
+      if (this.pgNeedPro(this.isRuUi() ? "Счётчик печати" : "Typing meter")) return;
+    }
     if (key === "caretLook" && value && value !== "beam" && !this.settings.isPro) {
       if (this.pgNeedPro(this.isRuUi() ? "Вид курсора" : "Caret look")) return;
     }
@@ -34387,6 +34721,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     }
     this.settings[key] = value;
     if (key === "glowCaret") document.body.toggleClass("ac-glow-caret", !!value);
+    if (key === "typingMeter" && !value && this._meter && this._meter.el) this._meter.el.removeClass("is-on");
     if (key === "caretStyle") document.body.dataset.acCaret = this.acCaretEffective();
     if ((key === "typingZoom" && !value) || key === "typingDark") this._tzRelease && this._tzRelease();
     await this.saveSettings();
@@ -34396,6 +34731,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       typingZoom: ru ? "Приближение при наборе" : "Typing zoom",
       typingDark: ru ? "Темнота при наборе" : "Lights off while typing",
       glowCaret: ru ? "Светящийся курсор" : "Luminous caret",
+      typingMeter: ru ? "Счётчик печати" : "Typing meter",
     };
     if (names[key]) new Notice(names[key] + (value ? (ru ? ": вкл" : ": on") : ru ? ": выкл" : ": off"));
   },
@@ -34481,6 +34817,13 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         this.setWritingOption("headingLight", true);
       }],
       [s.headingLight === false, L("Выкл", "Off"), () => this.setWritingOption("headingLight", false)],
+    ]);
+    chips([
+      [this.meterOn(), L("Счётчик печати: вкл · Pro", "Typing meter: on · Pro"), () => this.setWritingOption("typingMeter", true)],
+      [!this.meterOn(), L("Выкл", "Off"), () => this.setWritingOption("typingMeter", false)],
+    ]);
+    chips([
+      [false, L("🏆 Мои рекорды печати", "🏆 My typing records"), () => this.openMeterStats()],
     ]);
     chips([
       [false, L("✍️ Попробовать на черновике", "✍️ Try it on a scratch page"), () => this.openWritingPlayground()],
