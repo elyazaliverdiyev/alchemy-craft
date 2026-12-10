@@ -29,6 +29,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.53.0
+
+**Colour groups on the shelf (Pro), like tab groups in a browser.**
+- Each group is a coloured bar with a name and a count. Click it to fold or unfold its notes.
+- Make a group with "+ Group", or from a note's file menu ("Add to shelf group").
+- To add notes, drag them onto a group from the file list, from the open tabs or from the tiles.
+- Right-click a bar to rename the group, pick one of nine colours, open all its notes at once, move it up or down, or remove it. Removing a group keeps its notes.
+- Right-click a note in a group to move it to another group.
+- Renamed and deleted notes are kept up to date.
+
 ## What's new in 5.52.0
 
 **A shelf for your key notes, and a calm tab bar.**

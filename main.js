@@ -33366,6 +33366,8 @@ class AcShelfView extends AcItemView {
     };
     if (!files.length) el.createDiv({ cls: "ac-shelf-hint", text: L("Перетащите сюда заметку или нажмите +", "Drag a note here or press +") });
 
+    p.shelfRenderGroups(this, el);
+
     const head2 = el.createDiv({ cls: "ac-shelf-head" });
     head2.createSpan({ cls: "ac-shelf-label", text: L("Открытые вкладки", "Open tabs") });
     const list = el.createDiv({ cls: "ac-shelf-tabs" });
@@ -33385,6 +33387,18 @@ class AcShelfView extends AcItemView {
         e.stopPropagation();
         leaf.detach();
       };
+      const lp = p.acLeafPath(leaf);
+      if (lp) {
+        row.setAttr("draggable", "true");
+        row.ondragstart = (e) => {
+          this._dragging = true;
+          e.dataTransfer.setData("text/ac-path", lp);
+        };
+        row.ondragend = () => {
+          this._dragging = false;
+          this.soon();
+        };
+      }
       row.onclick = () => this.app.workspace.setActiveLeaf(leaf, { focus: true });
       row.onauxclick = (e) => {
         if (e.button === 1) leaf.detach();
@@ -33597,6 +33611,268 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     }
     try {
       this.setupCalmTabs();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
+// 5.53: COLOUR GROUPS ON THE SHELF. Like tab groups in a browser: a coloured bar with a name that folds open
+// to its notes. Make a group with "+ Group", drop notes on it (from the file list, the open tabs, or the tiles),
+// right-click the bar to rename it, change its colour, open all its notes or remove it.
+const AC_GROUP_COLORS = [
+  { id: "orange", en: "Orange", ru: "Оранжевый", h: 30 },
+  { id: "red", en: "Red", ru: "Красный", h: 2 },
+  { id: "green", en: "Green", ru: "Зелёный", h: 110 },
+  { id: "blue", en: "Blue", ru: "Синий", h: 212 },
+  { id: "purple", en: "Purple", ru: "Фиолетовый", h: 268 },
+  { id: "pink", en: "Pink", ru: "Розовый", h: 330 },
+  { id: "cyan", en: "Cyan", ru: "Бирюзовый", h: 180 },
+  { id: "yellow", en: "Yellow", ru: "Жёлтый", h: 50 },
+  { id: "grey", en: "Grey", ru: "Серый", h: -1 },
+];
+class AcShelfNameModal extends Modal {
+  constructor(app, title, value, onDone) {
+    super(app);
+    this.t = title;
+    this.v = value || "";
+    this.done = onDone;
+  }
+  onOpen() {
+    this.modalEl.addClass("ac-shelf-name-modal");
+    this.titleEl.setText(this.t);
+    const input = this.contentEl.createEl("input", { type: "text", value: this.v });
+    input.addClass("ac-shelf-name-input");
+    const ok = () => {
+      const v = input.value.trim();
+      this.close();
+      if (v) this.done(v);
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") ok();
+    });
+    const row = this.contentEl.createDiv({ cls: "modal-button-container" });
+    const b = row.createEl("button", { cls: "mod-cta", text: "OK" });
+    b.onclick = ok;
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 30);
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+Object.assign(AlchemyFlowPlugin.prototype, {
+  shelfGroups() {
+    if (!Array.isArray(this.settings.shelfGroups)) this.settings.shelfGroups = [];
+    return this.settings.shelfGroups;
+  },
+  async shelfGroupsSave() {
+    await this.saveSettings();
+    this.shelfRefresh();
+  },
+  shelfNewGroup(firstPath) {
+    const ru = this.isRuUi();
+    new AcShelfNameModal(this.app, ru ? "Новая группа" : "New group", "", async (name) => {
+      const gs = this.shelfGroups();
+      const color = AC_GROUP_COLORS[gs.length % AC_GROUP_COLORS.length].id;
+      gs.push({ id: "g" + Date.now().toString(36), name, color, open: true, items: firstPath ? [firstPath] : [] });
+      await this.shelfGroupsSave();
+    }).open();
+  },
+  async shelfGroupAdd(gid, paths, at) {
+    const g = this.shelfGroups().find((x) => x.id === gid);
+    if (!g) return;
+    let k = typeof at === "number" ? at : g.items.length;
+    paths.forEach((p) => {
+      if (!p) return;
+      const i = g.items.indexOf(p);
+      if (i !== -1) {
+        g.items.splice(i, 1);
+        if (i < k) k--;
+      }
+      g.items.splice(k++, 0, p);
+    });
+    g.open = true;
+    await this.shelfGroupsSave();
+  },
+  async shelfGroupRemove(gid, path) {
+    const g = this.shelfGroups().find((x) => x.id === gid);
+    if (!g) return;
+    g.items = g.items.filter((p) => p !== path);
+    await this.shelfGroupsSave();
+  },
+  // what is being dragged: a shelf tile, a tab row, a group row, or a file from Obsidian's file list
+  shelfDragPaths(e) {
+    const own = e.dataTransfer && (e.dataTransfer.getData("text/ac-shelf") || e.dataTransfer.getData("text/ac-path"));
+    if (own) return [own];
+    const d = this.app.dragManager && this.app.dragManager.draggable;
+    if (!d) return [];
+    const files = d.file ? [d.file] : d.files || [];
+    return files.filter((f) => f && f.extension).map((f) => f.path);
+  },
+  shelfRenderGroups(view, el) {
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const gs = this.shelfGroups();
+    const head = el.createDiv({ cls: "ac-shelf-head" });
+    head.createSpan({ cls: "ac-shelf-label", text: L("Группы", "Groups") });
+    const addG = head.createEl("button", { cls: "ac-shelf-head-btn", text: L("+ Группа", "+ Group") });
+    addG.onclick = () => this.shelfNewGroup();
+    const wrap = el.createDiv({ cls: "ac-shelf-groups" });
+    const active = this.app.workspace.getActiveFile();
+    gs.forEach((g, gi) => {
+      const c = AC_GROUP_COLORS.find((x) => x.id === g.color) || AC_GROUP_COLORS[0];
+      const box = wrap.createDiv({ cls: "ac-shelf-group" + (g.open ? " is-open" : "") + (c.h < 0 ? " is-grey" : "") });
+      box.style.setProperty("--ac-g-h", String(Math.max(0, c.h)));
+      const bar = box.createDiv({ cls: "ac-shelf-group-bar" });
+      bar.createSpan({ cls: "ac-shelf-group-name", text: g.name });
+      bar.createSpan({ cls: "ac-shelf-group-count", text: String(g.items.length) });
+      const chev = bar.createSpan({ cls: "ac-shelf-group-chev" });
+      acSetIcon(chev, "chevron-down");
+      bar.onclick = async () => {
+        g.open = !g.open;
+        await this.shelfGroupsSave();
+      };
+      bar.oncontextmenu = (e) => {
+        e.preventDefault();
+        const m = new Menu();
+        m.addItem((it) => it.setTitle(L("Переименовать", "Rename")).setIcon("pencil").onClick(() => new AcShelfNameModal(this.app, L("Название группы", "Group name"), g.name, async (v) => {
+          g.name = v;
+          await this.shelfGroupsSave();
+        }).open()));
+        AC_GROUP_COLORS.forEach((col) =>
+          m.addItem((it) => it.setTitle((col.id === g.color ? "● " : "○ ") + (ru ? col.ru : col.en)).onClick(async () => {
+            g.color = col.id;
+            await this.shelfGroupsSave();
+          }))
+        );
+        m.addSeparator();
+        if (g.items.length) m.addItem((it) => it.setTitle(L("Открыть все заметки", "Open all notes")).setIcon("files").onClick(async () => {
+          for (const p of g.items) {
+            const f = this.app.vault.getAbstractFileByPath(p);
+            if (f && f.extension) await this.app.workspace.getLeaf("tab").openFile(f, { active: false });
+          }
+        }));
+        if (gi > 0) m.addItem((it) => it.setTitle(L("Выше", "Move up")).setIcon("arrow-up").onClick(async () => {
+          gs.splice(gi - 1, 0, gs.splice(gi, 1)[0]);
+          await this.shelfGroupsSave();
+        }));
+        if (gi < gs.length - 1) m.addItem((it) => it.setTitle(L("Ниже", "Move down")).setIcon("arrow-down").onClick(async () => {
+          gs.splice(gi + 1, 0, gs.splice(gi, 1)[0]);
+          await this.shelfGroupsSave();
+        }));
+        m.addItem((it) => it.setTitle(L("Удалить группу (заметки останутся)", "Delete group (notes stay)")).setIcon("trash").onClick(async () => {
+          gs.splice(gi, 1);
+          await this.shelfGroupsSave();
+        }));
+        m.showAtMouseEvent(e);
+      };
+      // drop a note on the bar or the open group to add it
+      const dropTo = (target, at) => {
+        target.ondragover = (e) => {
+          e.preventDefault();
+          box.addClass("is-drop");
+        };
+        target.ondragleave = () => box.removeClass("is-drop");
+        target.ondrop = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          box.removeClass("is-drop");
+          view._dragging = false;
+          const paths = this.shelfDragPaths(e);
+          if (paths.length) this.shelfGroupAdd(g.id, paths, at);
+        };
+      };
+      dropTo(bar);
+      if (!g.open) return;
+      const list = box.createDiv({ cls: "ac-shelf-group-list" });
+      dropTo(list);
+      g.items.forEach((p, i) => {
+        const f = this.app.vault.getAbstractFileByPath(p);
+        if (!f || !f.extension) return;
+        const row = list.createDiv({ cls: "ac-shelf-tab" + (active && active.path === p ? " is-active" : ""), attr: { draggable: "true" } });
+        const ic = row.createSpan({ cls: "ac-shelf-tab-ic" });
+        const gl = acNoteGlyph(f.basename);
+        if (gl) ic.setText(gl);
+        else acSetIcon(ic, "file-text");
+        row.createSpan({ cls: "ac-shelf-tab-t", text: acTitleRest(f.basename) });
+        const x = row.createSpan({ cls: "ac-shelf-tab-x", attr: { "aria-label": L("Убрать из группы", "Remove from group") } });
+        acSetIcon(x, "x");
+        x.onclick = (e) => {
+          e.stopPropagation();
+          this.shelfGroupRemove(g.id, p);
+        };
+        row.onclick = (e) => this.shelfOpen(f, e.ctrlKey || e.metaKey);
+        row.onauxclick = (e) => {
+          if (e.button === 1) this.shelfOpen(f, true);
+        };
+        row.ondragstart = (e) => {
+          view._dragging = true;
+          e.dataTransfer.setData("text/ac-path", p);
+        };
+        row.ondragend = () => {
+          view._dragging = false;
+          view.soon();
+        };
+        dropTo(row, i);
+        row.oncontextmenu = (e) => {
+          e.preventDefault();
+          const m = new Menu();
+          m.addItem((it) => it.setTitle(L("Открыть в новой вкладке", "Open in new tab")).setIcon("file-plus").onClick(() => this.shelfOpen(f, true)));
+          gs.filter((o) => o.id !== g.id).forEach((o) =>
+            m.addItem((it) => it.setTitle(L("Перенести в «", "Move to “") + o.name + L("»", "”")).setIcon("folder-input").onClick(async () => {
+              g.items = g.items.filter((q) => q !== p);
+              await this.shelfGroupAdd(o.id, [p]);
+            }))
+          );
+          m.addItem((it) => it.setTitle(L("Убрать из группы", "Remove from group")).setIcon("x").onClick(() => this.shelfGroupRemove(g.id, p)));
+          m.showAtMouseEvent(e);
+        };
+      });
+      if (!g.items.length) list.createDiv({ cls: "ac-shelf-group-empty", text: L("Перетащите сюда заметки", "Drag notes here") });
+    });
+    if (!gs.length) {
+      const hint = wrap.createDiv({ cls: "ac-shelf-hint is-groups", text: L("Группы собирают заметки по темам, как группы вкладок в браузере.", "Groups gather notes by topic, like tab groups in a browser.") });
+      hint.onclick = () => this.shelfNewGroup();
+    }
+  },
+  setupShelfGroups() {
+    const ru = this.isRuUi();
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!file || !file.extension || !this.pgPro()) return;
+        menu.addItem((it) => {
+          it.setTitle(ru ? "Добавить в группу полки" : "Add to shelf group").setIcon("folders");
+          const sub = it.setSubmenu ? it.setSubmenu() : null;
+          if (!sub) return it.onClick(() => this.shelfNewGroup(file.path));
+          this.shelfGroups().forEach((g) => sub.addItem((s) => s.setTitle(g.name).onClick(() => this.shelfGroupAdd(g.id, [file.path]))));
+          sub.addItem((s) => s.setTitle(ru ? "+ Новая группа" : "+ New group").onClick(() => this.shelfNewGroup(file.path)));
+        });
+      })
+    );
+    const fix = async (fn) => {
+      let changed = false;
+      this.shelfGroups().forEach((g) => {
+        const n = fn(g.items);
+        if (n !== g.items) {
+          g.items = n;
+          changed = true;
+        }
+      });
+      if (changed) await this.shelfGroupsSave();
+    };
+    this.registerEvent(this.app.vault.on("rename", (f, old) => fix((items) => (items.includes(old) ? items.map((p) => (p === old ? f.path : p)) : items))));
+    this.registerEvent(this.app.vault.on("delete", (f) => fix((items) => (items.includes(f.path) ? items.filter((p) => p !== f.path) : items))));
+  },
+});
+{
+  const _onload4 = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload4.apply(this, arguments);
+    try {
+      this.setupShelfGroups();
     } catch (e) {
       console.error(e);
     }
