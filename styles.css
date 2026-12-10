@@ -21112,13 +21112,13 @@ body.ac-glow-caret .cm-content .ac-ahead {
 @media (prefers-reduced-motion: reduce) {
   body.ac-glow-caret .cm-content .ac-ahead { animation-duration: 0.4s; }
 }
-/* 5.51: a finished task ends quietly. The strike is a thin, half-clear line instead of a heavy one, and the
+/* 5.51: a finished task ends quietly. The strike is a plain line in the task's faint colour, and the
    done date (the Tasks plugin's "✅ 2026-12-10") is small faint text without the green check. */
 html body li.task-list-item.is-checked:not(#ac-i):not(#ac-j),
 html body li.task-list-item[data-task="x"]:not(#ac-i):not(#ac-j),
 html body .HyperMD-task-line[data-task="x"]:not(#ac-i):not(#ac-j),
 html body .HyperMD-task-line[data-task="X"]:not(#ac-i):not(#ac-j) {
-  text-decoration: line-through color-mix(in srgb, currentColor 38%, transparent) 1px;
+  text-decoration: line-through;
 }
 html body .ac-done-date:not(#ac-i):not(#ac-j) {
   display: inline-block;
@@ -21499,9 +21499,16 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
   height: 16px;
   border-radius: 50%;
   background: conic-gradient(var(--ac-m-glow) calc(var(--p) * 360deg), var(--background-modifier-border) 0);
-  -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px);
-  mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+  position: relative;
   transition: background 0.4s ease;
+}
+/* the hole in the ring is a small disc in the pill's colour (no CSS masks, they are not supported everywhere) */
+.ac-meter-ring::after {
+  content: "";
+  position: absolute;
+  inset: 3.5px;
+  border-radius: 50%;
+  background: var(--background-primary);
 }
 .ac-meter.is-pulse { animation: ac-meter-pulse 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
 @keyframes ac-meter-pulse {

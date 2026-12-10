@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.55.2
+
+- Removed two styles that Obsidian 1.4.5 supports only in part: the typing meter's ring now uses no CSS mask, and the strike through a finished task is a plain line. Obsidian no longer warns about them.
+
 ## What's new in 5.55.1
 
 - **The typing meter stays out of the way.** While you type it is hidden and just keeps count. It comes up for a moment only at a milestone or a new record, shows its word of encouragement and melts away slowly. Your records are still in View → While you write → My typing records.
