@@ -33044,7 +33044,18 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       const { ViewPlugin, Decoration } = require("@codemirror/view");
       const HOT = 9000;
       let seq = 0;
-      const hotMark = (h, now) => Decoration.mark({ class: "ac-hot", attributes: { style: "animation-delay:-" + Math.round(now - h.t) + "ms", "data-h": String(h.id) } }).range(h.from, h.to);
+      // 5.50.2: each hot letter gets one decoration for its whole life. Building new ones on every key (with a fresh
+      // animation-delay) made CodeMirror redraw the whole paragraph and restart ~90 animations per keystroke, so fast
+      // typing stalled more the longer it went on. A stable decoration lets the editor touch only the letters near the caret.
+      const hotDeco = new Map();
+      const hotMark = (h) => {
+        let d = hotDeco.get(h.id);
+        if (!d) {
+          d = Decoration.mark({ class: "ac-hot", attributes: { "data-h": String(h.id) } });
+          hotDeco.set(h.id, d);
+        }
+        return d.range(h.from, h.to);
+      };
       const ext = ViewPlugin.fromClass(
         class {
           constructor() {
@@ -33058,6 +33069,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
               .filter((h) => now - h.t < HOT)
               .map((h) => ({ ...h, from: u.changes.mapPos(h.from, 1), to: u.changes.mapPos(h.to, -1) }))
               .filter((h) => h.to > h.from);
+            if (hotDeco.size > this.hot.length + 8) {
+              const live = new Set(this.hot.map((h) => h.id));
+              for (const k of hotDeco.keys()) if (!live.has(k)) hotDeco.delete(k);
+            }
             const on = plugin.settings.glowCaret && u.view.hasFocus;
             let typed = null;
             let erased = false;
@@ -33088,7 +33103,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
             let end = -1;
             list.forEach((h) => {
               if (h.from >= end) {
-                rs.push(h.k === "ahead" ? Decoration.mark({ class: "ac-ahead", attributes: { "data-a": String(h.id) } }).range(h.from, h.to) : hotMark(h, now));
+                rs.push(h.k === "ahead" ? Decoration.mark({ class: "ac-ahead", attributes: { "data-a": String(h.id) } }).range(h.from, h.to) : hotMark(h));
                 end = h.to;
               }
             });

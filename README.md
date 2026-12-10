@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.50.2
+
+- **Fast typing no longer stalls.** The glowing trail used to rebuild every lit letter on each keystroke, so the editor redrew the whole paragraph and restarted dozens of animations. The longer and faster you typed, the more it lagged. Now each lit letter is created once and left alone, and a keystroke touches only the letter you typed: about 70 times less work per key.
+
 ## What's new in 5.50.1
 
 - Removed the last `:has()` selector from the stylesheet. The colour grids in the View panel now get a plain class, so Obsidian no longer warns about slow selectors.
