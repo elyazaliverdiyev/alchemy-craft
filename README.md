@@ -1,22 +1,14 @@
 # Alchemy Craft
 
-**Write in light.** Fresh words glow and cool down like warm metal, a soft light runs just ahead of your caret, and when you write fast the heat builds until a dragon of light breaks out of the line. Around it: eleven page styles from book to terminal, a shelf for your key notes with colour groups, text that lands like a stone in a dusty room, and a whole workshop of boards, whiteboards and walkable flowcharts. Everything stays plain Markdown in your vault.
+**A beautiful place to read and write in Obsidian, with a little living physics.** Eleven page styles from book to terminal, a glowing caret that leaves a stream of light behind your words, text that lands like a stone in a dusty room, one-click structure for walls of text, and a whole workshop: Trello-style boards, a Miro-style whiteboard, flowcharts you can walk through and a bookshelf. Everything stays plain Markdown and `.canvas` in your vault.
 
-![Your words glow, then cool down as you write](media/show-light.gif)
-
-| Pick a caret look | Write fast, wake the dragon |
-| --- | --- |
-| ![Halo, comet, neon and candle carets](media/show-looks.gif) | ![The heat builds and a dragon of light breaks out](media/show-dragon.gif) |
-| **Eleven page styles** | **A shelf for your key notes** |
-| ![Book, magazine, notebook, night, terminal and more](media/show-styles.gif) | ![Pinned tiles and colour groups, like browser tab groups](media/show-shelf.gif) |
-| **Fountain pen** | **Your note's title, written in light** |
-| ![Blue ink that dries into your text colour](media/show-pen.gif) | ![The title is written letter by letter with light](media/show-title.gif) |
+![Write with light: a stream follows your words](media/stream.gif)
 
 ![Paste a paragraph and it lands like a stone in dust](media/dust.gif)
 
-> **中文：** Alchemy Craft 让你在 Obsidian 里“用光书写”：新写的字会发光并慢慢冷却，光走在光标前面；写得快时热度上升，直到一条光之龙从行中飞出。还有 11 种页面风格、带颜色分组的笔记书架、粘贴文字时的“落石扬尘”，以及看板、白板和可交互流程图。全部是普通 Markdown。
+> **中文：** Alchemy Craft 把 Obsidian 变成一个优雅的读写空间：11 种页面风格、书写时发光的光标与粒子流、粘贴文字时的“落石扬尘”动画、一键整理笔记结构，以及看板、白板、可交互流程图和书架。全部是普通 Markdown。
 >
-> **日本語：** Alchemy Craft で Obsidian に「光で書く」体験を。書いたばかりの文字が光り、ゆっくり冷めていきます。速く書くと熱が高まり、光の竜が行から飛び出します。11 種類のページスタイル、色分けグループ付きのノート棚、貼り付けた文章が石のように着地する演出、かんばん・ホワイトボード・たどれるフローチャートも。すべてプレーンな Markdown のままです。
+> **日本語：** Alchemy Craft は Obsidian を美しい読み書きの場所にします。11 種類のページスタイル、書くと光の粒が流れるキャレット、貼り付けた文章が石のように着地するアニメーション、ワンクリックでのノート構造化、そしてかんばん、ホワイトボード、たどれるフローチャート、本棚。すべてプレーンな Markdown のままです。
 
 ![Boards that feel alive](media/board.gif)
 
