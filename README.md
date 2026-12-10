@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.51.1
+
+- **The Focus panel is tidy too.** On its Canvas tab, every choice now sits in its own tray, the same as in the View panel: page theme, sections, sheet edge, paper and canvas width. The one you picked is a raised white tile. Rows with two or three choices fill the tray like a switch, and the four widths sit on one line.
+
 ## What's new in 5.51.0
 
 **Finished tasks end quietly.**

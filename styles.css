@@ -21131,3 +21131,44 @@ html body .ac-done-date:not(#ac-i):not(#ac-j) {
   text-decoration: none;
   vertical-align: baseline;
 }
+/* 5.51.1: the Focus popover's Canvas tab gets the same trays as the View panel, so no choice floats in the air.
+   auto-fit lets a row with two or three choices fill the tray like a segmented control. */
+.artcraft-focus-popover .focus-pop-body > .artcraft-surface-picker-row.ac-pg-row:not(#ac-i),
+.artcraft-focus-popover .focus-pop-body > .artcraft-width-picker-row:not(#ac-i) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 3px;
+  padding: 3px;
+  margin: 0 0 12px;
+  border-radius: 10px;
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--ac-o-line, var(--background-modifier-border));
+}
+.artcraft-focus-popover .focus-pop-body > .ac-pg-row:not(#ac-i) > button,
+.artcraft-focus-popover .focus-pop-body > .artcraft-width-picker-row:not(#ac-i) > button {
+  height: 30px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.artcraft-focus-popover .focus-pop-body > .artcraft-width-picker-row:not(#ac-i) { grid-template-columns: repeat(4, 1fr); }
+.artcraft-focus-popover .focus-pop-body > .artcraft-width-picker-row:not(#ac-i) > button { justify-content: center; padding: 0 4px; }
+.artcraft-focus-popover .focus-pop-body > .ac-pg-row:not(#ac-i) > button:hover,
+.artcraft-focus-popover .focus-pop-body > .artcraft-width-picker-row:not(#ac-i) > button:hover {
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+.artcraft-focus-popover .focus-pop-body > .ac-pg-row:not(#ac-i) > button.is-active,
+.artcraft-focus-popover .focus-pop-body > .artcraft-width-picker-row:not(#ac-i) > button.is-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.artcraft-focus-popover .focus-pop-body > .focus-pop-divider:not(#ac-i) { margin: 4px 2px 6px; }
