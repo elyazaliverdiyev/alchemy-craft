@@ -21112,3 +21112,22 @@ body.ac-glow-caret .cm-content .ac-ahead {
 @media (prefers-reduced-motion: reduce) {
   body.ac-glow-caret .cm-content .ac-ahead { animation-duration: 0.4s; }
 }
+/* 5.51: a finished task ends quietly. The strike is a thin, half-clear line instead of a heavy one, and the
+   done date (the Tasks plugin's "✅ 2026-12-10") is small faint text without the green check. */
+html body li.task-list-item.is-checked:not(#ac-i):not(#ac-j),
+html body li.task-list-item[data-task="x"]:not(#ac-i):not(#ac-j),
+html body .HyperMD-task-line[data-task="x"]:not(#ac-i):not(#ac-j),
+html body .HyperMD-task-line[data-task="X"]:not(#ac-i):not(#ac-j) {
+  text-decoration: line-through color-mix(in srgb, currentColor 38%, transparent) 1px;
+}
+html body .ac-done-date:not(#ac-i):not(#ac-j) {
+  display: inline-block;
+  margin-left: 0.3em;
+  font-size: 0.76em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  opacity: 0.75;
+  text-decoration: none;
+  vertical-align: baseline;
+}

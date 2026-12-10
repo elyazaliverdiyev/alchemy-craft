@@ -33215,6 +33215,85 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+// 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the
+// big green check and show the date as small, faint text. The note itself is not changed.
+const AC_DONE_RE = /(\u2705\uFE0F?)\s*(\d{4}-\d{2}-\d{2})/g;
+Object.assign(AlchemyFlowPlugin.prototype, {
+  setupQuietDoneDate() {
+    const tidy = (root) => {
+      root.querySelectorAll(".task-done > span:not(.ac-done-date)").forEach((sp) => {
+        const m = /\u2705\uFE0F?\s*(\d{4}-\d{2}-\d{2})/.exec(sp.textContent || "");
+        if (!m) return;
+        sp.textContent = m[1];
+        sp.addClass("ac-done-date");
+      });
+    };
+    this.registerMarkdownPostProcessor((el) => {
+      tidy(el);
+      // the Tasks plugin draws its items a moment later, so look again while it does
+      const mo = new MutationObserver(() => tidy(el));
+      mo.observe(el, { childList: true, subtree: true });
+      setTimeout(() => mo.disconnect(), 3000);
+    }, 100);
+    try {
+      const { ViewPlugin, Decoration } = require("@codemirror/view");
+      const hide = Decoration.replace({});
+      const date = Decoration.mark({ class: "ac-done-date" });
+      const build = (view) => {
+        const rs = [];
+        const sel = view.state.selection.main;
+        for (const { from, to } of view.visibleRanges) {
+          let pos = from;
+          while (pos <= to) {
+            const line = view.state.doc.lineAt(pos);
+            if (/^\s*(?:[-*+]|\d+[.)])\s+\[[xX]\]/.test(line.text) && line.text.indexOf("\u2705") !== -1) {
+              const onLine = sel.from <= line.to && sel.to >= line.from;
+              AC_DONE_RE.lastIndex = 0;
+              let m;
+              while ((m = AC_DONE_RE.exec(line.text))) {
+                const a = line.from + m.index;
+                const d = line.from + m.index + m[0].length - m[2].length;
+                if (!onLine) rs.push(hide.range(a, d));
+                rs.push(date.range(d, d + m[2].length));
+              }
+            }
+            pos = line.to + 1;
+          }
+        }
+        return Decoration.set(rs, true);
+      };
+      const ext = ViewPlugin.fromClass(
+        class {
+          constructor(view) {
+            this.decorations = build(view);
+          }
+          update(u) {
+            if (u.docChanged || u.viewportChanged || u.selectionSet) this.decorations = build(u.view);
+          }
+        },
+        { decorations: (v) => v.decorations }
+      );
+      // above other plugins (Iconize draws the check as its own icon), so the check really goes away
+      const { Prec } = require("@codemirror/state");
+      this.registerEditorExtension(Prec.highest(ext));
+      this.app.workspace.updateOptions();
+    } catch (e) {
+      console.error(e);
+    }
+  },
+});
+{
+  const _onload2 = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload2.apply(this, arguments);
+    try {
+      this.setupQuietDoneDate();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
 // ---------- an empty field types its own examples, lit by the beam ----------
 function acGlowType(input, phrases) {
   if (!input || input._acGlow || !phrases || !phrases.length) return;

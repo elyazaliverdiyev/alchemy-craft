@@ -29,6 +29,12 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.51.0
+
+**Finished tasks end quietly.**
+- The done date that the Tasks plugin adds after a ticked task ("✅ 2026-12-10") now shows as small, faint text, without the big green check. This works in reading view and in the editor. Put the caret on the line and the check comes back, so you can edit it. Your notes are not changed.
+- The strike through a finished task is now a thin, half-clear line, so the text stays readable and calm.
+
 ## What's new in 5.50.2
 
 - **Fast typing no longer stalls.** The glowing trail used to rebuild every lit letter on each keystroke, so the editor redrew the whole paragraph and restarted dozens of animations. The longer and faster you typed, the more it lagged. Now each lit letter is created once and left alone, and a keystroke touches only the letter you typed: about 70 times less work per key.
