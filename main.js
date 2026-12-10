@@ -34078,16 +34078,21 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
   },
   meterSay(text, kind) {
+    // 5.55.1: the meter stays out of sight while you type and only comes up for a moment at a milestone or a
+    // record, then melts away, so it never pulls the eye from the words
     const m = this._meter;
-    if (!m.say) return;
+    const el = this.meterEl();
     m.say.setText(text);
     m.say.className = "ac-meter-say is-on" + (kind ? " is-" + kind : "");
-    m.el.removeClass("is-pulse");
-    void m.el.offsetWidth;
-    m.el.addClass("is-pulse");
+    el.addClass("is-on");
+    el.removeClass("is-pulse");
+    void el.offsetWidth;
+    el.addClass("is-pulse");
     if (kind === "record") this.meterSparks();
     clearTimeout(m.sayT);
-    m.sayT = setTimeout(() => m.say && m.say.removeClass("is-on"), 2600);
+    clearTimeout(m.hideT);
+    m.sayT = setTimeout(() => m.say && m.say.removeClass("is-on"), 2800);
+    m.hideT = setTimeout(() => el.removeClass("is-on"), 3400);
   },
   meterSparks() {
     const m = this._meter;
@@ -34165,8 +34170,6 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.meterSaveSoon();
     // the pill
     const el = this.meterEl();
-    el.addClass("is-on");
-    el.removeClass("is-idle");
     this.meterRoll(m.session);
     const showWpm = span >= 10000 && m.session > 20;
     m.wpm.setText(showWpm ? wpm + (ru ? " сл/мин" : " wpm") : "");
@@ -34176,10 +34179,6 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const prev = m.stepI > 0 ? AC_METER_STEPS[m.stepI - 1] || next - 5000 : 0;
     m.ring.style.setProperty("--p", String(Math.max(0, Math.min(1, (m.session - prev) / Math.max(1, next - prev)))));
     m.ring.setAttr("aria-label", (ru ? "До " : "Next: ") + acFmt(next, ru));
-    clearTimeout(m.idleT);
-    clearTimeout(m.hideT);
-    m.idleT = setTimeout(() => el.addClass("is-idle"), 3500);
-    m.hideT = setTimeout(() => el.removeClass("is-on"), 90000);
   },
   setupTypingMeter() {
     this._meter = { session: 0, last: 0, burst: 0, hits: [], stepI: 0, slots: [] };

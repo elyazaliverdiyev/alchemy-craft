@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.55.1
+
+- **The typing meter stays out of the way.** While you type it is hidden and just keeps count. It comes up for a moment only at a milestone or a new record, shows its word of encouragement and melts away slowly. Your records are still in View → While you write → My typing records.
+
 ## What's new in 5.55.0
 
 **The typing meter (Pro).** A small live counter at the bottom of the page while you write.
