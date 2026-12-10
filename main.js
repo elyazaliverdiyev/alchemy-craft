@@ -10444,6 +10444,9 @@ class AlchemyFlowPlugin extends Plugin {
               )
               .join("")}
           </select>
+          <button type="button" class="ide-wrap-btn" title="${isRu ? "Переносить длинные строки, чтобы не крутить вбок" : "Wrap long lines so you never scroll sideways"}">
+            <span>${isRu ? "Перенос" : "Wrap"}</span>
+          </button>
           <button type="button" class="ide-copy-btn">
             <span>${isRu ? "Копировать" : "Copy"}</span>
           </button>
@@ -10465,6 +10468,21 @@ class AlchemyFlowPlugin extends Plugin {
           s.value = chosen;
         });
         this.playTactileMicroFeedback("tap");
+      });
+
+      // 5.54: long lines wrap inside the window (on by default), so a long text never needs a sideways scroll;
+      // the button switches it for every code window at once and remembers the choice
+      const wrapOn = this.settings.codeWrap !== false;
+      pre.classList.toggle("is-wrapped", wrapOn);
+      const wrapBtn = header.querySelector(".ide-wrap-btn");
+      wrapBtn?.classList.toggle("is-on", wrapOn);
+      wrapBtn?.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const on = !pre.classList.contains("is-wrapped");
+        this.settings.codeWrap = on;
+        await this.saveSettings();
+        document.querySelectorAll("pre.artcraft-ide-code-window").forEach((b) => b.classList.toggle("is-wrapped", on));
+        document.querySelectorAll(".ide-wrap-btn").forEach((b) => b.classList.toggle("is-on", on));
       });
 
       const copyBtn = header.querySelector(".ide-copy-btn");

@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.54.0
+
+- **Code windows wrap long lines.** A long line no longer runs off the side, so you can read the whole block without scrolling sideways. Each wrapped line keeps its number, on the first row. A new "Wrap" button next to "Copy" switches wrapping on and off for every code window at once and remembers your choice. Wrapping is on by default.
+
 ## What's new in 5.53.0
 
 **Colour groups on the shelf (Pro), like tab groups in a browser.**
