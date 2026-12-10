@@ -21172,3 +21172,200 @@ html body .ac-done-date:not(#ac-i):not(#ac-j) {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 .artcraft-focus-popover .focus-pop-body > .focus-pop-divider:not(#ac-i) { margin: 4px 2px 6px; }
+/* 5.52: the dock's popovers (Pomodoro, Laser, Draw, Sound) use the same trays as the View and Focus panels:
+   one tray per choice, quiet options, the picked one a raised white tile. */
+.artcraft-pomodoro-popover .pomo-pop-chips-grid:not(#ac-i) {
+  gap: 3px;
+  padding: 3px;
+  margin: 0 0 12px;
+  border-radius: 10px;
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--ac-o-line, var(--background-modifier-border));
+}
+.artcraft-pomodoro-popover .pomo-pop-chip:not(#ac-i) {
+  min-height: 30px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.artcraft-pomodoro-popover .pomo-pop-chip:not(#ac-i):hover { background: var(--background-primary); color: var(--text-normal); }
+.artcraft-pomodoro-popover .pomo-pop-chip.is-active:not(#ac-i) {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.artcraft-pomodoro-popover .pomo-pop-section-title:not(#ac-i) { margin: 4px 2px 6px; }
+/* the timer in the dock is one of the dock's buttons, not a white box of its own */
+.artcraft-floating-dock .artcraft-timer-pill:not(#ac-i) {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+}
+.artcraft-floating-dock .artcraft-timer-pill:not(#ac-i):hover { background: var(--background-modifier-active-hover, var(--background-modifier-hover)); }
+.artcraft-floating-dock .artcraft-dock-eq-pill:not(#ac-i) { height: 32px; border-radius: 7px; }
+/* 5.52: THE SHELF. Pinned notes as small tiles on top, open tabs as a calm list below, like a browser's side tabs. */
+.ac-shelf.view-content { padding: 10px 10px 16px; }
+.ac-shelf .ac-shelf-head {
+  display: flex;
+  align-items: center;
+  margin: 4px 4px 8px;
+}
+.ac-shelf .ac-shelf-head + .ac-shelf-tabs { margin-top: 0; }
+.ac-shelf .ac-shelf-label {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.ac-shelf .ac-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 6px;
+  margin: 0 0 16px;
+}
+.ac-shelf button.ac-shelf-tile {
+  position: relative;
+  height: 40px;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--ac-o-line, var(--background-modifier-border));
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.ac-shelf button.ac-shelf-tile:hover { background: var(--background-primary); transform: translateY(-1px); }
+.ac-shelf button.ac-shelf-tile.is-active {
+  background: var(--background-primary);
+  border-color: var(--interactive-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+/* a small dot under a note that is open in a tab, like a running app in a dock */
+.ac-shelf button.ac-shelf-tile.is-open::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.ac-shelf button.ac-shelf-tile.is-active::after { background: var(--interactive-accent); }
+.ac-shelf button.ac-shelf-tile.is-dragging { opacity: 0.4; }
+.ac-shelf button.ac-shelf-tile.is-drop { outline: 2px dashed var(--interactive-accent); outline-offset: 1px; }
+.ac-shelf button.ac-shelf-tile.is-add { background: transparent; border-style: dashed; color: var(--text-faint); }
+.ac-shelf button.ac-shelf-tile.is-add:hover { color: var(--text-normal); }
+.ac-shelf button.ac-shelf-tile.is-add svg { width: 16px; height: 16px; }
+.ac-shelf .ac-shelf-glyph { font-size: 19px; line-height: 1; }
+.ac-shelf .ac-shelf-glyph.is-letter,
+.ac-tab-glyph.is-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  background: hsl(var(--ac-tile-h, 30) 55% 88%);
+  color: hsl(var(--ac-tile-h, 30) 45% 32%);
+}
+.theme-dark .ac-shelf .ac-shelf-glyph.is-letter,
+.theme-dark .ac-tab-glyph.is-letter {
+  background: hsl(var(--ac-tile-h, 30) 30% 26%);
+  color: hsl(var(--ac-tile-h, 30) 60% 82%);
+}
+.ac-shelf .ac-shelf-hint { margin: -8px 4px 16px; font-size: 12px; color: var(--text-faint); }
+.ac-shelf .ac-shelf-tabs { display: flex; flex-direction: column; gap: 1px; }
+.ac-shelf .ac-shelf-tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 6px 0 8px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ac-shelf .ac-shelf-tab:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.ac-shelf .ac-shelf-tab.is-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.ac-shelf .ac-shelf-tab-ic {
+  flex: 0 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  color: var(--text-faint);
+}
+.ac-shelf .ac-shelf-tab-ic svg { width: 15px; height: 15px; }
+.ac-shelf .ac-shelf-tab-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-shelf .ac-shelf-tab-pin { display: inline-flex; color: var(--text-faint); }
+.ac-shelf .ac-shelf-tab-pin svg { width: 12px; height: 12px; }
+.ac-shelf .ac-shelf-tab-x {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 5px;
+  color: var(--text-faint);
+  opacity: 0;
+}
+.ac-shelf .ac-shelf-tab-x svg { width: 13px; height: 13px; }
+.ac-shelf .ac-shelf-tab:hover .ac-shelf-tab-x { opacity: 1; }
+.ac-shelf .ac-shelf-tab-x:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.ac-shelf .ac-shelf-tab.is-new { color: var(--text-faint); margin-top: 4px; }
+.ac-shelf .ac-shelf-pro {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--ac-o-line, var(--background-modifier-border));
+}
+.ac-shelf .ac-shelf-pro-t { font-weight: 650; margin-bottom: 4px; }
+.ac-shelf .ac-shelf-pro-s { font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px; }
+
+/* 5.52: CALM TABS. No dividers, quiet text, pinned tabs shrink to their icon, a leading emoji is the tab's icon. */
+body.ac-calm-tabs .mod-root .workspace-tab-header-container {
+  --tab-divider-color: transparent;
+}
+body.ac-calm-tabs .mod-root .workspace-tab-header:not(.is-active) .workspace-tab-header-inner-title { color: var(--text-muted); }
+body.ac-calm-tabs .mod-root .workspace-tab-header:not(.is-active):hover .workspace-tab-header-inner-title { color: var(--text-normal); }
+body.ac-calm-tabs .mod-root .workspace-tab-header:not(.is-active) .workspace-tab-header-inner { border-radius: 8px; }
+body.ac-calm-tabs .mod-root .workspace-tab-header:not(.is-active):hover .workspace-tab-header-inner { background: var(--background-modifier-hover); }
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-has-glyph .workspace-tab-header-inner-icon > svg { display: none; }
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-has-glyph .workspace-tab-header-inner-icon { display: flex; align-items: center; }
+body.ac-calm-tabs .mod-root .ac-tab-glyph { font-size: 14px; line-height: 1; }
+body.ac-calm-tabs .mod-root .ac-tab-glyph.is-letter { width: 18px; height: 18px; border-radius: 5px; font-size: 11px; }
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-pinned {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+}
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-pinned .workspace-tab-header-inner { justify-content: center; padding: 0; }
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-pinned .workspace-tab-header-inner-title,
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-pinned .workspace-tab-header-status-container,
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-pinned .workspace-tab-header-inner-close-button { display: none; }
+body.ac-calm-tabs .mod-root .workspace-tab-header.ac-tab-pinned .workspace-tab-header-inner-icon { margin: 0; }

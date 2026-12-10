@@ -29,6 +29,21 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.52.0
+
+**A shelf for your key notes, and a calm tab bar.**
+- **The shelf (Pro).** A side panel like the side tabs in a browser.
+  - On top, your pinned notes sit as small tiles: the note's own emoji, or its first letter on a soft colour. A dot shows which ones are open.
+  - Click a tile to jump to its tab, or to open the note if it is not open yet. Ctrl-click or middle-click opens it in a new tab.
+  - Below the tiles, all open tabs are listed one per line, with a close button.
+  - Pin a note with the "+" tile, from the file menu ("Pin to shelf"), with a command, or by dragging it from the file list onto the tiles. Drag tiles to reorder them.
+  - The first time, the shelf starts with the tabs you have already pinned.
+- **Calm tabs.** The tab bar at the top no longer runs together:
+  - pinned tabs shrink to their icon, like pinned tabs in a browser;
+  - a note's leading emoji becomes its tab icon;
+  - the dividers are gone, and inactive tabs are quieter.
+- **The dock's windows match the rest.** The Pomodoro, Laser, Draw and Sound windows now use the same trays as the View and Focus panels. The timer in the dock looks like the dock's other buttons.
+
 ## What's new in 5.51.1
 
 - **The Focus panel is tidy too.** On its Canvas tab, every choice now sits in its own tray, the same as in the View panel: page theme, sections, sheet edge, paper and canvas width. The one you picked is a raised white tile. Rows with two or three choices fill the tray like a switch, and the four widths sit on one line.

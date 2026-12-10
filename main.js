@@ -33215,6 +33215,394 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+// 5.52: THE SHELF AND CALM TABS.
+// The shelf is a side panel like the side tabs in a browser: on top a grid of small tiles for pinned notes
+// (the note's leading emoji, or its first letter on a soft colour), below it the open tabs as a calm vertical
+// list. Pin a note with the "+" tile, the file menu, a command, or by dragging it from the file list onto the
+// grid. The shelf is Pro. Calm tabs (free) tidy the tab bar at the top: pinned tabs shrink to their icon like
+// pinned tabs in a browser, a note's leading emoji becomes the tab's icon, and the dividers go.
+const AC_SHELF_VIEW = "ac-shelf";
+const AC_EMOJI_SRC = "(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\u20E3)?(?:\\u200D\\p{Extended_Pictographic}\\uFE0F?)*";
+const AC_GLYPH_RE = new RegExp("^\\s*(?:\\d+[_.\\-\\s]+)?(" + AC_EMOJI_SRC + ")\\s*", "u");
+function acNoteGlyph(name) {
+  const m = AC_GLYPH_RE.exec(name || "");
+  return m ? m[1] : "";
+}
+// the title without its own leading emoji (a number prefix like "12_" stays, it is part of the name)
+function acTitleRest(name) {
+  const m = AC_GLYPH_RE.exec(name || "");
+  if (!m) return name;
+  const at = m[0].indexOf(m[1]);
+  return name.slice(0, at) + name.slice(m[0].length);
+}
+function acLetterTile(el, name) {
+  const s = (name || "?").replace(/^[\d_.\-\s]+/, "") || name || "?";
+  const ch = Array.from(s.trim())[0] || "?";
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360;
+  el.addClass("is-letter");
+  el.style.setProperty("--ac-tile-h", String(h));
+  el.setText(ch.toUpperCase());
+}
+function acShelfFill(el, name) {
+  const g = acNoteGlyph(name);
+  if (g) {
+    el.addClass("is-glyph");
+    el.setText(g);
+  } else acLetterTile(el, name);
+}
+
+const { ItemView: AcItemView, setIcon: acSetIcon } = require("obsidian");
+class AcShelfView extends AcItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+  }
+  getViewType() {
+    return AC_SHELF_VIEW;
+  }
+  getDisplayText() {
+    return this.plugin.isRuUi() ? "Полка" : "Shelf";
+  }
+  getIcon() {
+    return "layout-grid";
+  }
+  async onOpen() {
+    const ws = this.app.workspace;
+    const again = () => this.soon();
+    this.registerEvent(ws.on("layout-change", again));
+    this.registerEvent(ws.on("active-leaf-change", again));
+    this.registerEvent(ws.on("file-open", again));
+    this.registerEvent(this.app.vault.on("rename", again));
+    this.render();
+  }
+  soon() {
+    if (this._dragging) return;
+    clearTimeout(this._t);
+    this._t = setTimeout(() => this.render(), 60);
+  }
+  rootLeaves() {
+    const out = [];
+    this.app.workspace.iterateRootLeaves((l) => {
+      out.push(l);
+    });
+    return out;
+  }
+  render() {
+    const p = this.plugin;
+    const ru = p.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const el = this.contentEl;
+    el.empty();
+    el.addClass("ac-shelf");
+    const head = el.createDiv({ cls: "ac-shelf-head" });
+    head.createSpan({ cls: "ac-shelf-label", text: L("Закреплённые", "Pinned") });
+    if (!p.pgPro()) {
+      const card = el.createDiv({ cls: "ac-shelf-pro" });
+      card.createDiv({ cls: "ac-shelf-pro-t", text: L("Полка входит в Pro", "The shelf is part of Pro") });
+      card.createDiv({ cls: "ac-shelf-pro-s", text: L("Нужные заметки маленькими иконками и все вкладки списком сбоку, как в браузере.", "Your key notes as small tiles and every open tab as a side list, like a browser.") });
+      const b = card.createEl("button", { cls: "ac-shelf-pro-b", text: L("Посмотреть Pro", "See Pro") });
+      b.onclick = () => p.pgNeedPro(L("Полка", "Shelf"));
+      return;
+    }
+    const files = p.shelfFiles();
+    const active = this.app.workspace.getActiveFile();
+    const openPaths = new Set(this.rootLeaves().map((l) => p.acLeafPath(l)).filter(Boolean));
+    const grid = el.createDiv({ cls: "ac-shelf-grid" });
+    files.forEach((f, i) => {
+      const t = grid.createEl("button", { cls: "ac-shelf-tile", attr: { "aria-label": f.basename, draggable: "true" } });
+      acShelfFill(t.createSpan({ cls: "ac-shelf-glyph" }), f.basename);
+      if (openPaths.has(f.path)) t.addClass("is-open");
+      if (active && active.path === f.path) t.addClass("is-active");
+      t.onclick = (e) => p.shelfOpen(f, e.ctrlKey || e.metaKey);
+      t.onauxclick = (e) => {
+        if (e.button === 1) p.shelfOpen(f, true);
+      };
+      t.oncontextmenu = (e) => {
+        e.preventDefault();
+        const m = new Menu();
+        m.addItem((it) => it.setTitle(L("Открыть в новой вкладке", "Open in new tab")).setIcon("file-plus").onClick(() => p.shelfOpen(f, true)));
+        if (i > 0) m.addItem((it) => it.setTitle(L("Сдвинуть влево", "Move left")).setIcon("arrow-left").onClick(() => p.shelfMove(f.path, i - 1)));
+        if (i < files.length - 1) m.addItem((it) => it.setTitle(L("Сдвинуть вправо", "Move right")).setIcon("arrow-right").onClick(() => p.shelfMove(f.path, i + 1)));
+        m.addItem((it) => it.setTitle(L("Убрать с полки", "Remove from shelf")).setIcon("pin-off").onClick(() => p.shelfToggle(f.path, false)));
+        m.showAtMouseEvent(e);
+      };
+      t.ondragstart = (e) => {
+        this._dragging = true;
+        e.dataTransfer.setData("text/ac-shelf", f.path);
+        e.dataTransfer.effectAllowed = "move";
+        t.addClass("is-dragging");
+      };
+      t.ondragend = () => {
+        this._dragging = false;
+        this.soon();
+      };
+      t.ondragover = (e) => {
+        e.preventDefault();
+        t.addClass("is-drop");
+      };
+      t.ondragleave = () => t.removeClass("is-drop");
+      t.ondrop = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._dragging = false;
+        const from = e.dataTransfer.getData("text/ac-shelf");
+        if (from) p.shelfMove(from, i);
+        else p.shelfDropFile(i);
+      };
+    });
+    const add = grid.createEl("button", { cls: "ac-shelf-tile is-add", attr: { "aria-label": L("Закрепить эту заметку", "Pin this note") } });
+    acSetIcon(add, "plus");
+    add.onclick = () => {
+      const f = this.app.workspace.getActiveFile();
+      if (!f) return new Notice(L("Сначала откройте заметку", "Open a note first"));
+      p.shelfToggle(f.path, true);
+    };
+    // a note dragged from the file list onto the grid is pinned
+    grid.ondragover = (e) => e.preventDefault();
+    grid.ondrop = (e) => {
+      e.preventDefault();
+      if (!e.dataTransfer.getData("text/ac-shelf")) p.shelfDropFile(files.length);
+    };
+    if (!files.length) el.createDiv({ cls: "ac-shelf-hint", text: L("Перетащите сюда заметку или нажмите +", "Drag a note here or press +") });
+
+    const head2 = el.createDiv({ cls: "ac-shelf-head" });
+    head2.createSpan({ cls: "ac-shelf-label", text: L("Открытые вкладки", "Open tabs") });
+    const list = el.createDiv({ cls: "ac-shelf-tabs" });
+    const activeLeaf = this.app.workspace.getMostRecentLeaf ? this.app.workspace.getMostRecentLeaf() : null;
+    this.rootLeaves().forEach((leaf) => {
+      const name = leaf.getDisplayText ? leaf.getDisplayText() : "";
+      const row = list.createDiv({ cls: "ac-shelf-tab" + (leaf === activeLeaf ? " is-active" : "") });
+      const ic = row.createSpan({ cls: "ac-shelf-tab-ic" });
+      const g = acNoteGlyph(name);
+      if (g) ic.setText(g);
+      else acSetIcon(ic, leaf.view && leaf.view.getIcon ? leaf.view.getIcon() : "file-text");
+      row.createSpan({ cls: "ac-shelf-tab-t", text: acTitleRest(name) || L("Новая вкладка", "New tab") });
+      if (p.acLeafPinned(leaf)) acSetIcon(row.createSpan({ cls: "ac-shelf-tab-pin" }), "pin");
+      const x = row.createSpan({ cls: "ac-shelf-tab-x", attr: { "aria-label": L("Закрыть", "Close") } });
+      acSetIcon(x, "x");
+      x.onclick = (e) => {
+        e.stopPropagation();
+        leaf.detach();
+      };
+      row.onclick = () => this.app.workspace.setActiveLeaf(leaf, { focus: true });
+      row.onauxclick = (e) => {
+        if (e.button === 1) leaf.detach();
+      };
+    });
+    const nt = list.createDiv({ cls: "ac-shelf-tab is-new" });
+    acSetIcon(nt.createSpan({ cls: "ac-shelf-tab-ic" }), "plus");
+    nt.createSpan({ cls: "ac-shelf-tab-t", text: L("Новая вкладка", "New tab") });
+    nt.onclick = () => this.app.workspace.getLeaf("tab");
+  }
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  acLeafPath(leaf) {
+    try {
+      if (leaf.view && leaf.view.file) return leaf.view.file.path;
+      const st = leaf.getViewState();
+      return (st && st.state && st.state.file) || "";
+    } catch (e) {
+      return "";
+    }
+  },
+  acLeafPinned(leaf) {
+    try {
+      return !!(leaf.pinned || (leaf.getViewState() || {}).pinned);
+    } catch (e) {
+      return false;
+    }
+  },
+  shelfFiles() {
+    const list = Array.isArray(this.settings.shelfNotes) ? this.settings.shelfNotes : [];
+    return list.map((p) => this.app.vault.getAbstractFileByPath(p)).filter((f) => f && f.extension);
+  },
+  shelfRefresh() {
+    this.app.workspace.getLeavesOfType(AC_SHELF_VIEW).forEach((l) => l.view && l.view.render && l.view.render());
+  },
+  async shelfToggle(path, on) {
+    const list = Array.isArray(this.settings.shelfNotes) ? this.settings.shelfNotes.slice() : [];
+    const i = list.indexOf(path);
+    if (on && i === -1) list.push(path);
+    if (!on && i !== -1) list.splice(i, 1);
+    this.settings.shelfNotes = list;
+    await this.saveSettings();
+    this.shelfRefresh();
+  },
+  async shelfMove(path, to) {
+    const list = (this.settings.shelfNotes || []).filter((p) => p !== path);
+    list.splice(Math.max(0, Math.min(to, list.length)), 0, path);
+    this.settings.shelfNotes = list;
+    await this.saveSettings();
+    this.shelfRefresh();
+  },
+  async shelfDropFile(at) {
+    const d = this.app.dragManager && this.app.dragManager.draggable;
+    const files = d ? (d.file ? [d.file] : d.files || []) : [];
+    const list = Array.isArray(this.settings.shelfNotes) ? this.settings.shelfNotes.slice() : [];
+    let k = at;
+    files.forEach((f) => {
+      if (!f || !f.extension || list.includes(f.path)) return;
+      list.splice(k++, 0, f.path);
+    });
+    this.settings.shelfNotes = list;
+    await this.saveSettings();
+    this.shelfRefresh();
+  },
+  // a click on a tile goes to the tab that already shows the note, or opens it in a new tab
+  async shelfOpen(file, newTab) {
+    const ws = this.app.workspace;
+    if (!newTab) {
+      let found = null;
+      ws.iterateRootLeaves((l) => {
+        if (!found && this.acLeafPath(l) === file.path) found = l;
+      });
+      if (found) {
+        if (found.loadIfDeferred) await found.loadIfDeferred();
+        ws.setActiveLeaf(found, { focus: true });
+        return;
+      }
+    }
+    const cur = ws.getMostRecentLeaf();
+    const leaf = !newTab && cur && !this.acLeafPinned(cur) && !this.acLeafPath(cur) ? cur : ws.getLeaf("tab");
+    await leaf.openFile(file);
+  },
+  async openShelf() {
+    if (this.pgNeedPro(this.isRuUi() ? "Полка" : "Shelf")) return;
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(AC_SHELF_VIEW)[0];
+    if (!leaf) {
+      leaf = ws.getLeftLeaf(false);
+      await leaf.setViewState({ type: AC_SHELF_VIEW, active: true });
+    }
+    ws.revealLeaf(leaf);
+  },
+  setupShelf() {
+    this.registerView(AC_SHELF_VIEW, (leaf) => new AcShelfView(leaf, this));
+    const ru = this.isRuUi();
+    this.addCommand({ id: "shelf-open", name: ru ? "Полка: открыть" : "Shelf: open", callback: () => this.openShelf() });
+    this.addCommand({
+      id: "shelf-pin-note",
+      name: ru ? "Полка: закрепить или открепить эту заметку" : "Shelf: pin or unpin this note",
+      checkCallback: (checking) => {
+        const f = this.app.workspace.getActiveFile();
+        if (!f) return false;
+        if (!checking) {
+          if (this.pgNeedPro(ru ? "Полка" : "Shelf")) return true;
+          this.shelfToggle(f.path, !(this.settings.shelfNotes || []).includes(f.path));
+        }
+        return true;
+      },
+    });
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!file || !file.extension) return;
+        const on = (this.settings.shelfNotes || []).includes(file.path);
+        menu.addItem((it) =>
+          it
+            .setTitle(on ? (ru ? "Убрать с полки" : "Remove from shelf") : ru ? "Закрепить на полке" : "Pin to shelf")
+            .setIcon(on ? "pin-off" : "layout-grid")
+            .onClick(() => {
+              if (!on && this.pgNeedPro(ru ? "Полка" : "Shelf")) return;
+              this.shelfToggle(file.path, !on);
+            })
+        );
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("rename", (f, old) => {
+        const list = this.settings.shelfNotes || [];
+        const i = list.indexOf(old);
+        if (i !== -1) {
+          list[i] = f.path;
+          this.saveSettings();
+        }
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (f) => {
+        const list = this.settings.shelfNotes || [];
+        if (list.includes(f.path)) this.shelfToggle(f.path, false);
+      })
+    );
+    this.app.workspace.onLayoutReady(async () => {
+      // the first time with Pro: start the shelf from the tabs already pinned, and put it in the left sidebar
+      if (!this.pgPro() || this.settings.shelfPlaced) return;
+      if (!Array.isArray(this.settings.shelfNotes)) {
+        const seed = [];
+        this.app.workspace.iterateRootLeaves((l) => {
+          const p = this.acLeafPath(l);
+          if (p && this.acLeafPinned(l) && !seed.includes(p)) seed.push(p);
+        });
+        this.settings.shelfNotes = seed;
+      }
+      this.settings.shelfPlaced = true;
+      await this.saveSettings();
+      if (!this.app.workspace.getLeavesOfType(AC_SHELF_VIEW).length) {
+        const leaf = this.app.workspace.getLeftLeaf(false);
+        await leaf.setViewState({ type: AC_SHELF_VIEW, active: false });
+      }
+    });
+  },
+  // calm tabs: pinned tabs shrink to their icon, a leading emoji becomes the tab's icon
+  setupCalmTabs() {
+    const on = () => this.settings.calmTabs !== false;
+    document.body.toggleClass("ac-calm-tabs", on());
+    this.register(() => document.body.removeClass("ac-calm-tabs"));
+    const run = () => {
+      if (!on()) return;
+      this.app.workspace.iterateRootLeaves((leaf) => {
+        const h = leaf.tabHeaderEl;
+        if (!h) return;
+        const name = leaf.getDisplayText ? leaf.getDisplayText() : "";
+        const g = acNoteGlyph(name);
+        const pinned = this.acLeafPinned(leaf);
+        const icon = h.querySelector(".workspace-tab-header-inner-icon");
+        let gl = h.querySelector(".ac-tab-glyph");
+        if (!gl && icon) gl = icon.createSpan({ cls: "ac-tab-glyph" });
+        if (gl) {
+          gl.className = "ac-tab-glyph";
+          gl.removeAttribute("style");
+          if (g || pinned) acShelfFill(gl, name);
+          else gl.setText("");
+        }
+        h.toggleClass("ac-tab-has-glyph", !!(gl && gl.textContent));
+        h.toggleClass("ac-tab-pinned", pinned);
+        const title = h.querySelector(".workspace-tab-header-inner-title");
+        if (title && g && title.textContent.indexOf(g) !== -1) title.textContent = acTitleRest(name);
+        h.setAttribute("aria-label", name);
+      });
+    };
+    let t = 0;
+    const soon = () => {
+      clearTimeout(t);
+      t = setTimeout(run, 40);
+    };
+    this.registerEvent(this.app.workspace.on("layout-change", soon));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", soon));
+    this.registerEvent(this.app.workspace.on("file-open", soon));
+    this.registerEvent(this.app.vault.on("rename", () => setTimeout(run, 200)));
+    this.app.workspace.onLayoutReady(() => setTimeout(run, 300));
+  },
+});
+{
+  const _onload3 = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload3.apply(this, arguments);
+    try {
+      this.setupShelf();
+    } catch (e) {
+      console.error(e);
+    }
+    try {
+      this.setupCalmTabs();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
+
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the
 // big green check and show the date as small, faint text. The note itself is not changed.
 const AC_DONE_RE = /(\u2705\uFE0F?)\s*(\d{4}-\d{2}-\d{2})/g;
