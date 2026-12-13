@@ -35233,11 +35233,14 @@ class AcLibModal extends Modal {
     const el = this.bookEl;
     let drag = null;
     el.addEventListener("pointerdown", (e) => {
-      if (this.turning || e.button !== 0 || e.target.closest("button, input, a, select")) return;
+      if (this.turning || e.button !== 0 || e.target.closest("button, input, a, select, mark")) return;
       const r = el.getBoundingClientRect();
       const x = e.clientX - r.left;
       const half = r.width / 2;
       const dir = x > half ? 1 : -1;
+      // 5.61: on the text itself the hand selects words; a page is turned at its outer edge
+      const edge = Math.min(90, r.width * 0.12);
+      if (e.target.closest(".acl-page-in") && x > edge && x < r.width - edge) return;
       drag = { dir, x0: e.clientX, r, moved: false };
       el.setPointerCapture(e.pointerId);
     });
@@ -36928,6 +36931,286 @@ Object.assign(AcLibModal.prototype, {
     const r = await _openReader.apply(this, arguments);
     setTimeout(() => this.buildNav(), 20);
     return r;
+  };
+}
+// =========================================================================
+// 5.61: MARK A BOOK LIKE PAPER. Select words on a page and a small bar offers the four marker colours
+// (Important, Idea, Question, To do), a margin note, "save as a quote" and copy. In a book that is a note
+// the marking goes right into its text, as the plugin's usual highlight markup, so it shows in the book
+// and in the note alike. In an EPUB or FB2 book the markings are kept in its companion note and drawn on
+// the pages. Click a marking to change its colour, edit its note or remove it. Pages are turned at their
+// outer edges now, so selecting text never turns a page by accident.
+// =========================================================================
+Object.assign(AcLibModal.prototype, {
+  hlHeading() {
+    return this.plugin.isRuUi() ? "## Выделения" : "## Highlights";
+  },
+  // markings of a book file live in its companion note: "- <mark…>text</mark>%%💬 note%% *(p. 12)*"
+  async loadFileHl(b) {
+    this.fileHl = [];
+    if (!b.isFile) return;
+    const f = this.app.vault.getAbstractFileByPath(this.plugin.aclNotesPath(b));
+    if (!f) return;
+    const txt = await this.app.vault.cachedRead(f);
+    txt.split("\n").forEach((ln) => acmParseLine(ln).forEach((m) => this.fileHl.push({ text: acmPlain(m.inner), color: m.color, note: m.note })));
+  },
+  async companionFile(b) {
+    const path = this.plugin.aclNotesPath(b);
+    let f = this.app.vault.getAbstractFileByPath(path);
+    if (!f) f = await this.app.vault.create(path, "---\nnotes-for: " + JSON.stringify(b.file.path) + "\n---\n\n# " + b.title + "\n");
+    return f;
+  },
+  async saveMark(text, color, note, page) {
+    const b = this.book;
+    text = String(text || "").replace(/\s+/g, " ").trim();
+    if (!text) return false;
+    if (!b.isFile) {
+      let done = false;
+      await this.app.vault.process(b.file, (data) => {
+        const fm = (data.match(/^---\n[\s\S]*?\n---\n?/) || [""])[0].length;
+        const r = acmFind(data.slice(fm), text);
+        if (!r) return data;
+        const ch = acmChange(data, fm + r.start, fm + r.end, color, note);
+        if (!ch) return data;
+        done = true;
+        return data.slice(0, ch.s) + ch.text + data.slice(ch.e);
+      });
+      if (!done) {
+        // the words could not be found as one piece in the note (they cross a list or a table): keep them as a list line
+        await this.appendHlLine(b.file, text, color, note, page);
+      }
+    } else {
+      await this.appendHlLine(await this.companionFile(b), text, color, note, page);
+      await this.loadFileHl(b);
+    }
+    return true;
+  },
+  async appendHlLine(file, text, color, note, page) {
+    const heading = this.hlHeading();
+    const where = page ? " *(" + (this.plugin.isRuUi() ? "с. " : "p. ") + page + ")*" : "";
+    await this.app.vault.process(file, (src) => {
+      let s = src.replace(/\s+$/, "");
+      if (s.indexOf(heading) === -1) s += "\n\n" + heading + "\n";
+      return s + "\n- " + acmBuild(color, text, note) + where + "\n";
+    });
+  },
+  // change or remove a marking found by its words
+  async editMark(text, fn) {
+    const b = this.book;
+    const file = b.isFile ? this.app.vault.getAbstractFileByPath(this.plugin.aclNotesPath(b)) : b.file;
+    if (!file) return;
+    const want = String(text).replace(/\s+/g, " ").trim();
+    await this.app.vault.process(file, (data) => {
+      const lines = data.split("\n");
+      for (let i = 0; i < lines.length; i++) {
+        const ms = acmParseLine(lines[i]);
+        for (const m of ms.reverse()) {
+          if (acmPlain(m.inner) !== want) continue;
+          const rep = fn(m);
+          if (b.isFile && rep === null) lines.splice(i, 1);
+          else lines[i] = lines[i].slice(0, m.start) + (rep === null ? m.inner : rep) + lines[i].slice(m.end);
+          return lines.join("\n");
+        }
+      }
+      return data;
+    });
+    if (b.isFile) await this.loadFileHl(b);
+  },
+  async afterMarkChange() {
+    const b = this.book;
+    if (!b.isFile) {
+      const keep = this.spread;
+      this.pages = await this.paginate(b, this.size);
+      this.spread = Math.min(keep, this.lastSpread ? this.lastSpread() : keep);
+    }
+    this.renderSpread();
+  },
+  // draw the markings of a book file onto a page: wrap the words where they appear
+  paintFileHl(el) {
+    if (!this.fileHl || !this.fileHl.length) return;
+    const inner = el.querySelector(".acl-page-in");
+    if (!inner) return;
+    this.fileHl.forEach((h) => {
+      const walker = document.createTreeWalker(inner, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walker.nextNode())) {
+        if (n.parentElement && n.parentElement.closest("mark")) continue;
+        const i = n.data.replace(/\s+/g, " ").indexOf(h.text);
+        if (i < 0 || n.data.indexOf(h.text) < 0) continue;
+        const j = n.data.indexOf(h.text);
+        const r = document.createRange();
+        r.setStart(n, j);
+        r.setEnd(n, j + h.text.length);
+        const mk = document.createElement("mark");
+        mk.className = "acm acm-" + h.color;
+        if (h.note) mk.setAttribute("data-note", h.note);
+        r.surroundContents(mk);
+        break;
+      }
+    });
+  },
+  // a note book carries its margin notes as hidden comments; show them as a little speech mark
+  markNotes(el) {
+    if (this.book.isFile) return;
+    // the rendered page has no comments left, so look the notes up from the markup
+    if (!this._noteIndex) return;
+    el.querySelectorAll(".acl-page-in mark").forEach((mk) => {
+      const note = this._noteIndex.get(acmPlain(mk.textContent));
+      if (note) mk.setAttribute("data-note", note);
+    });
+  },
+  async indexNotes() {
+    this._noteIndex = new Map();
+    const b = this.book;
+    if (!b || b.isFile) return;
+    const txt = await this.app.vault.cachedRead(b.file);
+    txt.split("\n").forEach((ln) => acmParseLine(ln).forEach((m) => m.note && this._noteIndex.set(acmPlain(m.inner), m.note)));
+  },
+  hideHlBar() {
+    if (this.hlBar) this.hlBar.remove();
+    this.hlBar = null;
+  },
+  // the small bar over a selection, or over a marking you clicked
+  showHlBar(rect, ctx) {
+    this.hideHlBar();
+    const rd = this.reader;
+    if (!rd) return;
+    const box = rd.getBoundingClientRect();
+    const bar = rd.createDiv({ cls: "acl-hlbar" });
+    this.hlBar = bar;
+    bar.onpointerdown = (e) => e.stopPropagation();
+    bar.onclick = (e) => e.stopPropagation();
+    const L = (a, c) => this.L(a, c);
+    ACM_COLORS.forEach(([c, ru, en]) => {
+      const d = bar.createEl("button", { cls: "acl-hl-dot acm-dot-" + c + (ctx.mark && ctx.mark.color === c ? " is-on" : "") });
+      d.setAttr("aria-label", L(ru, en));
+      d.onclick = async () => {
+        this.hideHlBar();
+        if (ctx.mark) await this.editMark(ctx.text, (m) => acmBuild(c, m.inner, m.note));
+        else await this.saveMark(ctx.text, c, "", ctx.page);
+        window.getSelection().removeAllRanges();
+        await this.afterMarkChange();
+      };
+    });
+    bar.createDiv({ cls: "acl-hl-sep" });
+    const note = bar.createEl("button", { cls: "acl-hl-btn", text: "💬" });
+    note.setAttr("aria-label", L("Заметка на полях", "Margin note"));
+    note.onclick = () => {
+      this.hideHlBar();
+      const cur = ctx.mark ? ctx.mark.note : "";
+      new AcmNoteModal(this.app, this.plugin, cur, async (v) => {
+        if (ctx.mark) await this.editMark(ctx.text, (m) => acmBuild(m.color, m.inner, v));
+        else await this.saveMark(ctx.text, "yellow", v, ctx.page);
+        await this.indexNotes();
+        await this.afterMarkChange();
+      }).open();
+    };
+    if (!ctx.mark) {
+      const q = bar.createEl("button", { cls: "acl-hl-btn", text: "❝" });
+      q.setAttr("aria-label", L("В цитаты", "Save as a quote"));
+      q.onclick = async () => {
+        this.hideHlBar();
+        await this.appendBookNote(this.book, "quote", ctx.text, ctx.page || 0);
+        new Notice(L("Цитата сохранена", "Quote saved"));
+        await this.afterMarkChange();
+      };
+    }
+    const cp = bar.createEl("button", { cls: "acl-hl-btn", text: "⧉" });
+    cp.setAttr("aria-label", L("Копировать", "Copy"));
+    cp.onclick = async () => {
+      await navigator.clipboard.writeText(ctx.text);
+      this.hideHlBar();
+      new Notice(L("Скопировано", "Copied"));
+    };
+    if (ctx.mark) {
+      const del = bar.createEl("button", { cls: "acl-hl-btn", text: "🗑" });
+      del.setAttr("aria-label", L("Убрать выделение", "Remove the marking"));
+      del.onclick = async () => {
+        this.hideHlBar();
+        await this.editMark(ctx.text, () => null);
+        await this.afterMarkChange();
+      };
+    }
+    if (ctx.mark && ctx.mark.note) bar.createDiv({ cls: "acl-hl-note", text: ctx.mark.note });
+    const bw = 280;
+    bar.style.left = Math.max(10, Math.min(box.width - bw - 10, rect.left - box.left + rect.width / 2 - bw / 2)) + "px";
+    bar.style.top = Math.max(56, rect.top - box.top - 54) + "px";
+  },
+  bindMarking() {
+    const rd = this.reader;
+    if (!rd || rd._marking) return;
+    rd._marking = true;
+    rd.addEventListener("mouseup", (e) => {
+      if (this.turning || e.target.closest(".acl-hlbar, .acl-capture, .acl-nav, .acl-rtop")) return;
+      setTimeout(() => {
+        const sel = window.getSelection();
+        const text = sel && !sel.isCollapsed ? sel.toString().replace(/\s+/g, " ").trim() : "";
+        if (text.length >= 2) {
+          const range = sel.getRangeAt(0);
+          const page = range.startContainer.parentElement && range.startContainer.parentElement.closest(".acl-page");
+          if (!page) return;
+          this.showHlBar(range.getBoundingClientRect(), { text, page: Number(page.dataset.n) || 0 });
+          return;
+        }
+        const mk = e.target.closest(".acl-page-in mark.acm, .acl-page-in mark");
+        if (mk) {
+          const color = (mk.className.match(/acm-(\w+)/) || [])[1] || "yellow";
+          this.showHlBar(mk.getBoundingClientRect(), { text: acmPlain(mk.textContent), mark: { color, note: mk.getAttribute("data-note") || "" } });
+          return;
+        }
+        this.hideHlBar();
+      }, 10);
+    });
+  },
+});
+{
+  const P = AcLibModal.prototype;
+  const _draw = P.drawPage;
+  P.drawPage = function (el, n) {
+    _draw.apply(this, arguments);
+    el.dataset.n = String(n);
+    if (this.book && this.book.isFile) this.paintFileHl(el);
+    else this.markNotes(el);
+  };
+  const _openReader = P.openReader;
+  P.openReader = async function (b) {
+    this.fileHl = [];
+    this._noteIndex = null;
+    await this.loadFileHl(b);
+    const r = await _openReader.apply(this, arguments);
+    await this.indexNotes();
+    this.bindMarking();
+    this.renderSpread();
+    return r;
+  };
+  const _close = P.closeBook;
+  P.closeBook = async function () {
+    this.hideHlBar();
+    return _close.apply(this, arguments);
+  };
+  const _spread = P.renderSpread;
+  P.renderSpread = function () {
+    this.hideHlBar && this.hideHlBar();
+    return _spread.apply(this, arguments);
+  };
+}
+// quotes and markings from every book come together on the quotes wall
+{
+  const _q = AlchemyFlowPlugin.prototype.aclQuotes;
+  AlchemyFlowPlugin.prototype.aclQuotes = async function () {
+    const out = await _q.apply(this, arguments);
+    for (const b of this.aclBooks()) {
+      const f = b.isFile ? this.app.vault.getAbstractFileByPath(this.aclNotesPath(b)) : b.file;
+      if (!f || f.extension !== "md") continue;
+      const txt = await this.app.vault.cachedRead(f);
+      txt.split("\n").forEach((ln) =>
+        acmParseLine(ln).forEach((m) => {
+          const t = acmPlain(m.inner);
+          if (t.length >= 12) out.push({ b, text: t, page: ((ln.match(/\((?:с\.|p\.)\s*(\d+)\)/) || [])[1]) || "", color: m.color, note: m.note });
+        })
+      );
+    }
+    return out;
   };
 }
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the

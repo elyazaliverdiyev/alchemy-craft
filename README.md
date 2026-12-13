@@ -29,6 +29,17 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.61.0
+
+**Mark a book like paper.**
+- **Select words on a page** and a small bar appears with the four marker colours (Important, Idea, Question, To do), a margin note 💬, "save as a quote" ❝ and copy.
+- **In a book that is a note,** the marking goes right into its text as the plugin's usual highlight markup. It shows in the book and in the note alike.
+- **In an EPUB or FB2 book,** markings are kept in the book's companion note, with the page, and drawn on the pages when you read.
+- **Click a marking** to change its colour, read or edit its margin note, or remove it. Marks with a note carry a small 💬.
+- **Markings with their notes join the quotes wall.**
+- Pages are now turned at their outer edges (click or drag a corner), so selecting text never turns a page by accident.
+- **Fixed:** a green, blue or purple highlight turned orange in reading view. The page style coloured every highlight the same; now each keeps its own colour.
+
 ## What's new in 5.60.1
 
 - The soft light that follows the pointer now lives only in the shelf under the pointer, right where the pointer is. Before, it moved across three shelves at once and only sideways.
