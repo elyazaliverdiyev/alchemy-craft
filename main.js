@@ -36348,17 +36348,31 @@ Object.assign(AcLibModal.prototype, {
     }
     // a soft light follows the pointer along the shelves
     kase.querySelectorAll(".acl-niche").forEach((n) => n.createDiv({ cls: "acl-spot" }));
+    // 5.60.1: only the shelf under the pointer is lit, and the light sits right at the pointer
     let raf = 0;
+    let lit = null;
+    let last = null;
     kase.addEventListener("pointermove", (e) => {
+      last = e;
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        const r = kase.getBoundingClientRect();
-        kase.style.setProperty("--mx", e.clientX - r.left + "px");
-        kase.style.setProperty("--spot", "1");
+        const ev = last;
+        const el = document.elementFromPoint(ev.clientX, ev.clientY);
+        const niche = el && el.closest(".acl-niche");
+        if (lit && lit !== niche) lit.removeClass("is-lit");
+        lit = niche;
+        if (!niche) return;
+        const r = niche.getBoundingClientRect();
+        niche.style.setProperty("--mx", ev.clientX - r.left + "px");
+        niche.style.setProperty("--my", ev.clientY - r.top + "px");
+        niche.addClass("is-lit");
       });
     });
-    kase.addEventListener("pointerleave", () => kase.style.setProperty("--spot", "0"));
+    kase.addEventListener("pointerleave", () => {
+      if (lit) lit.removeClass("is-lit");
+      lit = null;
+    });
     // new books wear a small tag
     kase.querySelectorAll(".acl-spine, .acl-face").forEach((el) => {
       const b = (this.books || []).find((x) => x.file.path === el.dataset.key);

@@ -29,6 +29,10 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.60.1
+
+- The soft light that follows the pointer now lives only in the shelf under the pointer, right where the pointer is. Before, it moved across three shelves at once and only sideways.
+
 ## What's new in 5.60.0
 
 **Real covers, books you can read in the library, your own shelves, a reading habit.**

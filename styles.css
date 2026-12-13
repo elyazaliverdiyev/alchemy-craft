@@ -22603,3 +22603,7 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
 .acl-nav-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff3d6; box-shadow: 0 0 8px rgba(255, 210, 130, 0.8); }
 .acl-nav-page { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .acl-nav-page input { width: 58px; padding: 2px 4px; border-radius: 6px; border: 1px solid rgba(255, 228, 196, 0.25); background: rgba(255, 240, 220, 0.08); color: #fbf3e6; text-align: center; }
+/* 5.60.1: the pointer light lives only in the shelf under the pointer, right where the pointer is */
+.acl-spot { opacity: 0; background: radial-gradient(220px 160px at var(--mx, 50%) var(--my, 40%), rgba(255, 228, 170, 0.32), rgba(255, 210, 140, 0.08) 55%, transparent 75%); }
+.acl-niche.is-lit .acl-spot { opacity: 1; }
+.acl-case.is-dark .acl-spot { background: radial-gradient(180px 140px at var(--mx, 50%) var(--my, 40%), rgba(255, 220, 160, 0.38), transparent 70%); }
