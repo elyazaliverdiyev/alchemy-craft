@@ -29,6 +29,21 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.56.0
+
+**The library (Pro): a real bookcase, and books that turn like paper.**
+- **A warm walnut bookcase** with a lamp, slow dust in the light, and brass plaques on the shelves: Reading now, Up next, Finished, Set aside. Books you are reading stand face out, with a ribbon that shows how far you are. The rest are spines of different heights and widths, with gold bands, the author at the foot and your star rating on top. Hover a spine and it lifts off the shelf.
+- **Open a book:** it slides off the shelf, turns to its cover and flies to you. The cover swings open onto a marbled endpaper with an ex libris plate.
+- **The pages are the book's own note.** Your thoughts, quotes and summary are laid out on cream paper in a book typeface, with page numbers and a shadow at the spine.
+- **Turn the pages like paper.** Each page is a 3D leaf with a moving shadow and a soft paper sound. Click a page, use the arrow keys, or drag a corner and let go past the middle.
+- **The title page keeps track of your reading:** status (Want, Reading, Finished, Set aside), a five-star rating, and the page you are on out of the total. Everything is saved to the note's properties, and the start and finish dates are filled in for you.
+- **"+ Add a book"** puts a new note in your Books folder. **"Add to the library"** in a note's file menu puts any note on the shelf.
+- **Which notes are books:** a note is a book if any of these holds:
+  - it sits in a Books, Книги, Library or Библиотека folder;
+  - it has `type: book` (or `book-…`), a `#book` tag or `book: true`;
+  - it has an `author` together with a cover, pages, rating, progress or ISBN.
+- Without Pro, the bookshelf stays as it was.
+
 ## What's new in 5.55.2
 
 - Removed two styles that Obsidian 1.4.5 supports only in part: the typing meter's ring now uses no CSS mask, and the strike through a finished task is a plain line. Obsidian no longer warns about them.
