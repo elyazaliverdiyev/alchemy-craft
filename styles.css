@@ -22648,3 +22648,12 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
 .acl-root button.acl-hl-btn { height: 26px; min-width: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: #f3e9da; font-size: 14px; cursor: pointer; box-shadow: none; }
 .acl-root button.acl-hl-btn:hover { background: rgba(255, 255, 255, 0.14); }
 .acl-hl-note { flex: 1 0 100%; margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); color: #e8d9bf; font-size: 12.5px; font-style: italic; }
+/* 5.62: the covers window, and a book that takes a dropped picture */
+.acl-cover-modal .acl-cm-p { font-size: 13.5px; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px; }
+.acl-cover-modal .acl-cm-p.is-small { font-size: 12px; }
+.acl-cover-modal .acl-cm-h { font-weight: 650; margin: 14px 0 6px; }
+.acl-cover-modal .acl-cm-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.acl-cover-modal .acl-cm-key { width: 100%; font-family: var(--font-monospace); }
+.acl-tp-cover { flex-wrap: wrap; }
+.acl-tp-cover[data-hint]::after { content: attr(data-hint); flex: 1 0 100%; text-align: center; font-size: 11px; color: #9a8a70; margin-top: 2px; }
+.acl-book.is-cover-drop, .acl-stage.is-cover-drop .acl-obj { outline: 3px dashed rgba(255, 220, 150, 0.8); outline-offset: 8px; }

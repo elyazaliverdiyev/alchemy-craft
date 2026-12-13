@@ -29,6 +29,16 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.62.0
+
+**Covers in the book's own language, and any cover from the web.**
+- A cover is now looked for only by the book's own title, so a Russian book gets a Russian cover or none. Covers of other editions, found through the original title and often in English, are a choice you can switch on.
+- "🖼 Covers" opens a small window. There you choose about other editions and can add a free Google Books key: up to 1,000 searches a day, no card needed, and it finds many more editions. Short instructions are included.
+- **Any picture from the web.** On a book's title page:
+  - "🔎 Search the web" opens an image search for the book (Yandex for the Russian interface, Google for English);
+  - "📋 Paste" puts the copied picture on the book;
+  - you can also drop a picture onto the open book or onto the book in your hands.
+
 ## What's new in 5.61.0
 
 **Mark a book like paper.**
@@ -668,7 +678,7 @@ The plugin works offline. It connects to the network only for these optional act
 - `api.gumroad.com`: checking a Gumroad licence key you paste, and once a week whether a yearly membership is still active.
 - `tsnnckbvxokjmbgfeqdj.supabase.co`: creating and checking a @CryptoBot (Telegram) invoice, redeeming a promo code.
 - `a.pool.opentimestamps.org`: only when you press "Anchor in Bitcoin" on a journal entry. Only the SHA-256 fingerprint of that one entry is sent, never its text. This is a free timestamp, not a payment.
-- `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org`, `www.wikidata.org`: only when you press "Covers" or "Find the cover" in the library. Only the book's title and author are sent. The cover picture is downloaded and saved in your vault, next to your books.
+- `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org`, `www.wikidata.org`: only when you press "Covers" or "Find the cover" in the library. Only the book's title and author are sent (and your Google Books key, if you added one). Wikidata is asked only when you allow covers of other editions. The cover picture is downloaded and saved in your vault, next to your books.
 - `raw.githubusercontent.com`: background previews (this repository, `wallpapers/thumbs`) when you open the background gallery, and one background picture from the Recordly repository when you click it. Nothing is sent, only downloaded.
 
 Nothing from your notes is sent anywhere. The free part needs no account.

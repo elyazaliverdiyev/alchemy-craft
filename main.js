@@ -37213,6 +37213,178 @@ Object.assign(AcLibModal.prototype, {
     return out;
   };
 }
+// =========================================================================
+// 5.62: COVERS IN THE BOOK'S OWN LANGUAGE. By default a cover is looked for only by the book's own title, so
+// a Russian book gets a Russian cover or none. Covers of other editions (found through the original title)
+// are a choice you switch on. A free Google Books key can be added for better results. Any picture from
+// the web works too: "Search the web" opens an image search for the book, then paste the copied picture
+// with "Paste" or drop the image onto the book.
+// =========================================================================
+class AcCoverModal extends Modal {
+  constructor(app, lib) {
+    super(app);
+    this.lib = lib;
+    this.p = lib.plugin;
+  }
+  onOpen() {
+    const p = this.p;
+    const L = (a, b) => (p.isRuUi() ? a : b);
+    this.modalEl.addClass("acl-cover-modal");
+    this.titleEl.setText(L("Обложки книг", "Book covers"));
+    const c = this.contentEl;
+    const missing = (this.lib.books || []).filter((b) => !b.cover && b.format !== "audio").length;
+    c.createDiv({ cls: "acl-cm-p", text: L("Обложки ищутся в Google Books и Open Library по названию и автору и сохраняются к вам в хранилище, в папку covers рядом с книгами. Без обложки сейчас: " + missing + ".", "Covers are looked up in Google Books and Open Library by title and author, and saved in your vault, in a covers folder next to your books. Without a cover now: " + missing + ".") });
+    const row1 = c.createDiv({ cls: "acl-cm-row" });
+    const cb = row1.createEl("input", { type: "checkbox" });
+    cb.checked = p.settings.libraryCoversAnyEdition === true;
+    row1.createSpan({ text: L("Брать и обложки других изданий (по оригинальному названию, часто на английском)", "Also use covers of other editions (found by the original title, often in English)") });
+    cb.onchange = async () => {
+      p.settings.libraryCoversAnyEdition = cb.checked;
+      await p.saveSettings();
+    };
+    c.createDiv({ cls: "acl-cm-h", text: L("Ключ Google Books (бесплатно, по желанию)", "Google Books key (free, optional)") });
+    c.createDiv({
+      cls: "acl-cm-p is-small",
+      text: L(
+        "Без ключа Google часто отвечает «лимит исчерпан». Бесплатный ключ даёт до 1000 поисков в день и находит много русских изданий. Как получить: console.cloud.google.com → создайте проект → «APIs & Services» → включите «Books API» → «Credentials» → «Create credentials» → «API key». Карта не нужна.",
+        "Without a key Google often answers “quota exceeded”. A free key allows up to 1,000 searches a day. How to get one: console.cloud.google.com → create a project → APIs & Services → enable Books API → Credentials → Create credentials → API key. No card is needed."
+      ),
+    });
+    const key = c.createEl("input", { type: "text", attr: { placeholder: "AIza…" } });
+    key.addClass("acl-cm-key");
+    key.value = p.settings.googleBooksKey || "";
+    key.onchange = async () => {
+      p.settings.googleBooksKey = key.value.trim();
+      await p.saveSettings();
+    };
+    const acts = c.createDiv({ cls: "modal-button-container" });
+    const go = acts.createEl("button", { cls: "mod-cta", text: L("Найти обложки", "Find covers") + (missing ? " (" + missing + ")" : "") });
+    go.onclick = async () => {
+      p.settings.googleBooksKey = key.value.trim();
+      await p.saveSettings();
+      this.close();
+      this.lib.findAllCovers();
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+{
+  const _find = AlchemyFlowPlugin.prototype.aclFindCoverUrl;
+  // the book's own language first and only, unless other editions are allowed
+  AlchemyFlowPlugin.prototype.aclFindCoverUrl = async function (b) {
+    const { requestUrl } = require("obsidian");
+    const t = b.title.replace(/[«»"“”]/g, "").trim();
+    const a = (b.author || "").split(",")[0].trim();
+    const cyr = /[Ѐ-ӿ]/.test(t);
+    try {
+      const key = (this.settings.googleBooksKey || "").trim();
+      const q = "intitle:" + t + (a ? "+inauthor:" + a : "");
+      const r = await requestUrl({ url: "https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books" + (cyr ? "&langRestrict=ru" : "") + (key ? "&key=" + encodeURIComponent(key) : "") + "&q=" + encodeURIComponent(q), throw: false });
+      const items = (r.json && r.json.items) || [];
+      for (const it of items) {
+        const v = it.volumeInfo || {};
+        if (cyr && v.language && v.language !== "ru" && v.language !== "uk") continue;
+        const il = v.imageLinks;
+        if (!il) continue;
+        const u = il.extraLarge || il.large || il.medium || il.thumbnail || il.smallThumbnail;
+        if (u) return u.replace(/^http:/, "https:").replace(/&edge=curl/, "").replace(/zoom=\d/, "zoom=1") + "&fife=w800";
+      }
+    } catch (e) {}
+    try {
+      const r = await requestUrl({ url: "https://openlibrary.org/search.json?limit=5&title=" + encodeURIComponent(t) + (a ? "&author=" + encodeURIComponent(a) : ""), throw: false });
+      const d = ((r.json && r.json.docs) || []).find((x) => x.cover_i);
+      if (d) return "https://covers.openlibrary.org/b/id/" + d.cover_i + "-L.jpg?default=false";
+    } catch (e) {}
+    if (this.settings.libraryCoversAnyEdition !== true) return "";
+    return _find.call(this, b);
+  };
+}
+Object.assign(AcLibModal.prototype, {
+  searchCoverOnline(b) {
+    const ru = this.plugin.isRuUi();
+    const q = [b.title, (b.author || "").split(",")[0], ru ? "обложка книги" : "book cover"].filter(Boolean).join(" ");
+    window.open(ru ? "https://yandex.ru/images/search?text=" + encodeURIComponent(q) : "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(q));
+  },
+  async pasteCover(b) {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const it of items) {
+        const type = it.types.find((t) => t.startsWith("image/"));
+        if (!type) continue;
+        const blob = await it.getType(type);
+        await this.plugin.aclSaveCover(b, await blob.arrayBuffer(), type.split("/")[1].replace("jpeg", "jpg"));
+        new Notice(this.L("Обложка на месте", "The cover is in place"));
+        return true;
+      }
+    } catch (e) {}
+    new Notice(this.L("В буфере нет картинки. Скопируйте обложку в браузере (правый клик → «Копировать изображение»).", "There is no picture on the clipboard. Copy a cover in the browser (right click → Copy image)."));
+    return false;
+  },
+  // drop a picture onto the book to make it the cover
+  bindCoverDrop(el, b, after) {
+    el.addEventListener("dragover", (e) => {
+      if (e.dataTransfer && [...e.dataTransfer.items].some((i) => i.type.startsWith("image/") || i.kind === "file")) {
+        e.preventDefault();
+        el.addClass("is-cover-drop");
+      }
+    });
+    el.addEventListener("dragleave", () => el.removeClass("is-cover-drop"));
+    el.addEventListener("drop", async (e) => {
+      el.removeClass("is-cover-drop");
+      const f = [...(e.dataTransfer.files || [])].find((x) => x.type.startsWith("image/"));
+      if (!f) return;
+      e.preventDefault();
+      e.stopPropagation();
+      await this.plugin.aclSaveCover(b, await f.arrayBuffer(), (f.name.split(".").pop() || "jpg").toLowerCase());
+      new Notice(this.L("Обложка на месте", "The cover is in place"));
+      if (after) after();
+    });
+  },
+});
+{
+  const P = AcLibModal.prototype;
+  const _title = P.drawTitle;
+  P.drawTitle = function (inner) {
+    _title.apply(this, arguments);
+    const b = this.book;
+    const row = inner.querySelector(".acl-tp-cover");
+    if (!row) return;
+    const web = row.createEl("button", { cls: "acl-chip", text: "🔎 " + this.L("В интернете", "Search the web") });
+    web.onclick = () => this.searchCoverOnline(b);
+    const paste = row.createEl("button", { cls: "acl-chip", text: "📋 " + this.L("Вставить", "Paste") });
+    paste.onclick = async () => {
+      if (await this.pasteCover(b)) this.renderSpread();
+    };
+    row.setAttr("data-hint", this.L("или перетащите картинку на книгу", "or drop a picture onto the book"));
+  };
+  const _openReader = P.openReader;
+  P.openReader = async function (b) {
+    const r = await _openReader.apply(this, arguments);
+    if (this.bookEl) this.bindCoverDrop(this.bookEl, b, () => this.renderSpread());
+    return r;
+  };
+  const _stage = P.showStage;
+  P.showStage = function (b) {
+    _stage.apply(this, arguments);
+    if (this.stage) this.bindCoverDrop(this.stage, b, () => {
+      const front = this.stage && this.stage.querySelector(".acl-f-front");
+      if (front) {
+        front.empty();
+        front.className = "acl-f acl-f-front";
+        this.coverInto(front, b);
+      }
+    });
+  };
+  // "Covers" opens the small window with the key and the choice of editions
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    _render.apply(this, arguments);
+    const btn = [...this.shelfView.querySelectorAll(".acl-acts button")].find((x) => x.textContent.includes("🖼"));
+    if (btn) btn.onclick = () => new AcCoverModal(this.app, this).open();
+  };
+}
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the
 // big green check and show the date as small, faint text. The note itself is not changed.
 const AC_DONE_RE = /(\u2705\uFE0F?)\s*(\d{4}-\d{2}-\d{2})/g;
