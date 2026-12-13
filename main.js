@@ -34253,6 +34253,14 @@ function aclStatus(v) {
   if (/reading|current|now|progress|читаю|в процессе|сейчас/.test(s)) return "reading";
   return "want";
 }
+// 5.57: the format of a book: paper, an e-book or an audiobook
+const ACL_FILE_EXT = { epub: "ebook", fb2: "ebook", mobi: "ebook", azw3: "ebook", pdf: "ebook", djvu: "ebook", mp3: "audio", m4b: "audio", m4a: "audio", ogg: "audio", opus: "audio" };
+function aclFormat(v) {
+  const s = String(v || "").toLowerCase();
+  if (/audio|аудио|listen|слуша|mp3|m4b/.test(s)) return "audio";
+  if (/e-?book|kindle|epub|fb2|pdf|djvu|mobi|digital|электрон|телефон|phone|ipad|planshet|планшет/.test(s)) return "ebook";
+  return "paper";
+}
 function aclToday() {
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -34301,7 +34309,39 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         pages: Number(fm.pages) || 0,
         progress: Number(fm.progress || fm.page) || 0,
         finished: String(fm.finished || ""),
+        format: aclFormat(fm.format),
         chapters: Array.isArray(fm.chapters) ? fm.chapters : [],
+        h,
+      });
+    });
+    // 5.57: book files in a library folder stand on the shelf too: EPUB, FB2, MOBI, PDF, DJVU, audiobooks
+    const meta = this.settings.libraryFiles || {};
+    this.app.vault.getFiles().forEach((f) => {
+      const ext = (f.extension || "").toLowerCase();
+      if (!ACL_FILE_EXT[ext]) return;
+      const parts = f.path.split("/").slice(0, -1);
+      if (!parts.some((p) => ACL_FOLDER_RE.test(p.replace(/^[\d_.\-\s]+/, "").trim()))) return;
+      const m = meta[f.path] || {};
+      const h = acbHash(f.basename);
+      const nm = f.basename.replace(/[_]+/g, " ");
+      const dash = nm.split(/\s+[-–—]\s+/);
+      out.push({
+        file: f,
+        isFile: true,
+        made: false,
+        title: m.title || (dash.length > 1 ? dash.slice(1).join(" — ") : nm),
+        author: m.author || (dash.length > 1 ? dash[0] : ""),
+        color: m.color || ACB_COLORS[h % ACB_COLORS.length],
+        font: ACB_FONTS[(h >> 4) % ACB_FONTS.length],
+        cover: "",
+        status: aclStatus(m.status),
+        rating: Number(m.rating) || 0,
+        pages: Number(m.pages) || 0,
+        progress: Number(m.progress) || 0,
+        finished: String(m.finished || ""),
+        format: ACL_FILE_EXT[ext],
+        ext,
+        chapters: [],
         h,
       });
     });
@@ -34309,15 +34349,24 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     return out;
   },
   async aclSet(book, patch) {
-    await this.app.fileManager.processFrontMatter(book.file, (fm) => {
-      Object.keys(patch).forEach((k) => {
-        if (patch[k] === null) delete fm[k];
-        else fm[k] = patch[k];
+    if (book.isFile) {
+      const all = (this.settings.libraryFiles = this.settings.libraryFiles || {});
+      const m = (all[book.file.path] = all[book.file.path] || {});
+      Object.keys(patch).forEach((k) => (patch[k] === null ? delete m[k] : (m[k] = patch[k])));
+      if (patch.status === "finished" && !m.finished) m.finished = aclToday();
+      if (patch.status === "reading" && !m.started) m.started = aclToday();
+      await this.saveSettings();
+    } else {
+      await this.app.fileManager.processFrontMatter(book.file, (fm) => {
+        Object.keys(patch).forEach((k) => {
+          if (patch[k] === null) delete fm[k];
+          else fm[k] = patch[k];
+        });
+        if (patch.status === "finished" && !fm.finished) fm.finished = aclToday();
+        if (patch.status === "reading" && !fm.started) fm.started = aclToday();
       });
-      if (patch.status === "finished" && !fm.finished) fm.finished = aclToday();
-      if (patch.status === "reading" && !fm.started) fm.started = aclToday();
-    });
-    Object.assign(book, patch.status ? { status: aclStatus(patch.status) } : {}, "rating" in patch ? { rating: patch.rating } : {}, "progress" in patch ? { progress: patch.progress } : {});
+    }
+    Object.assign(book, patch.status ? { status: aclStatus(patch.status) } : {}, "rating" in patch ? { rating: patch.rating } : {}, "progress" in patch ? { progress: patch.progress } : {}, patch.format ? { format: aclFormat(patch.format) } : {});
   },
   // a soft paper sound for a turned page: a short breath of filtered noise
   aclRustle() {
@@ -34349,6 +34398,39 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
 });
 
+// 5.57: the small things that live between the books (drawn in SVG, warm and quiet)
+const ACL_DECOR = {
+  vase:
+    '<svg viewBox="0 0 70 96" class="acl-svg"><defs><radialGradient id="aclv" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#f1dfbf"/><stop offset="1" stop-color="#b8956a"/></radialGradient></defs>' +
+    '<path d="M24 8h22l-2 8c14 6 22 20 20 38-2 22-14 38-29 38S8 76 6 54C4 36 12 22 26 16z" fill="url(#aclv)"/>' +
+    '<g stroke="#9c7a52" stroke-width="1" opacity=".45" fill="none"><path d="M10 40c16 6 34 6 50 0"/><path d="M8 52c18 6 36 6 54 0"/><path d="M10 64c16 6 34 6 50 0"/><path d="M15 76c13 5 27 5 40 0"/></g>' +
+    '<ellipse cx="35" cy="9" rx="11" ry="3" fill="#8a6a44"/></svg>',
+  plant:
+    '<svg viewBox="0 0 80 120" class="acl-svg"><g fill="#5f8a4a"><path d="M40 70C30 50 14 44 6 46c8 10 18 20 34 24z"/><path d="M40 70c6-26 22-36 34-36-4 14-16 28-34 36z" fill="#6d9a55"/><path d="M40 72C36 42 40 22 48 8c6 18 2 40-8 64z" fill="#7aa95f"/><path d="M40 72c-12-14-28-16-36-12 10 8 22 12 36 12z" fill="#4f7a3e"/><path d="M40 72c10-10 26-12 34-8-10 8-22 10-34 8z" fill="#5a8646"/></g>' +
+    '<path d="M18 72h44l-6 46H24z" fill="#d9c3a2"/><path d="M18 72h44v6H18z" fill="#c7ad88"/></svg>',
+  frame:
+    '<svg viewBox="0 0 96 110" class="acl-svg"><g transform="rotate(-6 48 60)"><rect x="10" y="14" width="76" height="92" rx="2" fill="#2b2118"/><rect x="16" y="20" width="64" height="80" fill="#efe6d3"/>' +
+    '<defs><linearGradient id="aclsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c995"/><stop offset="1" stop-color="#d98b6a"/></linearGradient></defs><rect x="22" y="26" width="52" height="58" fill="url(#aclsky)"/>' +
+    '<path d="M22 70l14-14 10 10 12-16 16 20v14H22z" fill="#6b5a4a"/><circle cx="58" cy="40" r="6" fill="#fff3d6"/></g><path d="M70 104l10-40" stroke="#2b2118" stroke-width="2"/></svg>',
+  candle:
+    '<svg viewBox="0 0 60 120" class="acl-svg acl-candle"><ellipse class="acl-glow" cx="30" cy="34" rx="22" ry="26" fill="#ffcf7a" opacity=".35"/><path class="acl-flame" d="M30 20c6 8 7 14 0 22-7-8-6-14 0-22z" fill="#ffb347"/><path d="M30 28c2 4 2 7 0 10-2-3-2-6 0-10z" fill="#fff3c4"/>' +
+    '<line x1="30" y1="42" x2="30" y2="47" stroke="#3a2a1a" stroke-width="1.4"/><rect x="16" y="46" width="28" height="68" rx="3" fill="#f4ecdc"/><rect x="16" y="46" width="28" height="68" rx="3" fill="url(#aclc)"/><defs><linearGradient id="aclc"><stop offset="0" stop-color="#000" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient></defs></svg>',
+  globe:
+    '<svg viewBox="0 0 78 120" class="acl-svg"><circle cx="39" cy="50" r="30" fill="#7fa7b8"/><path d="M22 36c8 2 10 10 18 8s10-12 18-8c-2 10-12 12-14 20s-12 4-16 12c-6-8-12-20-6-32z" fill="#c9b37a" opacity=".9"/>' +
+    '<path d="M39 20a30 30 0 0 1 0 60" fill="none" stroke="#b8956a" stroke-width="3"/><path d="M39 80v20M24 112h30l-4-12H28z" fill="#8a6a44" stroke="#8a6a44" stroke-width="3"/></svg>',
+  clock:
+    '<svg viewBox="0 0 70 100" class="acl-svg"><rect x="8" y="22" width="54" height="74" rx="8" fill="#b8956a"/><circle cx="35" cy="54" r="20" fill="#f6efe1" stroke="#7a5a34" stroke-width="2"/>' +
+    '<path class="acl-hand" d="M35 54V40" stroke="#2b2118" stroke-width="2" stroke-linecap="round"/><path d="M35 54l9 5" stroke="#2b2118" stroke-width="2" stroke-linecap="round"/><circle cx="35" cy="54" r="2" fill="#2b2118"/><rect x="22" y="14" width="26" height="10" rx="3" fill="#8a6a44"/></svg>',
+  stone:
+    '<svg viewBox="0 0 66 90" class="acl-svg"><ellipse cx="33" cy="80" rx="26" ry="9" fill="#8f8a82"/><ellipse cx="33" cy="64" rx="19" ry="8" fill="#a7a299"/><ellipse cx="33" cy="51" rx="13" ry="6" fill="#bdb8ae"/><ellipse cx="33" cy="41" rx="8" ry="4" fill="#cfcac0"/></svg>',
+  bowl:
+    '<svg viewBox="0 0 66 70" class="acl-svg"><circle cx="24" cy="34" r="9" fill="#c99a4c"/><circle cx="40" cy="31" r="10" fill="#e2b96a"/><circle cx="32" cy="24" r="8" fill="#b98a3e"/><path d="M4 38h58c-2 18-14 28-29 28S6 56 4 38z" fill="#a77a33"/><path d="M4 38h58" stroke="#ecca85" stroke-width="2"/></svg>',
+  sprig:
+    '<svg viewBox="0 0 66 120" class="acl-svg"><g stroke="#8a6a44" stroke-width="1.4" fill="none"><path d="M33 70C30 46 22 30 14 18"/><path d="M33 70c2-26 6-44 14-58"/><path d="M33 70c-2-20-4-36 0-52"/></g><g fill="#d9b26a"><circle cx="14" cy="18" r="4"/><circle cx="47" cy="12" r="4"/><circle cx="33" cy="16" r="3.5"/><circle cx="20" cy="30" r="3"/><circle cx="42" cy="28" r="3"/></g>' +
+    '<path d="M22 70h22l-3 46H25z" fill="#5a3a2a"/><path d="M22 70h22" stroke="#7a5a3a" stroke-width="3"/></svg>',
+  bookend:
+    '<svg viewBox="0 0 34 120" class="acl-svg"><path d="M6 118V40c0-10 8-18 18-18h4v96z" fill="#a77a33"/><path d="M6 118h26" stroke="#7a5520" stroke-width="4"/><circle cx="18" cy="44" r="5" fill="#ecca85"/></svg>',
+};
 class AcLibModal extends Modal {
   constructor(app, plugin) {
     super(app);
@@ -34368,6 +34450,10 @@ class AcLibModal extends Modal {
     this.shelfView = c.createDiv({ cls: "acl-shelfview" });
     this.renderShelves();
     this.scope.register([], "Escape", () => {
+      if (this.stage) {
+        this.closeStage();
+        return false;
+      }
       if (this.reader) {
         this.closeBook();
         return false;
@@ -34385,10 +34471,11 @@ class AcLibModal extends Modal {
     this.contentEl.empty();
   }
 
-  // ---------- the bookcase ----------
+  // ---------- the bookcase (5.57: a lit oak wall unit, like a living room) ----------
   renderShelves() {
     const p = this.plugin;
     const v = this.shelfView;
+    const keepScroll = this.caseEl ? this.caseEl.scrollTop : 0;
     v.empty();
     const books = p.aclBooks();
     this.books = books;
@@ -34403,13 +34490,31 @@ class AcLibModal extends Modal {
     const stats = head.createDiv({ cls: "acl-stats" });
     [
       [String(reading), this.L("читаю", "reading")],
-      [String(fin), this.L("прочитано в " + year, "finished in " + year)],
+      [String(books.filter((b) => b.status === "finished").length), this.L("прочитано", "finished")],
+      [String(fin), this.L("в " + year, "in " + year)],
       [pages.toLocaleString(), this.L("страниц", "pages")],
       [String(books.length), this.L("книг всего", "books in all")],
     ].forEach(([n, l]) => {
       const s = stats.createDiv({ cls: "acl-stat" });
       s.createDiv({ cls: "acl-stat-n", text: n });
       s.createDiv({ cls: "acl-stat-l", text: l });
+    });
+    // filter by format: all, paper, e-books, audiobooks
+    const fmts = head.createDiv({ cls: "acl-formats" });
+    this.fmt = this.fmt || "all";
+    [
+      ["all", this.L("Все", "All")],
+      ["paper", this.L("Бумажные", "Paper")],
+      ["ebook", this.L("Электронные", "E-books")],
+      ["audio", this.L("Аудио", "Audio")],
+    ].forEach(([id, l]) => {
+      const n = id === "all" ? books.length : books.filter((b) => b.format === id).length;
+      if (id !== "all" && !n) return;
+      const c = fmts.createEl("button", { cls: "acl-fmt" + (this.fmt === id ? " is-on" : ""), text: l + " · " + n });
+      c.onclick = () => {
+        this.fmt = id;
+        this.renderShelves();
+      };
     });
     const acts = head.createDiv({ cls: "acl-acts" });
     const add = acts.createEl("button", { cls: "acl-btn is-main", text: "+ " + this.L("Книга", "Add a book") });
@@ -34421,44 +34526,128 @@ class AcLibModal extends Modal {
     };
 
     const kase = v.createDiv({ cls: "acl-case" });
-    kase.createDiv({ cls: "acl-lamp" });
-    for (let i = 0; i < 14; i++) {
-      const m = kase.createDiv({ cls: "acl-mote" });
-      m.style.setProperty("--x", Math.round(Math.random() * 100) + "%");
-      m.style.setProperty("--d", (9 + Math.random() * 12).toFixed(1) + "s");
-      m.style.setProperty("--delay", (-Math.random() * 20).toFixed(1) + "s");
-      m.style.setProperty("--s", (1.5 + Math.random() * 2.5).toFixed(1) + "px");
-    }
+    this.caseEl = kase;
+    const shown = this.fmt === "all" ? books : books.filter((b) => b.format === this.fmt);
     if (!books.length) {
       const e = kase.createDiv({ cls: "acl-empty" });
       e.createDiv({ cls: "acl-empty-t", text: this.L("Полки ждут первую книгу", "The shelves are waiting for a first book") });
       e.createDiv({
         cls: "acl-empty-s",
         text: this.L(
-          "Книга — это заметка в папке «Книги», с тегом #книга или со свойством type: book. Добавьте первую кнопкой «+ Книга».",
-          "A book is a note in a Books folder, with a #book tag, or with type: book. Add your first one with “Add a book”."
+          "Книга — это заметка в папке «Книги», с тегом #книга или со свойством type: book. Файлы EPUB, FB2, PDF, DJVU и аудиокниги в папке «Книги» тоже встают на полку.",
+          "A book is a note in a Books folder, with a #book tag, or with type: book. EPUB, FB2, PDF, DJVU files and audiobooks in a Books folder stand on the shelf too."
         ),
       });
       return;
     }
-    ACL_GROUPS.forEach((g) => {
-      const list = books.filter((b) => b.status === g.id);
-      if (!list.length && g.id === "dnf") return;
-      const shelf = kase.createDiv({ cls: "acl-shelf is-" + g.id });
-      const plaque = shelf.createDiv({ cls: "acl-plaque" });
-      plaque.createSpan({ text: this.L(g.ru, g.en) });
-      plaque.createSpan({ cls: "acl-plaque-n", text: String(list.length) });
-      const row = shelf.createDiv({ cls: "acl-row" });
-      if (!list.length) {
-        row.addClass("is-empty");
-        row.createDiv({
-          cls: "acl-row-empty",
-          text: g.id === "reading" ? this.L("Откройте книгу с полки ниже и отметьте «Читаю»", "Open a book below and mark it “Reading”") : this.L("Пока пусто", "Empty for now"),
-        });
-      }
-      list.forEach((b, i) => (g.id === "reading" ? this.faceOut(row, b, i) : this.spine(row, b, i)));
-      shelf.createDiv({ cls: "acl-ledge" });
+    // how many units fit on one shelf: the unit is ~1px of shelf width
+    const inner = Math.max(520, (this.contentEl.clientWidth || 1200) - 190);
+    this._dk = 0;
+    ACL_GROUPS.forEach((g, gi) => {
+      const list = shown.filter((b) => b.status === g.id);
+      if (!list.length && (g.id === "dnf" || this.fmt !== "all")) return;
+      const sec = kase.createDiv({ cls: "acl-section is-" + g.id });
+      const items = this.arrange(list, g.id, gi);
+      const rows = [];
+      let row = [];
+      let w = 0;
+      items.forEach((it) => {
+        if (w + it.w > inner && row.length) {
+          rows.push(row);
+          row = [];
+          w = 0;
+        }
+        row.push(it);
+        w += it.w;
+      });
+      if (row.length || !rows.length) rows.push(row);
+      rows.forEach((r, ri) => {
+        const shelf = sec.createDiv({ cls: "acl-shelf" });
+        const niche = shelf.createDiv({ cls: "acl-niche" });
+        niche.createDiv({ cls: "acl-led" });
+        const rowEl = niche.createDiv({ cls: "acl-row" });
+        if (!r.length) {
+          rowEl.addClass("is-empty");
+          rowEl.createDiv({
+            cls: "acl-row-empty",
+            text: g.id === "reading" ? this.L("Откройте книгу с полки ниже и отметьте «Читаю»", "Open a book below and mark it “Reading”") : this.L("Пока пусто", "Empty for now"),
+          });
+        }
+        r.forEach((it, i) => this.placeItem(rowEl, it, i));
+        const board = shelf.createDiv({ cls: "acl-board" });
+        if (ri === 0) {
+          const plaque = board.createDiv({ cls: "acl-plaque" });
+          plaque.createSpan({ text: this.L(g.ru, g.en) });
+          plaque.createSpan({ cls: "acl-plaque-n", text: String(list.length) });
+        }
+      });
     });
+    kase.scrollTop = keepScroll;
+  }
+  // books, little stacks lying flat and objects, in a calm order that stays the same between visits
+  arrange(list, gid, gi) {
+    const items = [];
+    const decor = ["vase", "plant", "frame", "candle", "globe", "clock", "stone", "bowl", "sprig", "bookend"];
+    let k = 0;
+    list.forEach((b, i) => {
+      if (gid === "reading") {
+        items.push({ kind: "face", b, w: 156 });
+        return;
+      }
+      const wid = b.format === "audio" ? 30 : b.pages ? Math.max(22, Math.min(52, 16 + b.pages / 14)) : 22 + ((b.h >> 7) % 22);
+      items.push({ kind: "spine", b, w: Math.round(wid) + 4, wid: Math.round(wid) });
+      // every 7–11 books a small object, chosen by the books around it
+      k++;
+      if (k >= 7 + ((b.h >> 3) % 5) && i < list.length - 1) {
+        k = 0;
+        const d = decor[this._dk++ % decor.length];
+        items.push({ kind: "decor", d, w: d === "frame" ? 96 : d === "globe" ? 78 : d === "bookend" ? 34 : 66, h: b.h });
+      }
+    });
+    if (gid !== "reading" && list.length > 3) items.push({ kind: "decor", d: decor[this._dk++ % decor.length], w: 74, h: gi * 977 + list.length });
+    if (gid === "reading" && list.length < 3) items.push({ kind: "decor", d: "plant", w: 80, h: 3 }, { kind: "decor", d: "candle", w: 60, h: 7 });
+    return items;
+  }
+  placeItem(rowEl, it, i) {
+    if (it.kind === "face") return this.faceOut(rowEl, it.b, i);
+    if (it.kind === "spine") return this.spine(rowEl, it.b, i, it.wid);
+    const el = rowEl.createDiv({ cls: "acl-decor d-" + it.d });
+    el.style.setProperty("--i", String(i));
+    el.style.width = it.w + "px";
+    el.innerHTML = ACL_DECOR[it.d] || "";
+  }
+  faceOut(row, b, i) {
+    const el = row.createDiv({ cls: "acl-face fmt-" + b.format });
+    el.style.setProperty("--i", String(i));
+    const cover = el.createDiv({ cls: "acl-cover" });
+    this.coverInto(cover, b);
+    cover.createDiv({ cls: "acl-sheen" });
+    if (b.format !== "paper") el.createDiv({ cls: "acl-fmt-tag", text: b.format === "audio" ? "🎧" : (b.ext || "e-book").toUpperCase() });
+    if (b.pages) {
+      const pr = el.createDiv({ cls: "acl-ribbon" });
+      const f = pr.createDiv({ cls: "acl-ribbon-fill" });
+      f.style.width = Math.round(Math.min(1, b.progress / b.pages) * 100) + "%";
+      el.setAttr("aria-label", b.title + " · " + Math.round(Math.min(1, b.progress / b.pages) * 100) + "%");
+    } else el.setAttr("aria-label", b.title);
+    el.onclick = () => this.openBook(b, cover);
+  }
+  spine(row, b, i, wid) {
+    const el = row.createDiv({ cls: "acl-spine band-" + (b.h % 4) + " fmt-" + b.format });
+    const hgt = b.format === "audio" ? 150 : 148 + ((b.h >> 3) % 44);
+    el.style.setProperty("--hgt", hgt + "px");
+    el.style.setProperty("--wid", (wid || 28) + "px");
+    el.style.setProperty("--c", b.color);
+    el.style.setProperty("--ink", acbInk(b.color));
+    el.style.setProperty("--i", String(i));
+    if (b.status === "dnf" || (b.h % 17 === 0 && b.status !== "reading")) el.addClass("is-lean");
+    const t = el.createDiv({ cls: "acl-spine-title", text: b.title });
+    t.style.fontFamily = b.font;
+    if (b.author) el.createDiv({ cls: "acl-spine-author", text: b.author.split(",")[0].trim().split(/\s+/).pop() });
+    if (b.rating) el.createDiv({ cls: "acl-spine-stars", text: "★".repeat(Math.round(b.rating)) });
+    if (b.format === "audio") el.createDiv({ cls: "acl-spine-fmt", text: "🎧" });
+    else if (b.format === "ebook") el.createDiv({ cls: "acl-spine-fmt is-e", text: (b.ext || "e").toUpperCase() });
+    el.setAttr("aria-label", b.title + (b.author ? " — " + b.author : ""));
+    el.onclick = () => this.openBook(b, el);
   }
   coverInto(el, b) {
     el.style.setProperty("--c", b.color);
@@ -34474,37 +34663,6 @@ class AcLibModal extends Modal {
     const tt = el.createDiv({ cls: "acl-gen-title", text: b.title });
     tt.style.fontFamily = b.font;
     if (b.author) el.createDiv({ cls: "acl-gen-author", text: b.author });
-  }
-  faceOut(row, b, i) {
-    const el = row.createDiv({ cls: "acl-face" });
-    el.style.setProperty("--i", String(i));
-    const cover = el.createDiv({ cls: "acl-cover" });
-    this.coverInto(cover, b);
-    cover.createDiv({ cls: "acl-sheen" });
-    if (b.pages) {
-      const pr = el.createDiv({ cls: "acl-ribbon" });
-      const f = pr.createDiv({ cls: "acl-ribbon-fill" });
-      f.style.width = Math.round(Math.min(1, b.progress / b.pages) * 100) + "%";
-      el.setAttr("aria-label", b.title + " · " + Math.round(Math.min(1, b.progress / b.pages) * 100) + "%");
-    } else el.setAttr("aria-label", b.title);
-    el.onclick = () => this.openBook(b, cover);
-  }
-  spine(row, b, i) {
-    const el = row.createDiv({ cls: "acl-spine band-" + (b.h % 4) });
-    const hgt = 150 + ((b.h >> 3) % 46);
-    const wid = b.pages ? Math.max(24, Math.min(54, 18 + b.pages / 14)) : 26 + ((b.h >> 7) % 20);
-    el.style.setProperty("--hgt", hgt + "px");
-    el.style.setProperty("--wid", Math.round(wid) + "px");
-    el.style.setProperty("--c", b.color);
-    el.style.setProperty("--ink", acbInk(b.color));
-    el.style.setProperty("--i", String(i));
-    if (b.status === "dnf") el.addClass("is-lean");
-    const t = el.createDiv({ cls: "acl-spine-title", text: b.title });
-    t.style.fontFamily = b.font;
-    if (b.author) el.createDiv({ cls: "acl-spine-author", text: b.author.split(/\s+/).pop() });
-    if (b.rating) el.createDiv({ cls: "acl-spine-stars", text: "★".repeat(Math.round(b.rating)) });
-    el.setAttr("aria-label", b.title + (b.author ? " — " + b.author : ""));
-    el.onclick = () => this.openBook(b, el);
   }
   addBook() {
     const p = this.plugin;
@@ -34545,9 +34703,9 @@ class AcLibModal extends Modal {
     setTimeout(() => title.focus(), 50);
   }
 
-  // ---------- the flight from the shelf ----------
+  // ---------- the flight from the shelf, and the book in your hands (5.57) ----------
   async openBook(b, fromEl) {
-    if (this.reader || this.busy) return;
+    if (this.reader || this.busy || this.stage) return;
     this.busy = true;
     const r = fromEl.getBoundingClientRect();
     const box = this.contentEl.getBoundingClientRect();
@@ -34555,11 +34713,9 @@ class AcLibModal extends Modal {
     const fly = this.contentEl.createDiv({ cls: "acl-fly" });
     const cover = fly.createDiv({ cls: "acl-fly-cover" });
     this.coverInto(cover, b);
-    const sp = fly.createDiv({ cls: "acl-fly-spine" });
-    sp.style.setProperty("--c", b.color);
     fly.style.width = size.w + "px";
     fly.style.height = size.h + "px";
-    const cx = box.left + box.width / 2 + size.w / 2;
+    const cx = box.left + box.width / 2;
     const cy = box.top + box.height / 2;
     const sx = r.width / size.w;
     const sy = r.height / size.h;
@@ -34569,18 +34725,148 @@ class AcLibModal extends Modal {
     const dx = r.left + r.width / 2 - cx;
     const dy = r.top + r.height / 2 - cy;
     fromEl.addClass("is-out");
+    this.plugin.aclRustle();
     const a = fly.animate(
       [
         { transform: `translate(${dx}px, ${dy}px) scale(${fromSpine ? sy : sx}, ${sy}) rotateY(${fromSpine ? 90 : 0}deg)`, offset: 0 },
-        { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 40}px) scale(${Math.max(sx, 0.5)}, ${Math.max(sy, 0.5)}) rotateY(${fromSpine ? 40 : 8}deg) rotateZ(-3deg)`, offset: 0.45 },
-        { transform: "translate(0, 0) scale(1, 1) rotateY(0deg) rotateZ(0deg)", offset: 1 },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 50}px) scale(${Math.max(sx, 0.5)}, ${Math.max(sy, 0.5)}) rotateY(${fromSpine ? 50 : 10}deg) rotateZ(-4deg)`, offset: 0.45 },
+        { transform: "translate(0, 0) scale(1, 1) rotateY(-18deg) rotateX(6deg)", offset: 1 },
       ],
-      { duration: 820, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }
+      { duration: 860, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }
     );
     this.shelfView.addClass("is-dim");
     await a.finished.catch(() => {});
-    await this.openReader(b, fly);
-    fromEl.removeClass("is-out");
+    this.showStage(b, fly, fromEl);
+    this.busy = false;
+  }
+  // a closed book in 3D: drag to turn it and look at the cover, the spine and the back
+  showStage(b, fly, fromEl) {
+    const size = this.pageSize();
+    const st = this.contentEl.createDiv({ cls: "acl-stage" });
+    this.stage = st;
+    this.stageFrom = fromEl;
+    const top = st.createDiv({ cls: "acl-rtop" });
+    const back = top.createEl("button", { cls: "acl-btn", text: "← " + this.L("На полку", "Back to the shelf") });
+    back.onclick = () => this.closeStage();
+    const scene = st.createDiv({ cls: "acl-scene" });
+    const depth = Math.round(Math.max(18, Math.min(64, 16 + (b.pages || 260) / 11)) * (size.w / 330));
+    const obj = scene.createDiv({ cls: "acl-obj fmt-" + b.format });
+    obj.style.setProperty("--w", size.w + "px");
+    obj.style.setProperty("--h", size.h + "px");
+    obj.style.setProperty("--d", depth + "px");
+    obj.style.setProperty("--c", b.color);
+    obj.style.setProperty("--ink", acbInk(b.color));
+    const front = obj.createDiv({ cls: "acl-f acl-f-front" });
+    this.coverInto(front, b);
+    front.createDiv({ cls: "acl-sheen" });
+    const backF = obj.createDiv({ cls: "acl-f acl-f-back" });
+    backF.createDiv({ cls: "acl-bk-title", text: b.title });
+    if (b.author) backF.createDiv({ cls: "acl-bk-author", text: b.author });
+    if (b.rating) backF.createDiv({ cls: "acl-bk-stars", text: "★".repeat(Math.round(b.rating)) + "☆".repeat(5 - Math.round(b.rating)) });
+    const blurb = backF.createDiv({ cls: "acl-bk-blurb" });
+    this.noteMarkdown(b).then((md) => {
+      const txt = md.replace(/^>\s?/gm, "").replace(/[#*_`>\[\]]/g, "").replace(/\n+/g, " ").trim();
+      blurb.setText(txt ? (txt.length > 320 ? txt.slice(0, 320).replace(/\s+\S*$/, "") + "…" : txt) : this.L("Здесь появятся ваши мысли об этой книге.", "Your thoughts on this book will show here."));
+    });
+    const fmtName = b.format === "audio" ? this.L("Аудиокнига", "Audiobook") : b.format === "ebook" ? (b.ext ? b.ext.toUpperCase() : this.L("Электронная книга", "E-book")) : this.L("Бумажная книга", "Paper book");
+    backF.createDiv({ cls: "acl-bk-meta", text: fmtName + (b.pages ? " · " + b.pages + this.L(" стр.", " pages") : "") });
+    const spine = obj.createDiv({ cls: "acl-f acl-f-spine" });
+    const sp = spine.createDiv({ cls: "acl-f-spine-t", text: b.title });
+    sp.style.fontFamily = b.font;
+    obj.createDiv({ cls: "acl-f acl-f-edge" });
+    obj.createDiv({ cls: "acl-f acl-f-top" });
+    obj.createDiv({ cls: "acl-f acl-f-bottom" });
+    const hint = st.createDiv({ cls: "acl-hint", text: this.L("Потяните, чтобы повернуть книгу · Клик — открыть", "Drag to turn the book · Click to open") });
+    const openB = st.createDiv({ cls: "acl-stage-acts" }).createEl("button", { cls: "acl-btn is-main", text: this.L("Открыть книгу", "Open the book") });
+    openB.onclick = () => this.openFromStage(b);
+    fly.remove();
+    // turning with the hand, with a little inertia, and a slow breath when left alone
+    let ry = -18;
+    let rx = 6;
+    let vy = 0;
+    let vx = 0;
+    let drag = null;
+    let alive = true;
+    let t0 = performance.now();
+    const tick = (now) => {
+      if (!alive || this.stage !== st) return;
+      if (!drag) {
+        ry += vy;
+        rx += vx;
+        vy *= 0.94;
+        vx *= 0.9;
+        if (Math.abs(vy) < 0.05 && Math.abs(vx) < 0.05) {
+          const k = (now - t0) / 1000;
+          ry += (Math.sin(k * 0.6) * 0.06);
+          rx += (6 + Math.sin(k * 0.8) * 2 - rx) * 0.02;
+        }
+      }
+      rx = Math.max(-35, Math.min(35, rx));
+      obj.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    scene.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, moved: 0, lx: e.clientX, ly: e.clientY };
+      scene.setPointerCapture(e.pointerId);
+      st.addClass("is-grab");
+    });
+    scene.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const ddx = e.clientX - drag.lx;
+      const ddy = e.clientY - drag.ly;
+      drag.lx = e.clientX;
+      drag.ly = e.clientY;
+      drag.moved += Math.abs(ddx) + Math.abs(ddy);
+      ry += ddx * 0.45;
+      rx -= ddy * 0.3;
+      vy = ddx * 0.45;
+      vx = -ddy * 0.3;
+    });
+    const up = () => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      t0 = performance.now();
+      st.removeClass("is-grab");
+      if (d.moved < 6) this.openFromStage(b);
+      else hint.addClass("is-gone");
+    };
+    scene.addEventListener("pointerup", up);
+    scene.addEventListener("pointercancel", up);
+    this.stageStop = () => (alive = false);
+    this.stageObj = obj;
+    this.stageAngles = () => ({ rx, ry });
+  }
+  async closeStage() {
+    const st = this.stage;
+    if (!st) return;
+    this.stage = null;
+    if (this.stageStop) this.stageStop();
+    st.addClass("is-out");
+    this.shelfView.removeClass("is-dim");
+    if (this.stageFrom) this.stageFrom.removeClass("is-out");
+    await new Promise((r) => setTimeout(r, 320));
+    st.remove();
+  }
+  // from the hands to the table: the book turns to face you, slides to the right page and opens
+  async openFromStage(b) {
+    const st = this.stage;
+    if (!st || this.busy) return;
+    this.busy = true;
+    const obj = this.stageObj;
+    const { rx, ry } = this.stageAngles();
+    if (this.stageStop) this.stageStop();
+    const turns = Math.round(ry / 360) * 360;
+    const size = this.pageSize();
+    st.addClass("is-opening");
+    const a = obj.animate([{ transform: `rotateX(${rx}deg) rotateY(${ry}deg)` }, { transform: `translateX(${size.w / 2}px) rotateX(0deg) rotateY(${turns}deg)` }], { duration: 560, easing: "cubic-bezier(.3,.7,.2,1)", fill: "forwards" });
+    await a.finished.catch(() => {});
+    this.stage = null;
+    await this.openReader(b, null);
+    st.remove();
+    if (this.stageFrom) this.stageFrom.removeClass("is-out");
     this.busy = false;
   }
   pageSize() {
@@ -34624,7 +34910,7 @@ class AcLibModal extends Modal {
     backFace.style.setProperty("--c", b.color);
     this.fillEndpaper(backFace);
     this.renderSpread();
-    fly.remove();
+    if (fly) fly.remove();
     rd.addClass("is-in");
     await new Promise((r) => setTimeout(r, 260));
     this.plugin.aclRustle();
@@ -34651,6 +34937,7 @@ class AcLibModal extends Modal {
     this.renderShelves();
   }
   async noteMarkdown(b) {
+    if (b.isFile) return "";
     const strip = (t) => t.replace(/^---\n[\s\S]*?\n---\n?/, "");
     let md = strip(await this.app.vault.cachedRead(b.file));
     md = md.replace(new RegExp("^\\s*#\\s+" + b.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\n"), "");
@@ -34758,6 +35045,7 @@ class AcLibModal extends Modal {
     const inner = el.createDiv({ cls: "acl-page-in" });
     if (pg.kind === "title") this.drawTitle(inner);
     else if (pg.kind === "text") inner.innerHTML = pg.html;
+    else if (pg.kind === "empty" && b.isFile) this.drawFilePage(inner);
     else if (pg.kind === "empty") {
       inner.createDiv({ cls: "acl-quiet", text: this.L("У этой книги пока нет страниц.", "This book has no pages yet.") });
       inner.createDiv({ cls: "acl-quiet-s", text: this.L("Ваши мысли, цитаты и конспект в заметке станут страницами.", "Your thoughts, quotes and notes in its note become its pages.") });
@@ -34780,6 +35068,38 @@ class AcLibModal extends Modal {
       })
     );
   }
+  // 5.57: a book file: listen to an audiobook right here, open a PDF in Obsidian, other e-books in your reader app
+  drawFilePage(inner) {
+    const b = this.book;
+    inner.addClass("acl-filepage");
+    const res = this.app.vault.getResourcePath(b.file);
+    inner.createDiv({ cls: "acl-file-ic", text: b.format === "audio" ? "🎧" : "📖" });
+    inner.createDiv({ cls: "acl-quiet", text: b.format === "audio" ? this.L("Аудиокнига", "Audiobook") : (b.ext || "").toUpperCase() });
+    inner.createDiv({ cls: "acl-quiet-s", text: b.file.name });
+    if (b.format === "audio") {
+      const au = inner.createEl("audio", { attr: { controls: "", preload: "metadata", src: res } });
+      au.addClass("acl-audio");
+      const key = "aclAudioPos:" + b.file.path;
+      const pos = Number(window.localStorage.getItem(key)) || 0;
+      au.addEventListener("loadedmetadata", () => {
+        if (pos && pos < au.duration - 5) au.currentTime = pos;
+      });
+      au.addEventListener("timeupdate", () => {
+        try {
+          window.localStorage.setItem(key, String(Math.floor(au.currentTime)));
+        } catch (e) {}
+      });
+      inner.createDiv({ cls: "acl-quiet-s", text: this.L("Место, где вы остановились, запоминается.", "It remembers where you stopped.") });
+      return;
+    }
+    const open = inner.createEl("button", { cls: "acl-btn", text: b.ext === "pdf" ? this.L("Открыть в Obsidian", "Open in Obsidian") : this.L("Открыть в программе для чтения", "Open in your reader app") });
+    open.onclick = async () => {
+      if (b.ext === "pdf") {
+        this.close();
+        await this.app.workspace.getLeaf("tab").openFile(b.file);
+      } else this.app.openWithDefaultApp(b.file.path);
+    };
+  }
   drawTitle(inner) {
     const b = this.book;
     inner.addClass("acl-titlepage");
@@ -34801,6 +35121,20 @@ class AcLibModal extends Modal {
         this.renderSpread();
       };
     });
+    if (!b.isFile) {
+      const fm = inner.createDiv({ cls: "acl-tp-status is-fmt" });
+      [
+        ["paper", this.L("📕 Бумага", "📕 Paper")],
+        ["ebook", this.L("📱 Электронная", "📱 E-book")],
+        ["audio", this.L("🎧 Аудио", "🎧 Audio")],
+      ].forEach(([id, l]) => {
+        const c = fm.createEl("button", { cls: "acl-chip" + (b.format === id ? " is-on" : ""), text: l });
+        c.onclick = async () => {
+          await this.plugin.aclSet(b, { format: id });
+          this.renderSpread();
+        };
+      });
+    }
     const stars = inner.createDiv({ cls: "acl-tp-stars" });
     for (let i = 1; i <= 5; i++) {
       const s = stars.createSpan({ cls: "acl-star" + (i <= b.rating ? " is-on" : ""), text: "★" });

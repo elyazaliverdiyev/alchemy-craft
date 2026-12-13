@@ -29,6 +29,20 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.57.0
+
+**The library becomes a lit living-room wall unit, holds every format, and lets you turn a book in your hands.**
+- **A lit oak bookcase.** Light oak shelves, each with a warm LED strip that floods the back panel. Brass plaques name the shelves. Small objects live between the books: a woven vase, a plant, a framed picture, a candle with a flickering flame, a globe, a clock, stacked stones, a brass bowl, dried flowers, a bookend. A few books lean against their neighbours.
+- **Many books, many shelves.** A section that does not fit on one shelf continues on the next, laid out to the width of the window.
+- **Every format.**
+  - A book can be paper, an e-book or an audiobook (`format:` in the note, or one click on the title page).
+  - EPUB, FB2, MOBI, AZW3, PDF and DJVU files and MP3 or M4B audiobooks in a Books folder stand on the shelf too. Their status, rating and progress are kept in the plugin's settings.
+  - E-book spines are glossy and show their format. Audiobooks sit in a rounded case with headphones.
+  - You can listen to an audiobook right in the library, and it remembers where you stopped. PDFs open in Obsidian; other e-books open in your reading app.
+  - A filter in the header shows all books, only paper, only e-books or only audio.
+- **Turn the book in your hands.** A book you pick flies off the shelf and stays closed in 3D, with its cover, spine, page edges and back. The back shows the title, author, stars, the first lines of your note and the format. Drag to turn it, let go and it keeps turning a little. Click or press "Open the book" and it turns to face you, slides onto the table and opens.
+- **Fixed:** a thin light strip at the left edge of the bookcase flickered. The heavy animated lamp layer that caused it is gone.
+
 ## What's new in 5.56.0
 
 **The library (Pro): a real bookcase, and books that turn like paper.**
