@@ -34547,7 +34547,8 @@ class AcLibModal extends Modal {
       const list = shown.filter((b) => b.status === g.id);
       if (!list.length && (g.id === "dnf" || this.fmt !== "all")) return;
       const sec = kase.createDiv({ cls: "acl-section is-" + g.id });
-      const items = this.arrange(list, g.id, gi);
+      sec.dataset.gid = g.id;
+      const items = this.arrangeOrdered(list, g.id, gi);
       const rows = [];
       let row = [];
       let w = 0;
@@ -34573,7 +34574,11 @@ class AcLibModal extends Modal {
             text: g.id === "reading" ? this.L("Откройте книгу с полки ниже и отметьте «Читаю»", "Open a book below and mark it “Reading”") : this.L("Пока пусто", "Empty for now"),
           });
         }
-        r.forEach((it, i) => this.placeItem(rowEl, it, i));
+        r.forEach((it, i) => {
+          this.placeItem(rowEl, it, i);
+          const el = rowEl.lastElementChild;
+          if (el) this.wireItem(el, it, g.id);
+        });
         const board = shelf.createDiv({ cls: "acl-board" });
         if (ri === 0) {
           const plaque = board.createDiv({ cls: "acl-plaque" });
@@ -34629,7 +34634,7 @@ class AcLibModal extends Modal {
       f.style.width = Math.round(Math.min(1, b.progress / b.pages) * 100) + "%";
       el.setAttr("aria-label", b.title + " · " + Math.round(Math.min(1, b.progress / b.pages) * 100) + "%");
     } else el.setAttr("aria-label", b.title);
-    el.onclick = () => this.openBook(b, cover);
+    el.onclick = () => (this.justDragged && Date.now() - this.justDragged < 450 ? null : this.openBook(b, cover));
   }
   spine(row, b, i, wid) {
     const el = row.createDiv({ cls: "acl-spine band-" + (b.h % 4) + " fmt-" + b.format });
@@ -34647,7 +34652,7 @@ class AcLibModal extends Modal {
     if (b.format === "audio") el.createDiv({ cls: "acl-spine-fmt", text: "🎧" });
     else if (b.format === "ebook") el.createDiv({ cls: "acl-spine-fmt is-e", text: (b.ext || "e").toUpperCase() });
     el.setAttr("aria-label", b.title + (b.author ? " — " + b.author : ""));
-    el.onclick = () => this.openBook(b, el);
+    el.onclick = () => (this.justDragged && Date.now() - this.justDragged < 450 ? null : this.openBook(b, el));
   }
   coverInto(el, b) {
     el.style.setProperty("--c", b.color);
@@ -34808,7 +34813,7 @@ class AcLibModal extends Modal {
     requestAnimationFrame(tick);
     scene.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      drag = { x: e.clientX, y: e.clientY, moved: 0, lx: e.clientX, ly: e.clientY };
+      drag = { x: e.clientX, y: e.clientY, moved: 0, lx: e.clientX, ly: e.clientY, onObj: !!e.target.closest(".acl-obj") };
       scene.setPointerCapture(e.pointerId);
       st.addClass("is-grab");
     });
@@ -34830,7 +34835,8 @@ class AcLibModal extends Modal {
       drag = null;
       t0 = performance.now();
       st.removeClass("is-grab");
-      if (d.moved < 6) this.openFromStage(b);
+      if (d.moved < 6 && d.onObj) this.openFromStage(b);
+      else if (d.moved < 6) this.closeStage();
       else hint.addClass("is-gone");
     };
     scene.addEventListener("pointerup", up);
@@ -34956,8 +34962,9 @@ class AcLibModal extends Modal {
   async paginate(b, size) {
     const md = await this.noteMarkdown(b);
     const pages = [{ kind: "title" }];
+    if (b.isFile) pages.push({ kind: "empty" });
     if (!md) {
-      pages.push({ kind: "empty" });
+      if (!b.isFile) pages.push({ kind: "empty" });
       return pages;
     }
     const meas = this.contentEl.createDiv({ cls: "acl-measure" });
@@ -35332,6 +35339,562 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+// =========================================================================
+// 5.58: A LIVING LIBRARY. Books are carried by hand: pick one up and it swings with your movement, the
+// neighbours step aside to make room, it lands with a small bounce and a puff of dust. Drop it on another
+// shelf and its status changes. The order you make is kept. "Arrange" lets you add, move and remove the
+// objects between the books. Rest the pointer on a book and it slides out while a copy of it turns slowly
+// in the air above, showing every side. A click beside an open book puts it away. In an open book,
+// "Note" writes a thought or a quote with its page straight into the book's note.
+// =========================================================================
+const ACL_DECOR_W = { vase: 66, plant: 80, frame: 96, candle: 54, globe: 78, clock: 64, stone: 62, bowl: 70, sprig: 62, bookend: 38 };
+const ACL_DECOR_NAMES = {
+  vase: ["Ваза", "Vase"], plant: ["Растение", "Plant"], frame: ["Рамка", "Frame"], candle: ["Свеча", "Candle"], globe: ["Глобус", "Globe"],
+  clock: ["Часы", "Clock"], stone: ["Камни", "Stones"], bowl: ["Чаша", "Bowl"], sprig: ["Сухоцвет", "Dried flowers"], bookend: ["Держатель", "Bookend"],
+};
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  aclLayout() {
+    if (!this.settings.libraryLayout || typeof this.settings.libraryLayout !== "object") this.settings.libraryLayout = {};
+    return this.settings.libraryLayout;
+  },
+  // the companion note of a book file, where its reading notes live
+  aclNotesPath(b) {
+    return b.file.path.replace(/\.[^./]+$/, "") + (this.isRuUi() ? " (заметки).md" : " (notes).md");
+  },
+});
+{
+  const _isBook = AlchemyFlowPlugin.prototype.aclIsBook;
+  AlchemyFlowPlugin.prototype.aclIsBook = function (file, fm) {
+    if (fm && fm["notes-for"]) return false;
+    return _isBook.call(this, file, fm);
+  };
+}
+
+Object.assign(AcLibModal.prototype, {
+  // books and objects in the order the reader made, new books at the end
+  arrangeOrdered(list, gid, gi) {
+    const auto = this.arrange(list, gid, gi);
+    auto.forEach((it, i) => {
+      if (it.kind === "decor") it.key = "auto:" + gid + ":" + i;
+      else it.key = it.b.file.path;
+    });
+    const sec = this.plugin.aclLayout()[gid];
+    if (!sec || !Array.isArray(sec.order)) return auto;
+    const byKey = new Map(auto.filter((it) => it.kind !== "decor").map((it) => [it.key, it]));
+    const out = [];
+    sec.order.forEach((k) => {
+      if (k.startsWith("d:")) {
+        const def = (sec.decor || {})[k];
+        if (def && ACL_DECOR[def.d]) out.push({ kind: "decor", d: def.d, w: ACL_DECOR_W[def.d] || 70, key: k });
+      } else if (byKey.has(k)) {
+        out.push(byKey.get(k));
+        byKey.delete(k);
+      }
+    });
+    byKey.forEach((it) => out.push(it));
+    return out;
+  },
+  wireItem(el, it, gid) {
+    el.dataset.key = it.key;
+    el.dataset.kind = it.kind;
+    if (it.kind === "decor") {
+      el.dataset.decor = it.d;
+      el.removeClass("is-static");
+      const x = el.createDiv({ cls: "acl-decor-x", text: "×" });
+      x.setAttr("aria-label", this.L("Убрать", "Remove"));
+      x.onpointerdown = (e) => e.stopPropagation();
+      x.onclick = async (e) => {
+        e.stopPropagation();
+        el.addClass("is-poof");
+        await new Promise((r) => setTimeout(r, 380));
+        const row = el.closest(".acl-row");
+        el.remove();
+        await this.saveSection(row ? row.closest(".acl-section") : null);
+        this.renderShelves();
+      };
+    }
+    el.addEventListener("pointerdown", (e) => this.dragStart(e, el, it));
+    if (it.kind !== "decor") {
+      el.addEventListener("pointerenter", () => this.peekSoon(it.b, el));
+      el.addEventListener("pointerleave", () => this.peekHide());
+    }
+  },
+  // collect the order of one section as it now stands in the page, and keep it
+  async saveSection(sectionEl, extraDefs) {
+    if (!sectionEl) return;
+    const gid = sectionEl.dataset.gid;
+    const layout = this.plugin.aclLayout();
+    const prev = layout[gid] || {};
+    const decor = Object.assign({}, prev.decor || {}, extraDefs || {});
+    const order = [];
+    const used = {};
+    sectionEl.querySelectorAll(".acl-row > [data-key]").forEach((n) => {
+      if (n.classList.contains("is-drag-origin")) return;
+      let k = n.dataset.key;
+      if (k.startsWith("auto:") || k === "new") {
+        const id = "d:" + Math.random().toString(36).slice(2, 9);
+        decor[id] = { d: n.dataset.decor };
+        k = id;
+      }
+      order.push(k);
+      if (k.startsWith("d:")) used[k] = decor[k];
+    });
+    layout[gid] = { order, decor: used };
+    await this.plugin.saveSettings();
+  },
+
+  // ---------- carrying a book or an object ----------
+  dragStart(e, el, it) {
+    if (e.button !== 0 || this.reader || this.stage || this.drag) return;
+    if (it.kind === "decor" && !this.arranging) return;
+    if (e.target.closest(".acl-decor-x")) return;
+    const d = { el, it, x0: e.clientX, y0: e.clientY, started: false, id: e.pointerId };
+    this.drag = d;
+    const move = (ev) => this.dragMove(ev);
+    const up = (ev) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      this.dragEnd(ev);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  },
+  dragBegin(ev) {
+    const d = this.drag;
+    d.started = true;
+    this.peekHide(true);
+    const r = d.el.getBoundingClientRect();
+    d.w = r.width;
+    d.h = r.height;
+    d.ox = ev.clientX - r.left;
+    d.oy = ev.clientY - r.top;
+    const g = d.el.cloneNode(true);
+    g.classList.add("acl-ghost");
+    g.classList.remove("is-peek", "is-out");
+    g.style.width = r.width + "px";
+    g.style.height = r.height + "px";
+    g.style.left = r.left + "px";
+    g.style.top = r.top + "px";
+    document.body.appendChild(g);
+    d.ghost = g;
+    d.ang = 0;
+    d.vx = 0;
+    d.lx = ev.clientX;
+    d.gx = r.left;
+    d.gy = r.top;
+    d.lift = 0;
+    if (!d.fromTray) {
+      d.el.classList.add("is-drag-origin");
+      d.ph = this.makePh(d.w);
+      d.el.parentElement.insertBefore(d.ph, d.el);
+      d.ph.style.width = d.w + "px";
+    }
+    this.contentEl.addClass("is-carrying");
+    this.plugin.aclRustle();
+    // the swing: the object hangs from the hand and sways with the movement, then settles
+    const tick = () => {
+      if (this.drag !== d || !d.ghost) return;
+      d.vx *= 0.82;
+      const target = Math.max(-28, Math.min(28, d.vx * 1.6));
+      d.ang += (target - d.ang) * 0.18;
+      d.lift += (1 - d.lift) * 0.2;
+      d.ghost.style.transform = `translate(${d.gx - parseFloat(d.ghost.style.left)}px, ${d.gy - parseFloat(d.ghost.style.top) - 14 * d.lift}px) rotate(${d.ang}deg) scale(${1 + 0.06 * d.lift})`;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  },
+  makePh(w) {
+    const ph = createDiv({ cls: "acl-ph" });
+    ph.style.width = "0px";
+    ph.dataset.w = String(w);
+    return ph;
+  },
+  dragMove(ev) {
+    const d = this.drag;
+    if (!d) return;
+    if (!d.started) {
+      if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 7) return;
+      this.dragBegin(ev);
+    }
+    d.vx += ev.clientX - d.lx;
+    d.lx = ev.clientX;
+    d.gx = ev.clientX - d.ox;
+    d.gy = ev.clientY - d.oy;
+    // where would it land: the row under the hand, between the two items around it
+    d.ghost.style.pointerEvents = "none";
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    const row = under && under.closest(".acl-row");
+    const tray = under && under.closest(".acl-tray");
+    if (this.trayEl) this.trayEl.toggleClass("is-bin", !!tray && d.it.kind === "decor" && !d.fromTray);
+    if (!row) {
+      d.overRow = null;
+      return;
+    }
+    d.overRow = row;
+    const kids = [...row.children].filter((n) => n.dataset && n.dataset.key && !n.classList.contains("is-drag-origin"));
+    let before = null;
+    for (const k of kids) {
+      const rr = k.getBoundingClientRect();
+      if (ev.clientX < rr.left + rr.width / 2) {
+        before = k;
+        break;
+      }
+    }
+    if (d.ph && d.ph.parentElement === row && d.ph.nextElementSibling === (before || null) && (before || !d.ph.nextElementSibling || d.ph.nextElementSibling.classList.contains("acl-row-empty"))) return;
+    if (d.ph && d.ph.parentElement === row && before && d.ph.nextElementSibling === before) return;
+    // the gap closes where it was and opens where it is going: the neighbours slide
+    if (d.ph) {
+      const old = d.ph;
+      old.classList.add("is-closing");
+      old.style.width = "0px";
+      setTimeout(() => old.remove(), 260);
+    }
+    const ph = this.makePh(d.w);
+    if (before) row.insertBefore(ph, before);
+    else row.appendChild(ph);
+    requestAnimationFrame(() => (ph.style.width = d.w + "px"));
+    d.ph = ph;
+  },
+  async dragEnd(ev) {
+    const d = this.drag;
+    if (!d) return;
+    if (!d.started) {
+      this.drag = null;
+      return;
+    }
+    this.justDragged = Date.now();
+    const g = d.ghost;
+    const ph = d.ph && d.ph.isConnected && !d.ph.classList.contains("is-closing") ? d.ph : null;
+    const onBin = this.trayEl && this.trayEl.classList.contains("is-bin");
+    if (this.trayEl) this.trayEl.removeClass("is-bin");
+    const finish = () => {
+      g.remove();
+      this.contentEl.removeClass("is-carrying");
+      this.drag = null;
+    };
+    if (onBin && d.it.kind === "decor") {
+      g.classList.add("is-poof");
+      await new Promise((r) => setTimeout(r, 380));
+      finish();
+      const sec = d.el.closest(".acl-section");
+      d.el.remove();
+      if (ph) ph.remove();
+      await this.saveSection(sec);
+      this.renderShelves();
+      return;
+    }
+    if (!ph || !d.overRow) {
+      // nowhere to land: it floats back to where it came from
+      if (d.fromTray) {
+        g.classList.add("is-poof");
+        await new Promise((r) => setTimeout(r, 300));
+      } else {
+        const r = d.el.getBoundingClientRect();
+        if (ph) ph.remove();
+        d.el.classList.remove("is-drag-origin");
+        await g.animate([{ transform: g.style.transform }, { transform: `translate(${r.left - parseFloat(g.style.left)}px, ${r.top - parseFloat(g.style.top)}px)` }], { duration: 320, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" }).finished.catch(() => {});
+      }
+      if (d.ph && d.ph.isConnected) d.ph.remove();
+      finish();
+      return;
+    }
+    // settle into the gap
+    const r = ph.getBoundingClientRect();
+    const tx = r.left - parseFloat(g.style.left);
+    const ty = r.bottom - d.h - parseFloat(g.style.top);
+    await g.animate([{ transform: g.style.transform }, { transform: `translate(${tx}px, ${ty}px) rotate(0deg) scale(1)` }], { duration: 260, easing: "cubic-bezier(.3,.8,.3,1)", fill: "forwards" }).finished.catch(() => {});
+    const toSec = ph.closest(".acl-section");
+    const fromSec = d.fromTray ? null : d.el.closest(".acl-section");
+    // the dragged item takes the place of the gap
+    let key = d.it.key;
+    const extra = {};
+    if (d.fromTray) {
+      key = "d:" + Math.random().toString(36).slice(2, 9);
+      extra[key] = { d: d.it.d };
+    }
+    const mark = createDiv();
+    mark.dataset.key = key;
+    if (d.it.kind === "decor") mark.dataset.decor = d.it.d;
+    ph.replaceWith(mark);
+    if (!d.fromTray) d.el.remove();
+    await this.saveSection(toSec, extra);
+    if (fromSec && fromSec !== toSec) await this.saveSection(fromSec);
+    // dropped on another shelf: the book's status follows the shelf
+    if (d.it.kind !== "decor" && toSec && toSec.dataset.gid !== d.it.b.status) {
+      await this.plugin.aclSet(d.it.b, { status: toSec.dataset.gid });
+      new Notice((this.plugin.isRuUi() ? "«" + d.it.b.title + "» — " : "“" + d.it.b.title + "” — ") + (ACL_GROUPS.find((x) => x.id === toSec.dataset.gid) || {})[this.plugin.isRuUi() ? "ru" : "en"]);
+    }
+    finish();
+    this.renderShelves();
+    const landed = this.caseEl && this.caseEl.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    if (landed) {
+      landed.addClass("is-landed");
+      this.puff(landed);
+      setTimeout(() => landed.removeClass("is-landed"), 700);
+    }
+  },
+  // a little dust when something is set down
+  puff(el) {
+    const host = el.closest(".acl-niche");
+    if (!host) return;
+    const hr = host.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    for (let i = 0; i < 10; i++) {
+      const p = host.createDiv({ cls: "acl-puff" });
+      const side = i % 2 ? 1 : -1;
+      p.style.left = r.left - hr.left + r.width / 2 + side * (r.width / 2) + "px";
+      p.style.top = r.bottom - hr.top - 4 + "px";
+      p.style.setProperty("--x", side * (14 + Math.random() * 30) + "px");
+      p.style.setProperty("--y", -(4 + Math.random() * 16) + "px");
+      p.style.setProperty("--s", (3 + Math.random() * 5).toFixed(1) + "px");
+      setTimeout(() => p.remove(), 900);
+    }
+  },
+
+  // ---------- arranging the objects ----------
+  renderTray() {
+    if (this.trayEl) this.trayEl.remove();
+    this.trayEl = null;
+    if (!this.arranging) return;
+    const t = this.shelfView.createDiv({ cls: "acl-tray" });
+    this.trayEl = t;
+    t.createDiv({ cls: "acl-tray-t", text: this.L("Перетащите предмет на полку. Чтобы убрать — нажмите × или бросьте сюда.", "Drag an object onto a shelf. To remove one, press × or drop it here.") });
+    const row = t.createDiv({ cls: "acl-tray-row" });
+    Object.keys(ACL_DECOR).forEach((dname) => {
+      const it = row.createDiv({ cls: "acl-tray-item d-" + dname });
+      it.innerHTML = ACL_DECOR[dname];
+      it.createDiv({ cls: "acl-tray-n", text: this.L(ACL_DECOR_NAMES[dname][0], ACL_DECOR_NAMES[dname][1]) });
+      it.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || this.drag) return;
+        const fake = { kind: "decor", d: dname, key: "new", w: ACL_DECOR_W[dname] };
+        this.dragStart(e, it, fake);
+        this.drag.fromTray = true;
+      });
+    });
+    const reset = t.createEl("button", { cls: "acl-btn", text: this.L("Расставить заново", "Start over") });
+    reset.onclick = async () => {
+      this.plugin.settings.libraryLayout = {};
+      await this.plugin.saveSettings();
+      this.renderShelves();
+    };
+  },
+
+  // ---------- a book seen from every side while you rest on it ----------
+  peekSoon(b, el) {
+    if (this.drag || this.reader || this.stage) return;
+    clearTimeout(this.peekT);
+    this.peekT = setTimeout(() => this.peekShow(b, el), 420);
+  },
+  peekHide(now) {
+    clearTimeout(this.peekT);
+    if (this.peekFrom) this.peekFrom.removeClass("is-peek");
+    this.peekFrom = null;
+    const p = this.peekEl;
+    this.peekEl = null;
+    if (!p) return;
+    if (now) return p.remove();
+    p.addClass("is-out");
+    setTimeout(() => p.remove(), 260);
+  },
+  peekShow(b, el) {
+    if (this.drag || this.reader || this.stage || !el.isConnected) return;
+    this.peekHide(true);
+    el.addClass("is-peek");
+    this.peekFrom = el;
+    const box = this.contentEl.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const w = 116;
+    const h = 170;
+    const p = this.contentEl.createDiv({ cls: "acl-peek" });
+    this.peekEl = p;
+    const left = Math.max(10, Math.min(box.width - w - 70, r.left - box.left + r.width / 2 - w / 2 - 30));
+    const above = r.top - box.top > h + 90;
+    p.style.left = left + "px";
+    p.style.top = (above ? r.top - box.top - h - 70 : r.bottom - box.top + 16) + "px";
+    const obj = p.createDiv({ cls: "acl-obj acl-mini fmt-" + b.format });
+    const depth = Math.round(Math.max(10, Math.min(34, 8 + (b.pages || 260) / 18)));
+    obj.style.setProperty("--w", w + "px");
+    obj.style.setProperty("--h", h + "px");
+    obj.style.setProperty("--d", depth + "px");
+    obj.style.setProperty("--c", b.color);
+    obj.style.setProperty("--ink", acbInk(b.color));
+    const front = obj.createDiv({ cls: "acl-f acl-f-front" });
+    this.coverInto(front, b);
+    const back = obj.createDiv({ cls: "acl-f acl-f-back" });
+    back.createDiv({ cls: "acl-bk-title", text: b.title });
+    if (b.author) back.createDiv({ cls: "acl-bk-author", text: b.author });
+    const spine = obj.createDiv({ cls: "acl-f acl-f-spine" });
+    spine.createDiv({ cls: "acl-f-spine-t", text: b.title });
+    obj.createDiv({ cls: "acl-f acl-f-edge" });
+    obj.createDiv({ cls: "acl-f acl-f-top" });
+    obj.createDiv({ cls: "acl-f acl-f-bottom" });
+    const cap = p.createDiv({ cls: "acl-peek-cap" });
+    cap.createDiv({ cls: "acl-peek-t", text: b.title });
+    const st = (ACL_GROUPS.find((x) => x.id === b.status) || {})[this.plugin.isRuUi() ? "ru" : "en"] || "";
+    cap.createDiv({ cls: "acl-peek-s", text: [b.author, st, b.rating ? "★".repeat(Math.round(b.rating)) : ""].filter(Boolean).join(" · ") });
+  },
+
+  // ---------- writing from inside a book ----------
+  addReaderTools() {
+    const rd = this.reader;
+    if (!rd) return;
+    const top = rd.querySelector(".acl-rtop");
+    const right = top.createDiv({ cls: "acl-rtop-r" });
+    const note = right.createEl("button", { cls: "acl-btn is-main", text: "✍ " + this.L("Записать", "Note") });
+    note.onclick = (e) => {
+      e.stopPropagation();
+      this.openCapture();
+    };
+    const linked = right.createEl("button", { cls: "acl-btn", text: "＋ " + this.L("Заметка о книге", "A note on this book") });
+    linked.onclick = (e) => {
+      e.stopPropagation();
+      this.newLinkedNote();
+    };
+    // the old "Open the note" button moves to the right group
+    const openB = [...top.querySelectorAll(":scope > button")].find((x) => x.textContent === this.L("Открыть заметку", "Open the note"));
+    if (openB) right.appendChild(openB);
+  },
+  openCapture() {
+    if (!this.reader || this.reader.querySelector(".acl-capture")) return;
+    const b = this.book;
+    const c = this.reader.createDiv({ cls: "acl-capture" });
+    c.onclick = (e) => e.stopPropagation();
+    c.createDiv({ cls: "acl-cap-t", text: this.L("Запись к книге", "A note for this book") });
+    let kind = "thought";
+    const kinds = c.createDiv({ cls: "acl-tp-status" });
+    const mk = (id, l) => {
+      const ch = kinds.createEl("button", { cls: "acl-chip" + (kind === id ? " is-on" : ""), text: l });
+      ch.onclick = () => {
+        kind = id;
+        kinds.querySelectorAll(".acl-chip").forEach((x) => x.removeClass("is-on"));
+        ch.addClass("is-on");
+      };
+    };
+    mk("thought", this.L("💭 Мысль", "💭 Thought"));
+    mk("quote", this.L("❝ Цитата", "❝ Quote"));
+    mk("todo", this.L("☐ Сделать", "☐ To do"));
+    const ta = c.createEl("textarea", { attr: { rows: "5", placeholder: this.L("Что зацепило в этой книге?", "What caught you in this book?") } });
+    const row = c.createDiv({ cls: "acl-cap-row" });
+    row.createSpan({ text: this.L("Страница", "Page") });
+    const pg = row.createEl("input", { type: "number", value: b.progress ? String(b.progress) : "" });
+    const save = row.createEl("button", { cls: "acl-btn is-main", text: this.L("Сохранить", "Save") });
+    const cancel = row.createEl("button", { cls: "acl-btn", text: this.L("Отмена", "Cancel") });
+    cancel.onclick = () => c.remove();
+    const doSave = async () => {
+      const text = ta.value.trim();
+      if (!text) return ta.focus();
+      save.disabled = true;
+      await this.appendBookNote(b, kind, text, Number(pg.value) || 0);
+      c.remove();
+      this.pages = await this.paginate(b, this.size);
+      this.spread = Math.max(0, Math.ceil((this.pages.length - 1) / 2) - (this.pages[this.pages.length - 1].kind === "end" && this.pages.length % 2 === 0 ? 0 : 0));
+      this.renderSpread();
+      new Notice(this.L("Записано в книгу", "Written into the book"));
+    };
+    save.onclick = doSave;
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) doSave();
+      e.stopPropagation();
+    });
+    setTimeout(() => ta.focus(), 30);
+  },
+  async appendBookNote(b, kind, text, page) {
+    const ru = this.plugin.isRuUi();
+    const d = new Date();
+    const date = String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear();
+    const where = (page ? (ru ? "с. " : "p. ") + page + ", " : "") + date;
+    let line;
+    if (kind === "quote") line = text.split("\n").map((l) => "> " + l).join("\n") + "\n> — " + where;
+    else if (kind === "todo") line = "- [ ] " + text.replace(/\n+/g, " ") + " *(" + where + ")*";
+    else line = "- " + text.replace(/\n+/g, " ") + " *(" + where + ")*";
+    const heading = ru ? "## Заметки при чтении" : "## Reading notes";
+    let file = b.file;
+    if (b.isFile) {
+      const path = this.plugin.aclNotesPath(b);
+      file = this.app.vault.getAbstractFileByPath(path);
+      if (!file) file = await this.app.vault.create(path, "---\nnotes-for: " + JSON.stringify(b.file.path) + "\n---\n\n# " + b.title + "\n");
+    }
+    await this.app.vault.process(file, (src) => {
+      let s = src.replace(/\s+$/, "");
+      if (s.indexOf(heading) === -1) s += "\n\n" + heading;
+      return s + "\n\n" + line + "\n";
+    });
+    if (page && page > (b.progress || 0)) await this.plugin.aclSet(b, { progress: page });
+  },
+  newLinkedNote() {
+    const b = this.book;
+    new AcShelfNameModal(this.app, this.L("Новая заметка о книге", "A new note on this book"), b.title + " — ", async (name) => {
+      const folder = b.file.parent ? b.file.parent.path : "";
+      const safe = name.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim();
+      let path = (folder && folder !== "/" ? folder + "/" : "") + safe + ".md";
+      let k = 2;
+      while (this.app.vault.getAbstractFileByPath(path)) path = path.replace(/( \d+)?\.md$/, " " + k++ + ".md");
+      const link = this.app.fileManager.generateMarkdownLink(b.file, path);
+      const f = await this.app.vault.create(path, "---\nnotes-for: " + JSON.stringify(b.file.path) + "\n---\n\n" + (this.plugin.isRuUi() ? "Книга: " : "Book: ") + link + "\n\n");
+      this.close();
+      await this.app.workspace.getLeaf("tab").openFile(f, { state: { mode: "source" } });
+    }).open();
+  },
+});
+
+// wire the new behaviour into the existing library methods
+{
+  const P = AcLibModal.prototype;
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    this.peekHide(true);
+    _render.apply(this, arguments);
+    const head = this.shelfView.querySelector(".acl-acts");
+    if (head) {
+      const ar = createEl("button", { cls: "acl-btn" + (this.arranging ? " is-on" : ""), text: "🪴 " + (this.arranging ? this.L("Готово", "Done") : this.L("Обустроить", "Arrange")) });
+      ar.onclick = () => {
+        this.arranging = !this.arranging;
+        this.renderShelves();
+      };
+      head.prepend(ar);
+    }
+    if (this.caseEl) this.caseEl.toggleClass("is-arranging", !!this.arranging);
+    this.renderTray();
+  };
+  const _openReader = P.openReader;
+  P.openReader = async function (b, fly) {
+    const pr = _openReader.apply(this, arguments);
+    // a click on the table beside the book puts it away
+    setTimeout(() => {
+      if (!this.reader) return;
+      this.addReaderTools();
+      this.reader.addEventListener("click", (e) => {
+        if (e.target === this.reader) this.closeBook();
+      });
+    }, 0);
+    return pr;
+  };
+  const _stage = P.showStage;
+  P.showStage = function (b, fly, fromEl) {
+    _stage.apply(this, arguments);
+    const st = this.stage;
+    if (!st) return;
+    // beside the book in your hands: put it back
+    st.addEventListener("pointerdown", (e) => {
+      st._downOnBook = !!e.target.closest(".acl-obj, button");
+    }, true);
+    st.addEventListener("click", (e) => {
+      if (!st._downOnBook && !e.target.closest(".acl-obj, button")) this.closeStage();
+    });
+  };
+  const _note = P.noteMarkdown;
+  P.noteMarkdown = async function (b) {
+    if (b.isFile) {
+      const f = this.app.vault.getAbstractFileByPath(this.plugin.aclNotesPath(b));
+      if (!f) return "";
+      return (await this.app.vault.cachedRead(f)).replace(/^---\n[\s\S]*?\n---\n?/, "").replace(/^\s*#\s+.*\n/, "").trim();
+    }
+    return _note.apply(this, arguments);
+  };
+}
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the
 // big green check and show the date as small, faint text. The note itself is not changed.
 const AC_DONE_RE = /(\u2705\uFE0F?)\s*(\d{4}-\d{2}-\d{2})/g;

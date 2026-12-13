@@ -29,6 +29,19 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.58.0
+
+**A living library.**
+- **Carry books by hand.** Pick a book up and it swings with your movement. The books around it step aside to make room, and it lands with a little bounce and a puff of dust. **Drop it on another shelf and its status follows**: carry a book to "Reading now" and it is marked as reading. The order you make is kept.
+- **Arrange the room.** "Arrange" opens a box of objects: a vase, a plant, a frame, a candle, a globe, a clock, stones, a bowl, dried flowers and a bookend. Drag them onto any shelf, move them around, and remove one with × or by dropping it back in the box. "Start over" brings back the default layout.
+- **See a book from every side.** Rest the pointer on a book: it slides off the shelf toward you, and a copy of it turns slowly in the air above, with its title, author, status and stars.
+- **Warmer light.** The shelves are darker, the LED strips brighter, and the light falls onto the books: their tops catch it, their feet sink into shade. Fine dust drifts in the beams.
+- **Write from inside a book.**
+  - "✍ Note" saves a thought, a quote or a to-do with its page. It goes into the book's note under "Reading notes" and appears among the pages at once. The page you write down also moves your progress forward.
+  - "＋ A note on this book" creates a separate note that links back to the book.
+  - Notes on a book file (EPUB, PDF, audio) go into a companion note next to it.
+- **A click beside the book puts it away**, both the book in your hands and the open book.
+
 ## What's new in 5.57.0
 
 **The library becomes a lit living-room wall unit, holds every format, and lets you turn a book in your hands.**
