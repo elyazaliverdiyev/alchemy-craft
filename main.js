@@ -34299,7 +34299,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       out.push({
         file: f,
         made: fm.book === true || fm.book === "true",
-        title: String(fm.title || f.basename).replace(/^[\d_.\s]*[\p{Extended_Pictographic}️‍\s]+/u, "").trim() || f.basename,
+        title: String(fm.title || f.basename).replace(/^(?:\d+[_.]\s*)?(?:\p{Extended_Pictographic}[️‍]*)+\s*/u, "").trim() || f.basename,
         author: String(fm.author || ""),
         color: fm.color || ACB_COLORS[h % ACB_COLORS.length],
         font: ACB_FONTS[(h >> 4) % ACB_FONTS.length],
@@ -34442,6 +34442,9 @@ class AcLibModal extends Modal {
   }
   onOpen() {
     this.comp.load();
+    this.plugin._aclSeenBefore = this.plugin.settings.librarySeen || Date.now();
+    this.plugin.settings.librarySeen = Date.now();
+    this.plugin.saveSettings();
     this.modalEl.addClass("acl-modal");
     this.titleEl.empty();
     const c = this.contentEl;
@@ -34543,9 +34546,10 @@ class AcLibModal extends Modal {
     // how many units fit on one shelf: the unit is ~1px of shelf width
     const inner = Math.max(520, (this.contentEl.clientWidth || 1200) - 190);
     this._dk = 0;
-    ACL_GROUPS.forEach((g, gi) => {
-      const list = shown.filter((b) => b.status === g.id);
-      if (!list.length && (g.id === "dnf" || this.fmt !== "all")) return;
+    const groups = this.groupsForView ? this.groupsForView(shown) : ACL_GROUPS.map((g) => Object.assign({ test: (b) => b.status === g.id }, g));
+    groups.forEach((g, gi) => {
+      const list = shown.filter(g.test);
+      if (!list.length && (g.id === "dnf" || g.id === "c:" || this.fmt !== "all")) return;
       const sec = kase.createDiv({ cls: "acl-section is-" + g.id });
       sec.dataset.gid = g.id;
       const items = this.arrangeOrdered(list, g.id, gi);
@@ -34571,7 +34575,7 @@ class AcLibModal extends Modal {
           rowEl.addClass("is-empty");
           rowEl.createDiv({
             cls: "acl-row-empty",
-            text: g.id === "reading" ? this.L("Откройте книгу с полки ниже и отметьте «Читаю»", "Open a book below and mark it “Reading”") : this.L("Пока пусто", "Empty for now"),
+            text: g.id === "reading" ? this.L("Откройте книгу с полки ниже и отметьте «Читаю»", "Open a book below and mark it “Reading”") : String(g.id).startsWith("c:") ? this.L("Перетащите сюда книги этой подборки", "Drag the books of this collection here") : this.L("Пока пусто", "Empty for now"),
           });
         }
         r.forEach((it, i) => {
@@ -34632,8 +34636,8 @@ class AcLibModal extends Modal {
       const pr = el.createDiv({ cls: "acl-ribbon" });
       const f = pr.createDiv({ cls: "acl-ribbon-fill" });
       f.style.width = Math.round(Math.min(1, b.progress / b.pages) * 100) + "%";
-      el.setAttr("aria-label", b.title + " · " + Math.round(Math.min(1, b.progress / b.pages) * 100) + "%");
-    } else el.setAttr("aria-label", b.title);
+      el.setAttr("data-title", b.title + " · " + Math.round(Math.min(1, b.progress / b.pages) * 100) + "%");
+    } else el.setAttr("data-title", b.title);
     el.onclick = () => (this.justDragged && Date.now() - this.justDragged < 450 ? null : this.openBook(b, cover));
   }
   spine(row, b, i, wid) {
@@ -34651,7 +34655,7 @@ class AcLibModal extends Modal {
     if (b.rating) el.createDiv({ cls: "acl-spine-stars", text: "★".repeat(Math.round(b.rating)) });
     if (b.format === "audio") el.createDiv({ cls: "acl-spine-fmt", text: "🎧" });
     else if (b.format === "ebook") el.createDiv({ cls: "acl-spine-fmt is-e", text: (b.ext || "e").toUpperCase() });
-    el.setAttr("aria-label", b.title + (b.author ? " — " + b.author : ""));
+    el.setAttr("data-title", b.title + (b.author ? " — " + b.author : ""));
     el.onclick = () => (this.justDragged && Date.now() - this.justDragged < 450 ? null : this.openBook(b, el));
   }
   coverInto(el, b) {
@@ -34906,7 +34910,8 @@ class AcLibModal extends Modal {
     bookEl.createDiv({ cls: "acl-gutter" });
     this.pagesN = rd.createDiv({ cls: "acl-pageno" });
     this.pages = await this.paginate(b, size);
-    this.spread = 0;
+    // 5.60: open where you left it
+    this.spread = this.savedSpread ? this.savedSpread(b) : 0;
     // the cover sits closed on the right, then swings open
     const coverLeaf = bookEl.createDiv({ cls: "acl-leaf is-cover" });
     const front = coverLeaf.createDiv({ cls: "acl-face-front" });
@@ -35543,8 +35548,10 @@ Object.assign(AcLibModal.prototype, {
         break;
       }
     }
-    if (d.ph && d.ph.parentElement === row && d.ph.nextElementSibling === (before || null) && (before || !d.ph.nextElementSibling || d.ph.nextElementSibling.classList.contains("acl-row-empty"))) return;
-    if (d.ph && d.ph.parentElement === row && before && d.ph.nextElementSibling === before) return;
+    // only move the gap when the place it should open really changes (no jitter over the gap itself)
+    if (d.ph && d.ph.isConnected && d.lastRow === row && d.lastBefore === before) return;
+    d.lastRow = row;
+    d.lastBefore = before;
     // the gap closes where it was and opens where it is going: the neighbours slide
     if (d.ph) {
       const old = d.ph;
@@ -35623,7 +35630,17 @@ Object.assign(AcLibModal.prototype, {
     await this.saveSection(toSec, extra);
     if (fromSec && fromSec !== toSec) await this.saveSection(fromSec);
     // dropped on another shelf: the book's status follows the shelf
-    if (d.it.kind !== "decor" && toSec && toSec.dataset.gid !== d.it.b.status) {
+    if (d.it.kind !== "decor" && toSec && toSec.dataset.gid.startsWith("c:")) {
+      // in the collections view a book carried to another shelf moves to that collection
+      const tg = toSec.dataset.gid;
+      const fg = fromSec ? fromSec.dataset.gid : "";
+      if (tg !== fg) {
+        let cols = (d.it.b.collections || []).filter((c) => "c:" + c !== fg);
+        if (tg !== "c:") cols.push(tg.slice(2));
+        await this.plugin.aclSetCollections(d.it.b, cols);
+        new Notice((this.plugin.isRuUi() ? "«" + d.it.b.title + "» → " : "“" + d.it.b.title + "” → ") + (tg === "c:" ? (this.plugin.isRuUi() ? "без подборки" : "no collection") : tg.slice(2)));
+      }
+    } else if (d.it.kind !== "decor" && toSec && toSec.dataset.gid !== d.it.b.status) {
       await this.plugin.aclSet(d.it.b, { status: toSec.dataset.gid });
       new Notice((this.plugin.isRuUi() ? "«" + d.it.b.title + "» — " : "“" + d.it.b.title + "” — ") + (ACL_GROUPS.find((x) => x.id === toSec.dataset.gid) || {})[this.plugin.isRuUi() ? "ru" : "en"]);
     }
@@ -35893,6 +35910,1010 @@ Object.assign(AcLibModal.prototype, {
       return (await this.app.vault.cachedRead(f)).replace(/^---\n[\s\S]*?\n---\n?/, "").replace(/^\s*#\s+.*\n/, "").trim();
     }
     return _note.apply(this, arguments);
+  };
+}
+// =========================================================================
+// 5.59: REAL COVERS, BOOKS YOU CAN READ, A LIGHT YOU CAN SWITCH.
+// "Covers" finds the real cover of every book (Google Books, then Open Library), saves the picture into
+// your vault next to your books, and gives the spine the cover's colour; your own photo works too.
+// PDF books are read page by page inside the open book (Obsidian's pdf.js); FB2 and EPUB books are laid
+// out as text pages. The lamp has a switch that warms up with a flicker, a soft light follows the
+// pointer along the shelves, and a carried book lights up the shelf and the gap it is heading for.
+// The shelves no longer replay their entrance after every change. A new book is shown at once.
+// =========================================================================
+function aclSafeName(s) {
+  return String(s || "book").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90) || "book";
+}
+// a tiny ZIP reader for EPUB files (stored and deflated entries)
+async function aclUnzip(buf) {
+  const dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error("not a zip");
+  const n = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = {};
+  const dec = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const nlen = dv.getUint16(off + 28, true);
+    const elen = dv.getUint16(off + 30, true);
+    const clen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = dec.decode(new Uint8Array(buf, off + 46, nlen));
+    entries[name] = { method, csize, lho };
+    off += 46 + nlen + elen + clen;
+  }
+  const read = async (name) => {
+    const e = entries[name];
+    if (!e) return null;
+    const ln = dv.getUint16(e.lho + 26, true);
+    const le = dv.getUint16(e.lho + 28, true);
+    const start = e.lho + 30 + ln + le;
+    const data = new Uint8Array(buf, start, e.csize);
+    if (e.method === 0) return data;
+    const ds = new DecompressionStream("deflate-raw");
+    const out = await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer();
+    return new Uint8Array(out);
+  };
+  return { names: Object.keys(entries), read };
+}
+function aclDecodeXml(bytes) {
+  const head = new TextDecoder("ascii").decode(bytes.slice(0, 200));
+  const m = head.match(/encoding=["']([\w-]+)["']/i);
+  try {
+    return new TextDecoder(m ? m[1].toLowerCase() : "utf-8").decode(bytes);
+  } catch (e) {
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+}
+// FB2: sections, titles, paragraphs, epigraphs and poems become plain book HTML
+function aclFb2Html(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const out = [];
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const walk = (node, depth) => {
+    [...node.children].forEach((el) => {
+      const tag = el.localName;
+      if (tag === "section") walk(el, depth + 1);
+      else if (tag === "title") out.push("<h" + Math.min(4, depth + 1) + ">" + esc(el.textContent.trim().replace(/\s+/g, " ")) + "</h" + Math.min(4, depth + 1) + ">");
+      else if (tag === "p") out.push("<p>" + esc(el.textContent) + "</p>");
+      else if (tag === "subtitle") out.push("<h4>" + esc(el.textContent) + "</h4>");
+      else if (tag === "epigraph" || tag === "cite") out.push("<blockquote>" + [...el.querySelectorAll("p")].map((p) => "<p>" + esc(p.textContent) + "</p>").join("") + "</blockquote>");
+      else if (tag === "poem") out.push("<blockquote>" + [...el.querySelectorAll("v")].map((v) => esc(v.textContent)).join("<br>") + "</blockquote>");
+      else if (tag === "empty-line") out.push("<p>&nbsp;</p>");
+    });
+  };
+  const bodies = [...doc.getElementsByTagName("body")].filter((b) => b.getAttribute("name") !== "notes");
+  bodies.forEach((b) => walk(b, 0));
+  return out.join("");
+}
+async function aclEpubHtml(buf) {
+  const z = await aclUnzip(buf);
+  const dec = new TextDecoder();
+  const cont = await z.read("META-INF/container.xml");
+  if (!cont) throw new Error("no container");
+  const opfPath = (dec.decode(cont).match(/full-path="([^"]+)"/) || [])[1];
+  const opfBytes = await z.read(opfPath);
+  const opf = new DOMParser().parseFromString(dec.decode(opfBytes), "application/xml");
+  const base = opfPath.includes("/") ? opfPath.replace(/[^/]+$/, "") : "";
+  const man = {};
+  [...opf.getElementsByTagName("item")].forEach((it) => (man[it.getAttribute("id")] = it.getAttribute("href")));
+  const parts = [];
+  for (const ref of [...opf.getElementsByTagName("itemref")]) {
+    const href = man[ref.getAttribute("idref")];
+    if (!href) continue;
+    const path = (base + decodeURIComponent(href)).replace(/[^/]+\/\.\.\//g, "");
+    const bytes = await z.read(path);
+    if (!bytes) continue;
+    const html = new DOMParser().parseFromString(dec.decode(bytes), "text/html");
+    html.querySelectorAll("script, style, link, img, svg, image, iframe").forEach((n) => n.remove());
+    const body = html.body;
+    if (body) parts.push(body.innerHTML);
+  }
+  return parts.join("");
+}
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // look up the real cover: Google Books first (good for books in Russian), then Open Library
+  async aclFindCoverUrl(b) {
+    const { requestUrl } = require("obsidian");
+    const t = b.title.replace(/[«»"“”]/g, "").trim();
+    const a = (b.author || "").split(",")[0].trim();
+    try {
+      const q = "intitle:" + t + (a ? "+inauthor:" + a : "");
+      const r = await requestUrl({ url: "https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&q=" + encodeURIComponent(q), throw: false });
+      const items = (r.json && r.json.items) || [];
+      for (const it of items) {
+        const il = it.volumeInfo && it.volumeInfo.imageLinks;
+        if (!il) continue;
+        let u = il.extraLarge || il.large || il.medium || il.thumbnail || il.smallThumbnail;
+        if (!u) continue;
+        u = u.replace(/^http:/, "https:").replace(/&edge=curl/, "").replace(/zoom=\d/, "zoom=1") + "&fife=w800";
+        return u;
+      }
+    } catch (e) {}
+    const ol = async (title, author) => {
+      try {
+        const r = await requestUrl({ url: "https://openlibrary.org/search.json?limit=5&title=" + encodeURIComponent(title) + (author ? "&author=" + encodeURIComponent(author) : ""), throw: false });
+        const d = ((r.json && r.json.docs) || []).find((x) => x.cover_i);
+        return d ? "https://covers.openlibrary.org/b/id/" + d.cover_i + "-L.jpg?default=false" : "";
+      } catch (e) {
+        return "";
+      }
+    };
+    let u = await ol(t, a);
+    if (u) return u;
+    // a book in another language: Wikidata knows its original title, and Open Library knows that one
+    try {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const s = await requestUrl({ url: "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&limit=6&type=item&language=" + (this.isRuUi() ? "ru" : "en") + "&search=" + encodeURIComponent(t), throw: false });
+      let sj = null;
+      try {
+        sj = JSON.parse(s.text);
+      } catch (e) {}
+      const list = (sj && sj.search) || [];
+      const hit = list.find((x) => /книг|роман|повест|произвед|сочинен|book|novel|essay|written work|literary|publication|non-fiction|treatise|memoir/i.test(x.description || "")) || null;
+      if (hit) {
+        await wait(400);
+        const e = await requestUrl({ url: "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels&languages=en&ids=" + hit.id, throw: false });
+        const ent = e.json && e.json.entities && e.json.entities[hit.id];
+        const en = ent && ent.labels && ent.labels.en && ent.labels.en.value;
+        if (en && en !== t) u = await ol(en, "");
+      }
+    } catch (e) {}
+    return u || "";
+  },
+  // the average colour of a picture, for the spine
+  async aclImageColor(bytes) {
+    try {
+      const url = URL.createObjectURL(new Blob([bytes]));
+      const img = new Image();
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+        img.src = url;
+      });
+      const cv = document.createElement("canvas");
+      cv.width = 24;
+      cv.height = 36;
+      const cx = cv.getContext("2d");
+      cx.drawImage(img, 0, 0, 24, 36);
+      const d = cx.getImageData(0, 0, 24, 36).data;
+      let r = 0, g = 0, bl = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        r += d[i];
+        g += d[i + 1];
+        bl += d[i + 2];
+        n++;
+      }
+      URL.revokeObjectURL(url);
+      const hex = (v) => Math.round(v / n).toString(16).padStart(2, "0");
+      return "#" + hex(r) + hex(g) + hex(bl);
+    } catch (e) {
+      return "";
+    }
+  },
+  // keep a cover picture in the vault, next to the books, and point the book at it
+  async aclSaveCover(b, bytes, ext) {
+    const folder = (b.file.parent && b.file.parent.path !== "/" ? b.file.parent.path + "/" : "") + "covers";
+    if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder).catch(() => {});
+    let path = folder + "/" + aclSafeName(b.title) + "." + (ext || "jpg");
+    const old = this.app.vault.getAbstractFileByPath(path);
+    if (old) await this.app.vault.modifyBinary(old, bytes);
+    else await this.app.vault.createBinary(path, bytes);
+    const color = await this.aclImageColor(bytes);
+    if (b.isFile) {
+      const all = (this.settings.libraryFiles = this.settings.libraryFiles || {});
+      const m = (all[b.file.path] = all[b.file.path] || {});
+      m.cover = path;
+      if (color) m.color = color;
+      await this.saveSettings();
+    } else {
+      const f = this.app.vault.getAbstractFileByPath(path);
+      const link = this.app.fileManager.generateMarkdownLink(f, b.file.path).replace(/^!/, "");
+      await this.app.fileManager.processFrontMatter(b.file, (fm) => {
+        fm.cover = link;
+        if (color) fm.color = color;
+      });
+    }
+    b.cover = this.app.vault.getResourcePath(this.app.vault.getAbstractFileByPath(path));
+    if (color) b.color = color;
+    return path;
+  },
+  async aclFetchCover(b) {
+    const url = await this.aclFindCoverUrl(b);
+    if (!url) return false;
+    const { requestUrl } = require("obsidian");
+    const r = await requestUrl({ url, throw: false });
+    if (!r || r.status >= 400 || !r.arrayBuffer || r.arrayBuffer.byteLength < 2500) return false;
+    await this.aclSaveCover(b, r.arrayBuffer, "jpg");
+    return true;
+  },
+});
+// a book file keeps its cover in the plugin's settings
+{
+  const _books = AlchemyFlowPlugin.prototype.aclBooks;
+  AlchemyFlowPlugin.prototype.aclBooks = function () {
+    const list = _books.apply(this, arguments);
+    const meta = this.settings.libraryFiles || {};
+    const now = Date.now();
+    list.forEach((b) => {
+      if (b.isFile && meta[b.file.path] && meta[b.file.path].cover) {
+        const f = this.app.vault.getAbstractFileByPath(meta[b.file.path].cover);
+        if (f) b.cover = this.app.vault.getResourcePath(f);
+      }
+      // "new" means added since you last opened the library
+      const seen = this._aclSeenBefore || now;
+      b.isNew = !!(b.file.stat && b.file.stat.ctime > seen);
+    });
+    return list;
+  };
+}
+
+Object.assign(AcLibModal.prototype, {
+  async findAllCovers() {
+    const p = this.plugin;
+    const todo = this.books.filter((b) => !b.cover && b.format !== "audio");
+    if (!todo.length) return new Notice(this.L("У всех книг уже есть обложки", "Every book already has a cover"));
+    const note = new Notice(this.L("Ищу обложки…", "Looking for covers…"), 0);
+    let ok = 0;
+    for (let i = 0; i < todo.length; i++) {
+      note.setMessage(this.L("Ищу обложки… ", "Looking for covers… ") + (i + 1) + " / " + todo.length);
+      try {
+        if (await p.aclFetchCover(todo[i])) ok++;
+      } catch (e) {}
+      // gentle with the free catalogues
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    note.hide();
+    new Notice(this.L("Нашлось обложек: ", "Covers found: ") + ok + " / " + todo.length + (ok < todo.length ? this.L(". Для остальных можно поставить своё фото на титульной странице.", ". For the rest, add your own photo on the title page.") : ""));
+    this.renderShelves();
+  },
+  pickOwnCover(b, after) {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+      await this.plugin.aclSaveCover(b, await f.arrayBuffer(), ext);
+      if (after) after();
+    };
+    inp.click();
+  },
+  // ---------- reading a PDF, FB2 or EPUB inside the book ----------
+  async filePages(b, size) {
+    const pages = [{ kind: "title" }];
+    if (b.ext === "pdf") {
+      try {
+        const pdfjs = await require("obsidian").loadPdfJs();
+        const data = await this.app.vault.readBinary(b.file);
+        this.pdfDoc = await pdfjs.getDocument({ data: new Uint8Array(data) }).promise;
+        for (let i = 1; i <= this.pdfDoc.numPages; i++) pages.push({ kind: "pdf", n: i });
+        pages.push({ kind: "end" });
+        return pages;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    if (b.ext === "fb2" || b.ext === "epub") {
+      try {
+        const data = await this.app.vault.readBinary(b.file);
+        const html = b.ext === "fb2" ? aclFb2Html(aclDecodeXml(new Uint8Array(data))) : await aclEpubHtml(data);
+        if (html) return pages.concat(await this.layoutHtml(html, size, b));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    pages.push({ kind: "empty" });
+    return pages;
+  },
+  async layoutHtml(html, size, b) {
+    const meas = this.contentEl.createDiv({ cls: "acl-measure" });
+    meas.style.setProperty("--pw", size.w + "px");
+    meas.style.setProperty("--ph", size.h + "px");
+    const src = meas.createDiv({ cls: "acl-src" });
+    src.innerHTML = html;
+    const blocks = [];
+    const flat = (el) => {
+      [...el.children].forEach((ch) => {
+        if (/^(DIV|SECTION|ARTICLE|BODY|MAIN)$/.test(ch.tagName) && ch.children.length) flat(ch);
+        else blocks.push(ch);
+      });
+    };
+    flat(src);
+    const page = meas.createDiv({ cls: "acl-page-in" });
+    const out = [];
+    let cur = [];
+    const flush = () => {
+      if (cur.length) out.push({ kind: "text", html: cur.map((n) => n.outerHTML).join("") });
+      cur = [];
+      page.empty();
+    };
+    for (let i = 0; i < blocks.length; i++) {
+      const bl = blocks[i];
+      page.appendChild(bl);
+      if (page.scrollHeight > page.clientHeight + 2 && cur.length) {
+        page.removeChild(bl);
+        flush();
+        page.appendChild(bl);
+      }
+      cur.push(bl);
+      if (i % 400 === 399) await new Promise((r) => setTimeout(r, 0));
+    }
+    flush();
+    meas.remove();
+    out.push({ kind: "end" });
+    return out;
+  },
+  drawPdfPage(el, n) {
+    const inner = el.createDiv({ cls: "acl-pdf" });
+    const cv = inner.createEl("canvas");
+    const doc = this.pdfDoc;
+    if (!doc) return;
+    doc.getPage(n).then((pg) => {
+      const vp0 = pg.getViewport({ scale: 1 });
+      const W = el.clientWidth - 30;
+      const H = el.clientHeight - 30;
+      const scale = Math.min(W / vp0.width, H / vp0.height) * (window.devicePixelRatio || 1);
+      const vp = pg.getViewport({ scale });
+      cv.width = Math.floor(vp.width);
+      cv.height = Math.floor(vp.height);
+      cv.style.width = Math.floor(vp.width / (window.devicePixelRatio || 1)) + "px";
+      cv.style.height = Math.floor(vp.height / (window.devicePixelRatio || 1)) + "px";
+      pg.render({ canvasContext: cv.getContext("2d"), viewport: vp });
+    });
+    el.createDiv({ cls: "acl-num", text: String(n) });
+  },
+});
+
+{
+  const P = AcLibModal.prototype;
+  const _pag = P.paginate;
+  P.paginate = async function (b, size) {
+    if (b.isFile && ["pdf", "fb2", "epub"].includes(b.ext)) {
+      const loading = this.reader ? this.reader.createDiv({ cls: "acl-loading", text: this.L("Готовлю страницы…", "Preparing the pages…") }) : null;
+      try {
+        return await this.filePages(b, size);
+      } finally {
+        if (loading) loading.remove();
+      }
+    }
+    return _pag.apply(this, arguments);
+  };
+  const _draw = P.drawPage;
+  P.drawPage = function (el, n) {
+    const pg = this.pages && this.pages[n];
+    if (n >= 0 && pg && pg.kind === "pdf") {
+      el.empty();
+      el.className = el.className.replace(/\bkind-\S+/g, "").trim();
+      el.addClass("kind-pdf");
+      this.drawPdfPage(el, pg.n);
+      return;
+    }
+    return _draw.apply(this, arguments);
+  };
+  const _title = P.drawTitle;
+  P.drawTitle = function (inner) {
+    _title.apply(this, arguments);
+    const b = this.book;
+    const row = inner.createDiv({ cls: "acl-tp-cover" });
+    const find = row.createEl("button", { cls: "acl-chip", text: "🖼 " + (b.cover ? this.L("Другая обложка", "Another cover") : this.L("Найти обложку", "Find the cover")) });
+    find.onclick = async () => {
+      find.setText(this.L("Ищу…", "Looking…"));
+      const ok = await this.plugin.aclFetchCover(b).catch(() => false);
+      new Notice(ok ? this.L("Обложка на месте", "The cover is in place") : this.L("Не нашлась. Можно поставить своё фото.", "Not found. You can use your own photo."));
+      this.renderSpread();
+    };
+    const own = row.createEl("button", { cls: "acl-chip", text: "📷 " + this.L("Своё фото", "Your photo") });
+    own.onclick = () => this.pickOwnCover(b, () => this.renderSpread());
+  };
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    _render.apply(this, arguments);
+    const p = this.plugin;
+    const kase = this.caseEl;
+    if (!kase) return;
+    // the entrance plays once, when the library opens; later changes are quiet
+    kase.toggleClass("is-first", !this._shownOnce);
+    this._shownOnce = true;
+    const lightsOn = p.settings.libraryLights !== false;
+    kase.toggleClass("is-dark", !lightsOn);
+    const acts = this.shelfView.querySelector(".acl-acts");
+    if (acts) {
+      const cov = createEl("button", { cls: "acl-btn", text: "🖼 " + this.L("Обложки", "Covers") });
+      cov.onclick = () => this.findAllCovers();
+      const lamp = createEl("button", { cls: "acl-btn acl-switch" + (lightsOn ? " is-on" : ""), text: lightsOn ? "💡" : "🌙" });
+      lamp.setAttr("aria-label", lightsOn ? this.L("Выключить свет", "Lights off") : this.L("Включить свет", "Lights on"));
+      lamp.onclick = async () => {
+        p.settings.libraryLights = !lightsOn;
+        await p.saveSettings();
+        p.aclClick();
+        this.renderShelves();
+        if (!lightsOn) {
+          this.caseEl.addClass("is-warming");
+          setTimeout(() => this.caseEl && this.caseEl.removeClass("is-warming"), 1300);
+        }
+      };
+      acts.prepend(cov);
+      acts.prepend(lamp);
+    }
+    // a soft light follows the pointer along the shelves
+    kase.querySelectorAll(".acl-niche").forEach((n) => n.createDiv({ cls: "acl-spot" }));
+    let raf = 0;
+    kase.addEventListener("pointermove", (e) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const r = kase.getBoundingClientRect();
+        kase.style.setProperty("--mx", e.clientX - r.left + "px");
+        kase.style.setProperty("--spot", "1");
+      });
+    });
+    kase.addEventListener("pointerleave", () => kase.style.setProperty("--spot", "0"));
+    // new books wear a small tag
+    kase.querySelectorAll(".acl-spine, .acl-face").forEach((el) => {
+      const b = (this.books || []).find((x) => x.file.path === el.dataset.key);
+      if (b && b.isNew) {
+        el.addClass("is-new");
+        el.createDiv({ cls: "acl-new", text: this.L("новая", "new") });
+      }
+    });
+    // just added: bring it into view and let it glow
+    if (this.highlightKey) {
+      const el = kase.querySelector(`[data-key="${CSS.escape(this.highlightKey)}"]`);
+      this.highlightKey = null;
+      if (el) {
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        el.addClass("is-hello");
+        setTimeout(() => el.removeClass("is-hello"), 2600);
+      }
+    }
+  };
+  // carrying: the shelf and the gap light up
+  const _move = P.dragMove;
+  P.dragMove = function (ev) {
+    _move.apply(this, arguments);
+    const d = this.drag;
+    if (!d || !d.started) return;
+    const niche = d.overRow ? d.overRow.closest(".acl-niche") : null;
+    if (this._targetNiche !== niche) {
+      if (this._targetNiche) this._targetNiche.removeClass("is-target");
+      if (niche) niche.addClass("is-target");
+      this._targetNiche = niche;
+    }
+    if (d.ph) {
+      d.ph.addClass("is-glow");
+      d.ph.style.setProperty("--ph-h", d.h + "px");
+    }
+  };
+  const _end = P.dragEnd;
+  P.dragEnd = async function (ev) {
+    if (this._targetNiche) this._targetNiche.removeClass("is-target");
+    this._targetNiche = null;
+    return _end.apply(this, arguments);
+  };
+  // a freshly added book is shown at once
+  const _add = P.addBook;
+  P.addBook = function () {
+    _add.apply(this, arguments);
+    const before = new Set(this.app.vault.getMarkdownFiles().map((f) => f.path));
+    const ref = this.app.vault.on("create", (f) => {
+      if (before.has(f.path)) return;
+      this.app.vault.offref(ref);
+      this.highlightKey = f.path;
+    });
+    setTimeout(() => this.app.vault.offref(ref), 120000);
+  };
+}
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // the click of a lamp switch
+  aclClick() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this._aclAudio) this._aclAudio = new AC();
+      const ctx = this._aclAudio;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(1800, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.03);
+      g.gain.setValueAtTime(0.05, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.05);
+      o.connect(g).connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.06);
+    } catch (e) {}
+  },
+});
+// =========================================================================
+// 5.60: YOUR OWN SHELVES, A READING HABIT, QUOTES, AND LIGHT THAT FOLLOWS THE DAY.
+// Collections are shelves you name yourself (any topic, faith or interest; none are made for you).
+// A reading timer in the open book logs minutes per day; the header keeps a streak of days in a row and a
+// yearly goal ring. "Quotes" gathers every quote from every book into one calm wall, with a quote of the
+// day in the header. The light changes with the hour: a cool morning, a bright day, a golden evening and
+// a dim night.
+// =========================================================================
+function aclCollections(v) {
+  if (!v) return [];
+  return [].concat(v).map((x) => String(x).replace(/^\[\[|\]\]$/g, "").trim()).filter(Boolean);
+}
+function aclTimeOfDay(d) {
+  const h = (d || new Date()).getHours();
+  if (h >= 6 && h < 11) return "morning";
+  if (h >= 11 && h < 17) return "day";
+  if (h >= 17 && h < 22) return "evening";
+  return "night";
+}
+{
+  const _books = AlchemyFlowPlugin.prototype.aclBooks;
+  AlchemyFlowPlugin.prototype.aclBooks = function () {
+    const list = _books.apply(this, arguments);
+    const meta = this.settings.libraryFiles || {};
+    list.forEach((b) => {
+      if (b.isFile) b.collections = aclCollections((meta[b.file.path] || {}).collections);
+      else {
+        const fm = (this.app.metadataCache.getFileCache(b.file) || {}).frontmatter || {};
+        b.collections = aclCollections(fm.collections || fm.collection);
+        b.minutes = Number(fm.minutes) || 0;
+      }
+    });
+    return list;
+  };
+}
+Object.assign(AlchemyFlowPlugin.prototype, {
+  aclAllCollections() {
+    const set = new Set();
+    this.aclBooks().forEach((b) => b.collections.forEach((c) => set.add(c)));
+    (this.settings.libraryCollections || []).forEach((c) => set.add(c));
+    return [...set].sort((a, b) => a.localeCompare(b));
+  },
+  async aclSetCollections(b, cols) {
+    const clean = [...new Set(cols.map((c) => String(c).trim()).filter(Boolean))];
+    if (b.isFile) {
+      const all = (this.settings.libraryFiles = this.settings.libraryFiles || {});
+      (all[b.file.path] = all[b.file.path] || {}).collections = clean;
+      await this.saveSettings();
+    } else {
+      await this.app.fileManager.processFrontMatter(b.file, (fm) => {
+        delete fm.collection;
+        if (clean.length) fm.collections = clean;
+        else delete fm.collections;
+      });
+    }
+    b.collections = clean;
+  },
+  aclReadLog() {
+    if (!this.settings.libraryLog || typeof this.settings.libraryLog !== "object") this.settings.libraryLog = {};
+    return this.settings.libraryLog;
+  },
+  aclStreak() {
+    const log = this.aclReadLog();
+    let n = 0;
+    const d = new Date();
+    if (!log[aclToday()]) d.setDate(d.getDate() - 1);
+    for (;;) {
+      const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      if (!(log[k] > 0)) break;
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  },
+  async aclLogMinutes(b, min) {
+    if (min <= 0) return;
+    const log = this.aclReadLog();
+    log[aclToday()] = (log[aclToday()] || 0) + min;
+    await this.saveSettings();
+    if (b.isFile) {
+      const all = (this.settings.libraryFiles = this.settings.libraryFiles || {});
+      const m = (all[b.file.path] = all[b.file.path] || {});
+      m.minutes = (Number(m.minutes) || 0) + min;
+      await this.saveSettings();
+    } else
+      await this.app.fileManager.processFrontMatter(b.file, (fm) => {
+        fm.minutes = (Number(fm.minutes) || 0) + min;
+        if (!fm.started) fm.started = aclToday();
+        if (aclStatus(fm.status) === "want") fm.status = "reading";
+      });
+  },
+  // every quote from every book: lines that start with ">" in a book's note
+  async aclQuotes() {
+    const out = [];
+    for (const b of this.aclBooks()) {
+      let f = b.file;
+      if (b.isFile) f = this.app.vault.getAbstractFileByPath(this.aclNotesPath(b));
+      if (!f || f.extension !== "md") continue;
+      const txt = await this.app.vault.cachedRead(f);
+      const lines = txt.split("\n");
+      let cur = [];
+      const push = () => {
+        const q = cur.join(" ").replace(/\s+/g, " ").trim();
+        cur = [];
+        if (q.length < 12 || /^\[!/.test(q)) return;
+        const m = q.match(/\s*—\s*(?:с\.|p\.)\s*(\d+)[^—]*$/);
+        out.push({ b, text: q.replace(/\s*—\s*(?:с\.|p\.)?\s*[\d.,\s]+$/, "").replace(/\s*—\s*\d{2}\.\d{2}\.\d{4}$/, "").trim(), page: m ? m[1] : "" });
+      };
+      lines.forEach((l) => {
+        const m = l.match(/^\s*>\s?(.*)$/);
+        if (m) cur.push(m[1]);
+        else if (cur.length) push();
+      });
+      if (cur.length) push();
+    }
+    return out;
+  },
+});
+
+Object.assign(AcLibModal.prototype, {
+  // the shelves a book can be on in the current view
+  groupsForView(books) {
+    if (this.view !== "collections") return ACL_GROUPS.map((g) => Object.assign({ test: (b) => b.status === g.id }, g));
+    const names = this.plugin.aclAllCollections();
+    const gs = names.map((n) => ({ id: "c:" + n, ru: n, en: n, test: (b) => b.collections.includes(n) }));
+    gs.push({ id: "c:", ru: "Без подборки", en: "Not in a collection", test: (b) => !b.collections.length });
+    return gs;
+  },
+  setGoal() {
+    const p = this.plugin;
+    const cur = (p.settings.libraryGoal || {}).count || "";
+    new AcShelfNameModal(this.app, this.L("Сколько книг прочитать за " + new Date().getFullYear() + "?", "How many books in " + new Date().getFullYear() + "?"), String(cur || 12), async (v) => {
+      const n = Math.max(1, Math.min(500, parseInt(v, 10) || 0));
+      if (!n) return;
+      p.settings.libraryGoal = { year: new Date().getFullYear(), count: n };
+      await p.saveSettings();
+      this.renderShelves();
+    }).open();
+  },
+  newCollection(after) {
+    new AcShelfNameModal(this.app, this.L("Новая подборка", "A new collection"), "", async (name) => {
+      const p = this.plugin;
+      p.settings.libraryCollections = [...new Set([...(p.settings.libraryCollections || []), name.trim()])];
+      await p.saveSettings();
+      if (after) after(name.trim());
+      else this.renderShelves();
+    }).open();
+  },
+  async openQuotes() {
+    if (this.quotesEl) return;
+    const qs = await this.plugin.aclQuotes();
+    const ov = this.contentEl.createDiv({ cls: "acl-quotes" });
+    this.quotesEl = ov;
+    const close = () => {
+      ov.addClass("is-out");
+      this.quotesEl = null;
+      setTimeout(() => ov.remove(), 300);
+    };
+    ov.onclick = (e) => {
+      if (e.target === ov) close();
+    };
+    const head = ov.createDiv({ cls: "acl-q-head" });
+    head.createDiv({ cls: "acl-kicker", text: this.L("Цитаты", "Quotes") });
+    head.createDiv({ cls: "acl-name", text: this.L("Слова, которые остались", "Words that stayed") });
+    const x = head.createEl("button", { cls: "acl-btn", text: "×" });
+    x.onclick = close;
+    const wall = ov.createDiv({ cls: "acl-q-wall" });
+    if (!qs.length) {
+      wall.createDiv({ cls: "acl-empty-s", text: this.L("Цитат пока нет. В открытой книге нажмите «✍ Записать» и выберите «Цитата» — она появится здесь.", "No quotes yet. In an open book press “✍ Note” and pick “Quote”: it will show here.") });
+      return;
+    }
+    qs.forEach((q, i) => {
+      const card = wall.createDiv({ cls: "acl-q-card" });
+      card.style.setProperty("--c", q.b.color);
+      card.style.setProperty("--i", String(i));
+      card.createDiv({ cls: "acl-q-text", text: "“" + q.text + "”" });
+      card.createDiv({ cls: "acl-q-src", text: q.b.title + (q.b.author ? " — " + q.b.author : "") + (q.page ? (this.plugin.isRuUi() ? ", с. " : ", p. ") + q.page : "") });
+      card.onclick = () => {
+        close();
+        const el = this.caseEl && this.caseEl.querySelector(`[data-key="${CSS.escape(q.b.file.path)}"]`);
+        if (el) this.openBook(q.b, el.querySelector(".acl-cover") || el);
+      };
+    });
+  },
+  // the reading timer in the open book
+  addTimer() {
+    const rd = this.reader;
+    if (!rd) return;
+    const right = rd.querySelector(".acl-rtop-r");
+    if (!right) return;
+    const t = createEl("button", { cls: "acl-btn acl-timer", text: "⏱ " + this.L("Читаю", "Reading") });
+    right.prepend(t);
+    let start = 0;
+    let iv = 0;
+    const fmt = (ms) => {
+      const s = Math.floor(ms / 1000);
+      return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    };
+    const stop = async () => {
+      if (!start) return;
+      clearInterval(iv);
+      const min = Math.round((Date.now() - start) / 60000);
+      start = 0;
+      t.removeClass("is-on");
+      t.setText("⏱ " + this.L("Читаю", "Reading"));
+      if (min > 0) {
+        await this.plugin.aclLogMinutes(this.book, min);
+        new Notice(this.L("Записано чтение: " + min + " мин", "Logged " + min + " min of reading"));
+      }
+    };
+    t.onclick = (e) => {
+      e.stopPropagation();
+      if (start) return stop();
+      start = Date.now();
+      t.addClass("is-on");
+      iv = setInterval(() => t.setText("⏱ " + fmt(Date.now() - start)), 1000);
+      t.setText("⏱ 0:00");
+    };
+    this.stopTimer = stop;
+  },
+  drawCollectionsOnTitle(inner) {
+    const b = this.book;
+    const p = this.plugin;
+    const box = inner.createDiv({ cls: "acl-tp-cols" });
+    const draw = () => {
+      box.empty();
+      p.aclAllCollections().forEach((c) => {
+        const on = b.collections.includes(c);
+        const ch = box.createEl("button", { cls: "acl-chip is-col" + (on ? " is-on" : ""), text: (on ? "✓ " : "") + c });
+        ch.onclick = async () => {
+          await p.aclSetCollections(b, on ? b.collections.filter((x) => x !== c) : b.collections.concat(c));
+          draw();
+        };
+      });
+      const add = box.createEl("button", { cls: "acl-chip is-col is-add", text: "+ " + this.L("подборка", "collection") });
+      add.onclick = () =>
+        this.newCollection(async (name) => {
+          await p.aclSetCollections(b, b.collections.concat(name));
+          draw();
+        });
+    };
+    draw();
+  },
+});
+
+{
+  const P = AcLibModal.prototype;
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    _render.apply(this, arguments);
+    const p = this.plugin;
+    const head = this.shelfView.querySelector(".acl-head");
+    if (!head) return;
+    // the view: by status or by your own collections
+    const sw = createDiv({ cls: "acl-view" });
+    [["status", this.L("По статусу", "By status")], ["collections", this.L("Подборки", "Collections")]].forEach(([id, l]) => {
+      const b = sw.createEl("button", { cls: "acl-fmt" + ((this.view || "status") === id ? " is-on" : ""), text: l });
+      b.onclick = () => {
+        this.view = id;
+        this.renderShelves();
+      };
+    });
+    if (this.view === "collections") {
+      const nb = sw.createEl("button", { cls: "acl-fmt", text: "+ " + this.L("подборка", "collection") });
+      nb.onclick = () => this.newCollection();
+    }
+    const fmts = head.querySelector(".acl-formats");
+    if (fmts) fmts.before(sw);
+    // the yearly goal ring, the streak, the quote of the day
+    const books = this.books || [];
+    const year = new Date().getFullYear();
+    const goal = p.settings.libraryGoal && p.settings.libraryGoal.year === year ? p.settings.libraryGoal.count : 0;
+    const done = books.filter((b) => b.status === "finished" && b.finished.startsWith(String(year))).length;
+    const habit = createDiv({ cls: "acl-habit" });
+    const ring = habit.createDiv({ cls: "acl-goal" + (goal ? "" : " is-unset") });
+    ring.style.setProperty("--p", String(goal ? Math.min(1, done / goal) : 0));
+    ring.createDiv({ cls: "acl-goal-n", text: goal ? done + "/" + goal : "🎯" });
+    ring.setAttr("aria-label", goal ? this.L("Цель на " + year + ": " + done + " из " + goal, "Goal for " + year + ": " + done + " of " + goal) : this.L("Поставить цель на год", "Set a goal for the year"));
+    ring.onclick = () => this.setGoal();
+    const streak = p.aclStreak();
+    const today = p.aclReadLog()[aclToday()] || 0;
+    const st = habit.createDiv({ cls: "acl-streak" + (streak ? " is-hot" : "") });
+    st.createDiv({ cls: "acl-stat-n", text: "🔥 " + streak });
+    st.createDiv({ cls: "acl-stat-l", text: this.L("дней подряд · сегодня " + today + " мин", "days in a row · today " + today + " min") });
+    const stats = head.querySelector(".acl-stats");
+    if (stats) stats.after(habit);
+    const acts = head.querySelector(".acl-acts");
+    if (acts) {
+      const q = createEl("button", { cls: "acl-btn", text: "❝ " + this.L("Цитаты", "Quotes") });
+      q.onclick = () => this.openQuotes();
+      acts.prepend(q);
+    }
+    p.aclQuotes().then((qs) => {
+      if (!qs.length || !this.shelfView.isConnected) return;
+      const d = new Date();
+      const q = qs[(d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) % qs.length];
+      const line = createDiv({ cls: "acl-qod" });
+      line.createSpan({ cls: "acl-qod-t", text: "“" + q.text + "”" });
+      line.createSpan({ cls: "acl-qod-s", text: " — " + q.b.title });
+      line.onclick = () => this.openQuotes();
+      head.after(line);
+    });
+    // the light of the hour
+    if (this.caseEl) {
+      ["morning", "day", "evening", "night"].forEach((t) => this.caseEl.removeClass("tod-" + t));
+      this.caseEl.addClass("tod-" + aclTimeOfDay());
+    }
+  };
+  const _openReader = P.openReader;
+  P.openReader = async function () {
+    const r = await _openReader.apply(this, arguments);
+    setTimeout(() => this.addTimer(), 10);
+    return r;
+  };
+  const _close = P.closeBook;
+  P.closeBook = async function () {
+    if (this.stopTimer) await this.stopTimer();
+    this.stopTimer = null;
+    return _close.apply(this, arguments);
+  };
+  const _title = P.drawTitle;
+  P.drawTitle = function (inner) {
+    _title.apply(this, arguments);
+    this.drawCollectionsOnTitle(inner);
+  };
+  const _onClose = P.onClose;
+  P.onClose = function () {
+    if (this.stopTimer) this.stopTimer();
+    return _onClose.apply(this, arguments);
+  };
+}
+// =========================================================================
+// 5.60: READING COMFORT. A book opens where you left it. A bar under the book jumps to any page (a slider
+// over the whole book, or "page __ of N"). The book can be made larger or smaller (− / +, or Ctrl + wheel):
+// pages and type are laid out again at the new size, so the text stays sharp and you stay at the same
+// place in the book.
+// =========================================================================
+Object.assign(AcLibModal.prototype, {
+  readerZoom() {
+    return Math.max(0.8, Math.min(1.8, Number(this.plugin.settings.libraryZoom) || 1));
+  },
+  lastSpread() {
+    return Math.max(0, Math.ceil(((this.pages || []).length - 1) / 2));
+  },
+  savedSpread(b) {
+    const pl = (this.plugin.settings.libraryPlace || {})[b.file.path];
+    if (!pl) return 0;
+    const last = this.lastSpread();
+    // the layout may have changed since (another size): keep the same share of the book
+    const s = pl.n && pl.n !== this.pages.length ? Math.round((pl.s / Math.max(1, Math.ceil((pl.n - 1) / 2))) * last) : pl.s;
+    return Math.max(0, Math.min(last, s || 0));
+  },
+  savePlace() {
+    if (!this.book || !this.pages) return;
+    const path = this.book.file.path;
+    const s = this.spread;
+    const n = this.pages.length;
+    clearTimeout(this._placeT);
+    this._placeT = setTimeout(() => {
+      const all = (this.plugin.settings.libraryPlace = this.plugin.settings.libraryPlace || {});
+      all[path] = { s, n, at: Date.now() };
+      this.plugin.saveSettings();
+    }, 500);
+  },
+  async goTo(s) {
+    const last = this.lastSpread();
+    s = Math.max(0, Math.min(last, Math.round(s)));
+    if (s === this.spread || this.turning) return;
+    this.turning = true;
+    const dir = s > this.spread ? 1 : -1;
+    this.plugin.aclRustle();
+    // a quick riffle of pages toward the place you chose
+    await this.bookEl.animate([{ transform: "translateX(0)", filter: "brightness(1)" }, { transform: `translateX(${-dir * 10}px)`, filter: "brightness(0.92)" }], { duration: 140, easing: "ease-in" }).finished.catch(() => {});
+    this.spread = s;
+    this.renderSpread();
+    await this.bookEl.animate([{ transform: `translateX(${dir * 10}px)`, filter: "brightness(0.92)" }, { transform: "translateX(0)", filter: "brightness(1)" }], { duration: 220, easing: "cubic-bezier(.3,.8,.3,1)" }).finished.catch(() => {});
+    this.turning = false;
+  },
+  async setZoom(z) {
+    if (!this.reader || this.rezooming) return;
+    z = Math.max(0.8, Math.min(1.8, Math.round(z * 100) / 100));
+    if (z === this.readerZoom()) return;
+    this.rezooming = true;
+    const share = this.spread / Math.max(1, this.lastSpread());
+    this.plugin.settings.libraryZoom = z;
+    await this.plugin.saveSettings();
+    this.contentEl.style.setProperty("--z", String(z));
+    const size = this.pageSize();
+    this.size = size;
+    this.bookEl.style.setProperty("--pw", size.w + "px");
+    this.bookEl.style.setProperty("--ph", size.h + "px");
+    this.pages = await this.paginate(this.book, size);
+    this.spread = Math.round(share * this.lastSpread());
+    this.renderSpread();
+    this.rezooming = false;
+  },
+  buildNav() {
+    const rd = this.reader;
+    if (!rd || rd.querySelector(".acl-nav")) return;
+    const nav = rd.createDiv({ cls: "acl-nav" });
+    nav.onclick = (e) => e.stopPropagation();
+    const zm = nav.createDiv({ cls: "acl-nav-zoom" });
+    const minus = zm.createEl("button", { cls: "acl-nav-b", text: "−" });
+    const pct = zm.createSpan({ cls: "acl-nav-pct" });
+    const plus = zm.createEl("button", { cls: "acl-nav-b", text: "+" });
+    minus.onclick = () => this.setZoom(this.readerZoom() - 0.1);
+    plus.onclick = () => this.setZoom(this.readerZoom() + 0.1);
+    const slider = nav.createEl("input", { type: "range", cls: "acl-nav-range" });
+    slider.min = "0";
+    slider.step = "1";
+    slider.oninput = () => (pg.value = String(Math.max(1, slider.value * 2 - 1)));
+    slider.onchange = () => this.goTo(Number(slider.value));
+    const pgw = nav.createDiv({ cls: "acl-nav-page" });
+    pgw.createSpan({ text: this.L("стр.", "page") });
+    const pg = pgw.createEl("input", { type: "number" });
+    const of = pgw.createSpan();
+    const jump = () => {
+      const n = Math.max(1, Math.min(this.pages.length - 1, Number(pg.value) || 1));
+      this.goTo(Math.ceil(n / 2));
+    };
+    pg.onchange = jump;
+    pg.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") jump();
+    });
+    this.navEls = { pct, slider, pg, of };
+    // Ctrl + wheel makes the book larger or smaller
+    rd.addEventListener(
+      "wheel",
+      (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        clearTimeout(this._wheelT);
+        this._wheelZ = (this._wheelZ || this.readerZoom()) + (e.deltaY < 0 ? 0.1 : -0.1);
+        this._wheelT = setTimeout(() => {
+          const z = this._wheelZ;
+          this._wheelZ = 0;
+          this.setZoom(z);
+        }, 180);
+      },
+      { passive: false }
+    );
+    this.updateNav();
+  },
+  updateNav() {
+    const e = this.navEls;
+    if (!e || !this.pages) return;
+    const last = this.lastSpread();
+    e.slider.max = String(last);
+    e.slider.value = String(this.spread);
+    const pageNow = Math.max(1, this.spread * 2 - 1);
+    if (document.activeElement !== e.pg) e.pg.value = String(Math.min(pageNow, this.pages.length - 1));
+    e.of.setText(this.L(" из ", " of ") + Math.max(1, this.pages.length - 1));
+    e.pct.setText(Math.round(this.readerZoom() * 100) + "%");
+    e.slider.style.setProperty("--fill", (last ? (this.spread / last) * 100 : 0) + "%");
+  },
+});
+{
+  const P = AcLibModal.prototype;
+  const _size = P.pageSize;
+  P.pageSize = function () {
+    if (!this.reader && !this.stage && !this.busy) return _size.apply(this, arguments);
+    const z = this.readerZoom();
+    const box = this.contentEl.getBoundingClientRect();
+    const h = Math.min(box.height - 130, ((box.width - 80) / 2) * 1.42, 760 * z);
+    return { w: Math.round(h / 1.42), h: Math.round(h) };
+  };
+  const _spread = P.renderSpread;
+  P.renderSpread = function () {
+    _spread.apply(this, arguments);
+    this.updateNav();
+    this.savePlace();
+  };
+  const _openReader = P.openReader;
+  P.openReader = async function () {
+    this.contentEl.style.setProperty("--z", String(this.readerZoom()));
+    const r = await _openReader.apply(this, arguments);
+    setTimeout(() => this.buildNav(), 20);
+    return r;
   };
 }
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the

@@ -22344,3 +22344,262 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
 @media (prefers-reduced-motion: reduce) {
   .acl-mini, .acl-niche::before { animation: none; }
 }
+/* =========================================================================
+   5.59: a real 3D book on hover, quiet updates, a lamp switch, a light that follows the pointer, a lit
+   landing place for a carried book, new-book tags, PDF pages inside the book.
+   ========================================================================= */
+/* a filter flattens 3D, so the turning copy keeps none; its shadow lies on the "air" below it */
+.acl-mini { filter: none; }
+.acl-peek::after {
+  content: "";
+  width: 90px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.45), transparent);
+  order: 1;
+}
+.acl-peek .acl-peek-cap { order: 2; }
+.acl-peek .acl-mini .acl-f-front { box-shadow: inset 6px 0 0 rgba(0, 0, 0, 0.2), inset 0 0 18px rgba(255, 240, 210, 0.15); }
+
+/* the entrance plays only when the library opens */
+.acl-case:not(.is-first) .acl-spine,
+.acl-case:not(.is-first) .acl-face,
+.acl-case:not(.is-first) .acl-decor { animation: none; }
+
+/* the lamp: off, and warming up with a little flicker */
+.acl-niche, .acl-led, .acl-row::after { transition: background 0.8s ease, box-shadow 0.8s ease, opacity 0.8s ease; }
+.acl-case.is-dark .acl-niche {
+  background: linear-gradient(180deg, #4a3220 0%, #3a2616 50%, #26180c 100%);
+}
+.acl-case.is-dark .acl-led { background: #6a5a44; box-shadow: none; }
+.acl-case.is-dark .acl-row::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.35)); mix-blend-mode: multiply; }
+.acl-case.is-dark .acl-niche::before { opacity: 0; }
+.acl-case.is-dark .acl-spine, .acl-case.is-dark .acl-face .acl-cover { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3), 4px 0 6px rgba(0, 0, 0, 0.5); }
+.acl-case.is-warming .acl-niche, .acl-case.is-warming .acl-led { animation: acl-warm 1.2s steps(1, end) both; }
+@keyframes acl-warm {
+  0% { opacity: 0.25; }
+  10% { opacity: 1; }
+  16% { opacity: 0.35; }
+  24% { opacity: 1; }
+  30% { opacity: 0.6; }
+  42%, 100% { opacity: 1; }
+}
+.acl-led { animation: acl-breathe 7s ease-in-out infinite; }
+@keyframes acl-breathe {
+  0%, 100% { opacity: 0.94; }
+  50% { opacity: 1; }
+}
+.acl-case.is-dark .acl-led { animation: none; }
+.acl-root button.acl-switch { min-width: 40px; font-size: 15px; padding: 5px 10px; }
+.acl-root button.acl-switch.is-on { background: linear-gradient(180deg, #fff1c9, #f0c96f); color: #3a2510; box-shadow: 0 0 16px rgba(255, 210, 120, 0.55); }
+
+/* a soft light follows the pointer along the shelves */
+.acl-case { --mx: 50%; --spot: 0; }
+.acl-spot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: calc(var(--spot) * 1);
+  transition: opacity 0.6s ease;
+  background: radial-gradient(260px 180px at var(--mx) 30%, rgba(255, 228, 170, 0.28), rgba(255, 210, 140, 0.08) 55%, transparent 75%);
+  mix-blend-mode: screen;
+}
+.acl-case.is-dark .acl-spot { background: radial-gradient(200px 150px at var(--mx) 45%, rgba(255, 220, 160, 0.35), transparent 70%); }
+
+/* carrying: the shelf it is heading for brightens, and the gap glows like a slot of light */
+.acl-niche.is-target { box-shadow: inset 26px 0 30px -14px rgba(20, 10, 2, 0.6), inset -26px 0 30px -14px rgba(20, 10, 2, 0.6), inset 0 0 0 2px rgba(255, 220, 150, 0.55), inset 0 0 60px rgba(255, 210, 130, 0.35); }
+.acl-niche.is-target .acl-led { box-shadow: 0 0 8px 2px #fff4d8, 0 0 26px 8px rgba(255, 220, 150, 1), 0 0 90px 30px rgba(255, 190, 100, 0.6); }
+.acl-ph { align-self: flex-end; height: var(--ph-h, 150px); }
+.acl-ph.is-glow {
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255, 236, 190, 0.05), rgba(255, 220, 150, 0.35));
+  box-shadow: inset 0 0 0 1.5px rgba(255, 230, 180, 0.75), 0 0 18px rgba(255, 210, 130, 0.55);
+  animation: acl-slot 1.1s ease-in-out infinite alternate;
+}
+.acl-ph.is-closing { box-shadow: none; background: none; animation: none; }
+@keyframes acl-slot {
+  from { box-shadow: inset 0 0 0 1.5px rgba(255, 230, 180, 0.55), 0 0 10px rgba(255, 210, 130, 0.35); }
+  to { box-shadow: inset 0 0 0 1.5px rgba(255, 240, 200, 0.95), 0 0 24px rgba(255, 210, 130, 0.75); }
+}
+
+/* new books */
+.acl-new {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #e2553f;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.acl-spine.is-hello, .acl-face.is-hello { animation: acl-hello 2.4s ease both !important; z-index: 5; }
+@keyframes acl-hello {
+  0%, 100% { box-shadow: 0 0 0 rgba(255, 220, 150, 0); }
+  20%, 60% { box-shadow: 0 0 0 3px rgba(255, 236, 190, 0.9), 0 0 40px rgba(255, 210, 130, 0.9); transform: translateY(-10px); }
+  40%, 80% { box-shadow: 0 0 0 2px rgba(255, 236, 190, 0.5), 0 0 20px rgba(255, 210, 130, 0.5); transform: translateY(-4px); }
+}
+
+/* covers on the title page, PDF pages inside the book */
+.acl-tp-cover { display: flex; gap: 6px; justify-content: center; margin-top: 16px; }
+.acl-page.kind-pdf { display: flex; align-items: center; justify-content: center; }
+.acl-pdf { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 15px; }
+.acl-pdf canvas { display: block; box-shadow: 0 1px 4px rgba(60, 40, 20, 0.25); background: #fff; }
+.acl-loading {
+  position: absolute;
+  left: 50%;
+  bottom: 60px;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 14px;
+  background: rgba(20, 12, 6, 0.8);
+  color: #f3e9da;
+  font-size: 13px;
+  z-index: 30;
+}
+@media (prefers-reduced-motion: reduce) {
+  .acl-led, .acl-ph.is-glow { animation: none; }
+}
+/* =========================================================================
+   5.60: collections, the goal ring, the streak, quotes, the light of the hour.
+   ========================================================================= */
+.acl-view { display: flex; gap: 6px; padding-right: 10px; margin-right: 4px; border-right: 1px solid rgba(255, 228, 196, 0.14); }
+.acl-habit { display: flex; align-items: center; gap: 10px; }
+.acl-goal {
+  --p: 0;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  cursor: pointer;
+  background: conic-gradient(#f0c96f calc(var(--p) * 360deg), rgba(255, 236, 210, 0.12) 0);
+  box-shadow: 0 0 calc(var(--p) * 18px) rgba(240, 201, 111, 0.6);
+  transition: transform 0.2s ease;
+}
+.acl-goal:hover { transform: scale(1.06); }
+.acl-goal::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #2a1e15; }
+.acl-goal-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 750; color: #fbf3e6; font-variant-numeric: tabular-nums; }
+.acl-goal.is-unset .acl-goal-n { font-size: 17px; }
+.acl-streak { padding: 7px 12px; border-radius: 12px; background: rgba(255, 236, 210, 0.06); border: 1px solid rgba(255, 228, 196, 0.12); }
+.acl-streak.is-hot { border-color: rgba(255, 160, 80, 0.45); box-shadow: 0 0 16px rgba(255, 150, 60, 0.18); }
+.acl-qod {
+  margin: -8px 4px 14px;
+  font-family: "Iowan Old Style", Georgia, serif;
+  font-size: 14px;
+  color: #e8d9bf;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+  animation: acl-fade 0.6s ease both;
+}
+.acl-qod:hover { opacity: 1; }
+.acl-qod-t { font-style: italic; }
+.acl-qod-s { color: #b8a58a; }
+.acl-timer.is-on { background: linear-gradient(180deg, #ffd9a0, #f0a85a); color: #3a2010; border-color: transparent; font-variant-numeric: tabular-nums; animation: acl-tick 2s ease-in-out infinite; }
+@keyframes acl-tick { 50% { box-shadow: 0 0 18px rgba(255, 170, 90, 0.6); } }
+.acl-tp-cols { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 12px; max-width: 90%; }
+.acl-root .acl-chip.is-col { font-size: 11px; padding: 3px 10px; }
+.acl-root .acl-chip.is-col.is-add { border-style: dashed; }
+
+/* the quotes wall */
+.acl-quotes {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  overflow: auto;
+  padding: 28px 40px 40px;
+  background: rgba(18, 12, 8, 0.86);
+  backdrop-filter: blur(6px);
+  animation: acl-fade 0.3s ease both;
+}
+.acl-quotes.is-out { opacity: 0; transition: opacity 0.3s ease; }
+.acl-q-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 22px; }
+.acl-q-head .acl-btn { margin-left: auto; font-size: 18px; }
+.acl-q-wall { columns: 3 320px; column-gap: 18px; }
+.acl-q-card {
+  break-inside: avoid;
+  margin: 0 0 18px;
+  padding: 18px 20px 14px;
+  border-radius: 12px;
+  background: #f6efe1;
+  color: #2b2118;
+  border-left: 5px solid var(--c);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: acl-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  animation-delay: calc(min(var(--i), 20) * 40ms);
+  transition: transform 0.2s ease;
+}
+.acl-q-card:hover { transform: translateY(-3px) rotate(-0.4deg); }
+.acl-q-text { font-family: "Iowan Old Style", Georgia, serif; font-size: 16px; line-height: 1.5; font-style: italic; }
+.acl-q-src { margin-top: 10px; font-size: 11.5px; color: #8a7458; letter-spacing: 0.02em; }
+
+/* the light of the hour (with the lamp on) */
+.acl-case.tod-morning:not(.is-dark) .acl-niche {
+  background:
+    radial-gradient(90% 75% at 50% -8%, rgba(255, 246, 225, 1) 0%, rgba(255, 228, 185, 0.55) 30%, rgba(200, 160, 110, 0.15) 58%, rgba(0, 0, 0, 0) 78%),
+    linear-gradient(180deg, #b48a5a 0%, #8d6640 42%, #5c3f24 100%);
+}
+.acl-case.tod-morning:not(.is-dark) .acl-led { background: #fffdf6; box-shadow: 0 0 6px 1px #fffbea, 0 0 18px 5px rgba(255, 240, 210, 0.9), 0 0 70px 22px rgba(255, 230, 190, 0.35); }
+.acl-case.tod-day:not(.is-dark) .acl-niche {
+  background:
+    radial-gradient(95% 80% at 50% -8%, rgba(255, 244, 215, 1) 0%, rgba(255, 220, 160, 0.6) 32%, rgba(200, 140, 70, 0.18) 60%, rgba(0, 0, 0, 0) 80%),
+    linear-gradient(180deg, #b0804c 0%, #85582f 42%, #55361b 100%);
+}
+.acl-case.tod-night:not(.is-dark) .acl-niche {
+  background:
+    radial-gradient(70% 60% at 50% -8%, rgba(255, 200, 120, 0.85) 0%, rgba(230, 150, 70, 0.4) 30%, rgba(120, 70, 30, 0.12) 58%, rgba(0, 0, 0, 0) 78%),
+    linear-gradient(180deg, #6e4a2a 0%, #4a2f18 45%, #2c1a0c 100%);
+}
+.acl-case.tod-night:not(.is-dark) .acl-led { background: #ffe2b0; box-shadow: 0 0 6px 1px #ffd9a0, 0 0 16px 4px rgba(255, 190, 110, 0.85), 0 0 60px 18px rgba(240, 150, 70, 0.4); }
+/* 5.60: the reading bar (zoom, a slider over the book, page number) and type that grows with the book */
+.acl-book .acl-page-in, .acl-measure .acl-page-in { font-size: calc(15.5px * var(--z, 1)); inset: calc(52px * var(--z, 1)) calc(46px * var(--z, 1)) calc(58px * var(--z, 1)); }
+.acl-reader .acl-pageno { display: none; }
+.acl-nav {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 11;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  background: rgba(20, 12, 6, 0.78);
+  border: 1px solid rgba(255, 228, 196, 0.14);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  color: #e8d9bf;
+  font-size: 12.5px;
+  opacity: 0.55;
+  transition: opacity 0.25s ease;
+}
+.acl-nav:hover, .acl-nav:focus-within { opacity: 1; }
+.acl-nav-zoom { display: flex; align-items: center; gap: 4px; }
+.acl-root button.acl-nav-b { width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 1px solid rgba(255, 228, 196, 0.2); background: transparent; color: #f3e9da; font-size: 16px; line-height: 1; box-shadow: none; cursor: pointer; }
+.acl-root button.acl-nav-b:hover { background: rgba(255, 240, 220, 0.12); }
+.acl-nav-pct { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+.acl-nav-range {
+  --fill: 0%;
+  width: min(360px, 32vw);
+  height: 4px;
+  border-radius: 2px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(90deg, #f0c96f var(--fill), rgba(255, 236, 210, 0.18) var(--fill));
+  cursor: pointer;
+}
+.acl-nav-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff3d6; box-shadow: 0 0 8px rgba(255, 210, 130, 0.8); }
+.acl-nav-page { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.acl-nav-page input { width: 58px; padding: 2px 4px; border-radius: 6px; border: 1px solid rgba(255, 228, 196, 0.25); background: rgba(255, 240, 220, 0.08); color: #fbf3e6; text-align: center; }

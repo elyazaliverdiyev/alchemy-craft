@@ -29,6 +29,33 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.60.0
+
+**Real covers, books you can read in the library, your own shelves, a reading habit.**
+- **Real covers.** "🖼 Covers" finds the cover of every book: Google Books, then Open Library, then the original title through Wikidata. The picture is saved in your vault, in a `covers` folder next to your books, and the spine takes the cover's colour. "Find the cover" and "📷 Your photo" on a book's title page let you change it or use a photo of your own copy.
+- **Read book files inside the open book.**
+  - PDF pages are drawn as real pages in the spread.
+  - FB2 and EPUB books are laid out as text pages in the book typeface.
+- **Open where you left it.** Every book remembers its place.
+- **Go to any page** with the bar under the book: a slider over the whole book, or "page __ of N".
+- **Make the book larger or smaller** with − / +, or Ctrl + wheel. Pages and type are laid out again at the new size, so the text stays sharp and you stay at the same place.
+- **Your own collections.** "Collections" shows shelves you name yourself: any topic, faith or interest. None are made for you. Add a book to a collection from its title page, or carry it to that shelf.
+- **A reading habit.**
+  - "⏱ Reading" in the open book times your reading and logs it by day.
+  - The header shows a streak of days in a row, today's minutes and a yearly goal ring. Click the ring to set the goal.
+- **Quotes.** "❝ Quotes" gathers every quote from every book onto one calm wall, and the header shows a quote of the day.
+- **Light that is alive.**
+  - A lamp switch that warms up with a flicker.
+  - A soft light that follows the pointer along the shelves.
+  - LED strips that breathe.
+  - Light that changes with the hour: a cool morning, a bright day, a golden evening and a dim night.
+- **Carrying books feels steadier.** The shelf you are heading for brightens, the gap glows like a slot of light, and the gap moves only when the target place really changes.
+- **Fixed:**
+  - The book that turns above a shelf is truly 3D now; a shadow filter had flattened it.
+  - Shelves no longer replay their entrance after every change.
+  - Titles that start with a number ("12 Rules for Life") keep the number.
+  - A new book is shown and glows right after you add it; the "new" tag marks books added since your last visit.
+
 ## What's new in 5.58.0
 
 **A living library.**
@@ -626,6 +653,7 @@ The plugin works offline. It connects to the network only for these optional act
 - `api.gumroad.com`: checking a Gumroad licence key you paste, and once a week whether a yearly membership is still active.
 - `tsnnckbvxokjmbgfeqdj.supabase.co`: creating and checking a @CryptoBot (Telegram) invoice, redeeming a promo code.
 - `a.pool.opentimestamps.org`: only when you press "Anchor in Bitcoin" on a journal entry. Only the SHA-256 fingerprint of that one entry is sent, never its text. This is a free timestamp, not a payment.
+- `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org`, `www.wikidata.org`: only when you press "Covers" or "Find the cover" in the library. Only the book's title and author are sent. The cover picture is downloaded and saved in your vault, next to your books.
 - `raw.githubusercontent.com`: background previews (this repository, `wallpapers/thumbs`) when you open the background gallery, and one background picture from the Recordly repository when you click it. Nothing is sent, only downloaded.
 
 Nothing from your notes is sent anywhere. The free part needs no account.
