@@ -34794,7 +34794,7 @@ class AcLibModal extends Modal {
     obj.createDiv({ cls: "acl-f acl-f-edge" });
     obj.createDiv({ cls: "acl-f acl-f-top" });
     obj.createDiv({ cls: "acl-f acl-f-bottom" });
-    const hint = st.createDiv({ cls: "acl-hint", text: this.L("Потяните, чтобы повернуть книгу · Клик — открыть", "Drag to turn the book · Click to open") });
+    const hint = st.createDiv({ cls: "acl-hint", text: this.L("Потяните, чтобы повернуть · колесико — ближе или дальше · клик — открыть", "Drag to turn · wheel to bring it closer · click to open") });
     const openB = st.createDiv({ cls: "acl-stage-acts" }).createEl("button", { cls: "acl-btn is-main", text: this.L("Открыть книгу", "Open the book") });
     openB.onclick = () => this.openFromStage(b);
     fly.remove();
@@ -34806,6 +34806,9 @@ class AcLibModal extends Modal {
     let drag = null;
     let alive = true;
     let t0 = performance.now();
+    // 5.63: the wheel brings the book closer or moves it away, softly
+    let sc = 1;
+    let scTo = 1;
     const tick = (now) => {
       if (!alive || this.stage !== st) return;
       if (!drag) {
@@ -34820,7 +34823,8 @@ class AcLibModal extends Modal {
         }
       }
       rx = Math.max(-35, Math.min(35, rx));
-      obj.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+      sc += (scTo - sc) * 0.16;
+      obj.style.transform = `scale(${sc.toFixed(4)}) rotateX(${rx}deg) rotateY(${ry}deg)`;
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -34854,9 +34858,21 @@ class AcLibModal extends Modal {
     };
     scene.addEventListener("pointerup", up);
     scene.addEventListener("pointercancel", up);
+    st.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+        const box = this.contentEl.getBoundingClientRect();
+        const max = Math.max(1.05, Math.min(1.6, (box.height * 0.94) / size.h, (box.width * 0.8) / size.w));
+        scTo = Math.max(0.6, Math.min(max, scTo * Math.exp(-dy * 0.0016)));
+        hint.addClass("is-gone");
+      },
+      { passive: false }
+    );
     this.stageStop = () => (alive = false);
     this.stageObj = obj;
-    this.stageAngles = () => ({ rx, ry });
+    this.stageAngles = () => ({ rx, ry, sc });
   }
   async closeStage() {
     const st = this.stage;
@@ -34875,12 +34891,12 @@ class AcLibModal extends Modal {
     if (!st || this.busy) return;
     this.busy = true;
     const obj = this.stageObj;
-    const { rx, ry } = this.stageAngles();
+    const { rx, ry, sc } = this.stageAngles();
     if (this.stageStop) this.stageStop();
     const turns = Math.round(ry / 360) * 360;
     const size = this.pageSize();
     st.addClass("is-opening");
-    const a = obj.animate([{ transform: `rotateX(${rx}deg) rotateY(${ry}deg)` }, { transform: `translateX(${size.w / 2}px) rotateX(0deg) rotateY(${turns}deg)` }], { duration: 560, easing: "cubic-bezier(.3,.7,.2,1)", fill: "forwards" });
+    const a = obj.animate([{ transform: `scale(${sc || 1}) rotateX(${rx}deg) rotateY(${ry}deg)` }, { transform: `translateX(${size.w / 2}px) scale(1) rotateX(0deg) rotateY(${turns}deg)` }], { duration: 560, easing: "cubic-bezier(.3,.7,.2,1)", fill: "forwards" });
     await a.finished.catch(() => {});
     this.stage = null;
     await this.openReader(b, null);
@@ -36887,19 +36903,30 @@ Object.assign(AcLibModal.prototype, {
       if (e.key === "Enter") jump();
     });
     this.navEls = { pct, slider, pg, of };
-    // Ctrl + wheel makes the book larger or smaller
+    // 5.63: the mouse wheel (with or without Ctrl) makes the text larger or smaller; the number answers at
+    // once, the pages are laid out again when the wheel rests
     rd.addEventListener(
       "wheel",
       (e) => {
-        if (!(e.ctrlKey || e.metaKey)) return;
+        if (e.target.closest("textarea, input, select, .acl-capture, .acl-hlbar, .acl-quotes")) return;
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
         e.preventDefault();
+        const now = performance.now();
+        // a free-spinning wheel (MX Master) sends many events: one step per 70 ms is enough
+        if (now - (this._wheelLast || 0) < 70) return;
+        this._wheelLast = now;
+        const base = this._wheelZ || this.readerZoom();
+        this._wheelZ = Math.max(0.8, Math.min(1.8, Math.round((base + (e.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10));
+        if (this.navEls) this.navEls.pct.setText(Math.round(this._wheelZ * 100) + "%");
         clearTimeout(this._wheelT);
-        this._wheelZ = (this._wheelZ || this.readerZoom()) + (e.deltaY < 0 ? 0.1 : -0.1);
-        this._wheelT = setTimeout(() => {
+        const apply = async () => {
+          if (this.rezooming) return (this._wheelT = setTimeout(apply, 150));
           const z = this._wheelZ;
           this._wheelZ = 0;
-          this.setZoom(z);
-        }, 180);
+          if (z) await this.setZoom(z);
+          this.updateNav();
+        };
+        this._wheelT = setTimeout(apply, 320);
       },
       { passive: false }
     );
@@ -36914,7 +36941,7 @@ Object.assign(AcLibModal.prototype, {
     const pageNow = Math.max(1, this.spread * 2 - 1);
     if (document.activeElement !== e.pg) e.pg.value = String(Math.min(pageNow, this.pages.length - 1));
     e.of.setText(this.L(" из ", " of ") + Math.max(1, this.pages.length - 1));
-    e.pct.setText(Math.round(this.readerZoom() * 100) + "%");
+    e.pct.setText(Math.round((this._wheelZ || this.readerZoom()) * 100) + "%");
     e.slider.style.setProperty("--fill", (last ? (this.spread / last) * 100 : 0) + "%");
   },
 });
