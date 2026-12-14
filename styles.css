@@ -14387,7 +14387,7 @@ body.theme-dark:not(.artcraft-dark-craft) .ko-custom-chip.is-active-chip {
    markdown leaf (they win over the body-level surface variables because they
    are declared closer to the text), then sets type for reading view and
    Live Preview. Selectors carry enough weight to sit above the plain page,
-   decorated heading cards, paper grain and book folio rules without !important. */
+   decorated heading cards, paper grain and book folio rules without the important flag. */
 
 /* --- shared: one heading look per style, no boxes from the decorated page --- */
 body:is(.artcraft-style-book, .artcraft-style-magazine, .artcraft-style-minimal, .artcraft-style-notebook, .artcraft-style-night) .workspace-leaf-content[data-type="markdown"] .view-content :is(.markdown-rendered :is(h1, h2, h3, h4, h5, h6), .cm-line:is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3, .HyperMD-header-4, .HyperMD-header-5, .HyperMD-header-6)) {
@@ -15341,7 +15341,7 @@ html body.artcraft-book-spread.artcraft-book-spread.artcraft-book-spread.artcraf
 
 /* ===== 5.7: folder colours, presets, share ===== */
 /* The older explorer rules force a transparent row and a grey icon with a long selector;
-   the repeated class lifts these above them without !important. */
+   the repeated class lifts these above them without the important flag. */
 html body .workspace-split .nav-files-container .nav-folder > .nav-folder-title.artcraft-folder-colored.artcraft-folder-colored.artcraft-folder-colored.artcraft-folder-colored {
   background: color-mix(in srgb, var(--ac-folder-color) 11%, transparent);
   box-shadow: inset 3px 0 0 var(--ac-folder-color);
@@ -15413,7 +15413,7 @@ html body .nav-files-container .nav-folder-title.artcraft-folder-colored.artcraf
 /* ===== 5.7: reading rhythm ===== */
 /* Headings were set close to body size, so a long note read as one grey block. Each level now has
    its own size and real space above it, so the eye can find the start of every section.
-   The doubled class lifts these over the heading-card and plain-page rules without !important. */
+   The doubled class lifts these over the heading-card and plain-page rules without the important flag. */
 html body.artcraft-theme-active.artcraft-theme-active .workspace-leaf-content .markdown-rendered {
   line-height: 1.72;
 }
@@ -22245,24 +22245,24 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
 .acl-peek-s { font-size: 11px; color: #d8c8ae; }
 
 /* carrying: the book hangs from the hand and sways, the neighbours step aside, it lands with a bounce */
-.acl-ghost {
-  position: fixed !important;
+body > .acl-ghost.acl-ghost {
+  position: fixed;
   z-index: 9999;
-  margin: 0 !important;
+  margin: 0;
   pointer-events: none;
   transform-origin: 50% 12%;
-  animation: none !important;
-  transition: none !important;
+  animation: none;
+  transition: none;
   filter: drop-shadow(14px 22px 16px rgba(0, 0, 0, 0.45));
 }
 .acl-ghost .acl-decor-x { display: none; }
-.acl-ghost.is-poof, .acl-decor.is-poof { animation: acl-poof 0.38s ease forwards !important; }
+body > .acl-ghost.acl-ghost.is-poof, .acl-root .acl-case .acl-decor.is-poof { animation: acl-poof 0.38s ease forwards; }
 @keyframes acl-poof { to { opacity: 0; transform: scale(0.4) rotate(12deg); filter: blur(4px); } }
 .acl-root .acl-spine.is-drag-origin, .acl-root .acl-face.is-drag-origin, .acl-root .acl-decor.is-drag-origin { display: none; }
 .acl-ph { flex: 0 0 auto; align-self: stretch; height: 10px; transition: width 0.24s cubic-bezier(0.3, 0.8, 0.3, 1); }
 .acl-root.is-carrying .acl-spine:hover { transform: none; }
-.acl-root.is-carrying, .acl-root.is-carrying * { cursor: grabbing !important; }
-.acl-spine.is-landed, .acl-face.is-landed, .acl-decor.is-landed { animation: acl-land 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.4) both !important; }
+.acl-root.is-carrying, .acl-root.is-carrying .acl-case.acl-case * { cursor: grabbing; }
+.acl-case .acl-row .acl-spine.is-landed, .acl-case .acl-row .acl-face.is-landed, .acl-case .acl-row .acl-decor.is-landed { animation: acl-land 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
 @keyframes acl-land {
   0% { transform: translateY(-10px) scaleY(1.02); }
   35% { transform: translateY(0) scaleY(0.93) scaleX(1.04); }
@@ -22442,7 +22442,7 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
   white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
-.acl-spine.is-hello, .acl-face.is-hello { animation: acl-hello 2.4s ease both !important; z-index: 5; }
+.acl-case .acl-row .acl-spine.is-hello, .acl-case .acl-row .acl-face.is-hello { animation: acl-hello 2.4s ease both; z-index: 5; }
 @keyframes acl-hello {
   0%, 100% { box-shadow: 0 0 0 rgba(255, 220, 150, 0); }
   20%, 60% { box-shadow: 0 0 0 3px rgba(255, 236, 190, 0.9), 0 0 40px rgba(255, 210, 130, 0.9); transform: translateY(-10px); }
@@ -22526,10 +22526,9 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
 .acl-quotes.is-out { opacity: 0; transition: opacity 0.3s ease; }
 .acl-q-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 22px; }
 .acl-q-head .acl-btn { margin-left: auto; font-size: 18px; }
-.acl-q-wall { columns: 3 320px; column-gap: 18px; }
+.acl-q-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; align-items: start; }
 .acl-q-card {
-  break-inside: avoid;
-  margin: 0 0 18px;
+  margin: 0;
   padding: 18px 20px 14px;
   border-radius: 12px;
   background: #f6efe1;
@@ -22657,3 +22656,12 @@ pre.artcraft-ide-code-window.is-wrapped .ide-line-num { flex: 0 0 24px; }
 .acl-tp-cover { flex-wrap: wrap; }
 .acl-tp-cover[data-hint]::after { content: attr(data-hint); flex: 1 0 100%; text-align: center; font-size: 11px; color: #9a8a70; margin-top: 2px; }
 .acl-book.is-cover-drop, .acl-stage.is-cover-drop .acl-obj { outline: 3px dashed rgba(255, 220, 150, 0.8); outline-offset: 8px; }
+/* 5.62.1: the key steps with links */
+.acl-cover-modal .acl-cm-steps { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
+.acl-cover-modal .acl-cm-step { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: var(--background-modifier-hover); }
+.acl-cover-modal .acl-cm-n { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--interactive-accent); color: var(--text-on-accent); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.acl-cover-modal .acl-cm-sb { flex: 1 1 auto; min-width: 0; }
+.acl-cover-modal button.acl-cm-link { padding: 0; border: 0; background: none; box-shadow: none; color: var(--text-accent); font-weight: 650; font-size: 13.5px; cursor: pointer; height: auto; }
+.acl-cover-modal button.acl-cm-link:hover { text-decoration: underline; }
+.acl-cover-modal .acl-cm-st { font-weight: 650; font-size: 13.5px; }
+.acl-cover-modal .acl-cm-hint { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin-top: 2px; }

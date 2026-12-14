@@ -9138,6 +9138,15 @@ class AlchemyFlowPlugin extends Plugin {
         `;
       }
 
+      // 5.62.1: a choice re-draws the panel; keep it scrolled where it was, so nothing jumps
+      const _keepBody = pop.querySelector(".focus-pop-body");
+      const _keepTop = _keepBody ? _keepBody.scrollTop : 0;
+      const _keepTab = this._lastFocusTab;
+      this._lastFocusTab = curTab;
+      requestAnimationFrame(() => {
+        const nb = pop.querySelector(".focus-pop-body");
+        if (nb && _keepTab === curTab) nb.scrollTop = _keepTop;
+      });
       pop.innerHTML = `
         <div class="focus-pop-head">
           <span class="focus-pop-badge">${sicraftIcon('focus')} <span>${isRu ? "СТУДИЯ ЧТЕНИЯ И ФОКУСА" : "READING & FOCUS STUDIO"}</span></span>
@@ -37243,13 +37252,21 @@ class AcCoverModal extends Modal {
       await p.saveSettings();
     };
     c.createDiv({ cls: "acl-cm-h", text: L("Ключ Google Books (бесплатно, по желанию)", "Google Books key (free, optional)") });
-    c.createDiv({
-      cls: "acl-cm-p is-small",
-      text: L(
-        "Без ключа Google часто отвечает «лимит исчерпан». Бесплатный ключ даёт до 1000 поисков в день и находит много русских изданий. Как получить: console.cloud.google.com → создайте проект → «APIs & Services» → включите «Books API» → «Credentials» → «Create credentials» → «API key». Карта не нужна.",
-        "Without a key Google often answers “quota exceeded”. A free key allows up to 1,000 searches a day. How to get one: console.cloud.google.com → create a project → APIs & Services → enable Books API → Credentials → Create credentials → API key. No card is needed."
-      ),
-    });
+    c.createDiv({ cls: "acl-cm-p is-small", text: L("Без ключа Google часто отвечает «лимит исчерпан». Бесплатный ключ даёт до 1000 поисков в день, карта не нужна. Три шага, войдите в свой Google-аккаунт:", "Without a key Google often answers “quota exceeded”. A free key allows up to 1,000 searches a day, no card needed. Three steps, signed in to your Google account:") });
+    const steps = c.createDiv({ cls: "acl-cm-steps" });
+    const step = (n, title, hint, url) => {
+      const st = steps.createDiv({ cls: "acl-cm-step" });
+      st.createDiv({ cls: "acl-cm-n", text: String(n) });
+      const body = st.createDiv({ cls: "acl-cm-sb" });
+      if (url) {
+        const a = body.createEl("button", { cls: "acl-cm-link", text: title + " ↗" });
+        a.onclick = () => window.open(url);
+      } else body.createDiv({ cls: "acl-cm-st", text: title });
+      body.createDiv({ cls: "acl-cm-hint", text: hint });
+    };
+    step(1, L("Включить Books API", "Enable the Books API"), L("Откроется страница Books API. Если Google попросит, создайте проект (любое название), затем нажмите «Включить» (Enable).", "The Books API page opens. If Google asks, create a project (any name), then press Enable."), "https://console.cloud.google.com/apis/library/books.googleapis.com");
+    step(2, L("Создать ключ", "Create the key"), L("Нажмите «+ Создать учётные данные» → «Ключ API» (Create credentials → API key) и скопируйте ключ.", "Press + Create credentials → API key and copy the key."), "https://console.cloud.google.com/apis/credentials");
+    step(3, L("Вставить ключ сюда", "Paste the key here"), L("Ключ начинается с «AIza». Он хранится только в настройках плагина у вас.", "The key starts with “AIza”. It is kept only in the plugin's settings on your computer."), "");
     const key = c.createEl("input", { type: "text", attr: { placeholder: "AIza…" } });
     key.addClass("acl-cm-key");
     key.value = p.settings.googleBooksKey || "";
@@ -37383,6 +37400,78 @@ Object.assign(AcLibModal.prototype, {
     _render.apply(this, arguments);
     const btn = [...this.shelfView.querySelectorAll(".acl-acts button")].find((x) => x.textContent.includes("🖼"));
     if (btn) btn.onclick = () => new AcCoverModal(this.app, this).open();
+  };
+}
+// 5.62.1: the View panel keeps its place when a choice re-draws it: the button you pressed stays exactly
+// where it was on the screen, even when parts of the panel are added a moment later
+{
+  const _vr = AcViewModal.prototype.render;
+  const _open = AcViewModal.prototype.onOpen;
+  AcViewModal.prototype.onOpen = function () {
+    // remember what was pressed last, to keep it in place through the re-draw
+    this.contentEl.addEventListener(
+      "pointerdown",
+      (e) => {
+        const b = e.target.closest("button, .acv-swatch, [role='button'], .acv-chip");
+        if (!b) return (this._anchor = null);
+        const sec = b.closest(".acv-section");
+        const lab = sec && sec.querySelector(".acv-label");
+        const cls = b.className.split(" ")[0];
+        const pool = [...(sec || this.contentEl).querySelectorAll("button, .acv-swatch, [role='button'], .acv-chip")].filter((n) => n.className.split(" ")[0] === cls);
+        const text = (b.textContent || "").trim().slice(0, 40);
+        this._anchor = { sec: lab ? lab.textContent.trim() : "", text, cls, nth: pool.indexOf(b), nthText: pool.filter((n) => (n.textContent || "").trim().slice(0, 40) === text).indexOf(b) };
+      },
+      true
+    );
+    return _open.apply(this, arguments);
+  };
+  const findAnchor = (root, a) => {
+    if (!a) return null;
+    const sec = [...root.querySelectorAll(".acv-section")].find((x) => {
+      const l = x.querySelector(".acv-label");
+      return (l ? l.textContent.trim() : "") === a.sec;
+    });
+    const pool = [...(sec || root).querySelectorAll("button, .acv-swatch, [role='button'], .acv-chip")].filter((n) => n.className.split(" ")[0] === a.cls);
+    const same = pool.filter((n) => (n.textContent || "").trim().slice(0, 40) === a.text);
+    return same[a.nthText] || same[0] || pool[a.nth] || null;
+  };
+  AcViewModal.prototype.render = function () {
+    const sc = this.contentEl;
+    const top = sc ? sc.scrollTop : 0;
+    const a = this._anchor;
+    const old = sc && a ? findAnchor(sc, a) : null;
+    const y0 = old ? old.getBoundingClientRect().top : null;
+    if (sc && top) sc.style.minHeight = sc.clientHeight + "px";
+    const r = _vr.apply(this, arguments);
+    if (!sc) return r;
+    const settle = () => {
+      if (y0 != null) {
+        const now = findAnchor(sc, a);
+        if (now) {
+          sc.scrollTop += now.getBoundingClientRect().top - y0;
+          return;
+        }
+      }
+      if (top) sc.scrollTop = top;
+    };
+    if (top || y0 != null) {
+      sc.scrollTop = top;
+      settle();
+      // parts added a moment later (the writing section, tidied rows) are settled before the frame is drawn
+      if (this._settleMo) this._settleMo.disconnect();
+      const mo = new MutationObserver(settle);
+      mo.observe(sc, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+      this._settleMo = mo;
+      requestAnimationFrame(() => {
+        settle();
+        sc.style.minHeight = "";
+      });
+      setTimeout(() => {
+        settle();
+        mo.disconnect();
+      }, 900);
+    }
+    return r;
   };
 }
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the

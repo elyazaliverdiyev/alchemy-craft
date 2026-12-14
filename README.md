@@ -29,6 +29,12 @@
 
 **Install:** Settings → Community plugins → Browse → search "Alchemy Craft". Or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
+## What's new in 5.62.1
+
+- **Nothing jumps in the View and Focus panels any more.** A choice used to re-draw the panel and throw it back to the top, so the option you pressed slid away. Now the button you pressed stays exactly where it was, even when parts of the panel are added a moment later. This applies to styles, papers, themes and backgrounds.
+- **The covers window walks you to a free Google Books key.** Two buttons open the right Google pages ("Enable the Books API", "Create the key"), with one line on what to press on each.
+- Style clean-up: the library no longer uses `!important` or CSS multi-columns, which Obsidian 1.4.5 flags. The quotes wall is a grid now.
+
 ## What's new in 5.62.0
 
 **Covers in the book's own language, and any cover from the web.**
