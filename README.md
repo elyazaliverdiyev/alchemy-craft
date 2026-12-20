@@ -39,6 +39,19 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.70.0
+
+**Royal Pro styles.** Five new looks replace Vivid, Studio, Letter, Terminal and Scholar:
+- **Royal**: ivory and gold, headings in small caps, fleurons between chapters, a gold initial at the start of each chapter, a centred quote between fine gold rules.
+- **Manuscript**: red rubrics, a ¶ before each chapter, an illuminated first letter in a gold-edged red box.
+- **Atelier**: high-contrast headings over hairlines, an italic chapter line, a large centred pull quote.
+- **Library**: green leather and gold, small caps, a glowing gold initial.
+- **Silk**: washi calm, a red seal square before each chapter, a brush-stroke divider.
+
+**New papers (Pro).** Cream, White and Paper stay. Cotton, Ivory, Parchment, Washi, a finer Linen and Noir (dark with gold flecks) replace Dot grid, Ruled, Kraft and Mist.
+
+If you had one of the older Pro styles or papers, it moves to its closest new one automatically.
+
 ## What's new in 5.69.0
 
 **The View panel is a drawer.** It slides in at the right and leaves the note uncovered, so every choice shows on the real page at once.

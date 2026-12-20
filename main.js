@@ -38861,17 +38861,20 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 // The newer styles, papers and the dark page that ignores Obsidian's theme are Pro; a choice that
 // needs Pro simply falls back to the free look while Pro is off (the saved choice is kept).
 // ---------------------------------------------------------------------------------------------
-const AC_PRO_NOTE_STYLES = new Set(["studio", "letter", "terminal", "scholar", "vivid"]);
-const AC_PRO_SURFACES = new Set(["linen", "dots", "ruled", "kraft", "mist"]);
-["vivid", "studio", "letter", "terminal", "scholar"].forEach((id) => {
+// 5.70: the Pro styles are the royal five; the older Pro styles move to them (see the migration below)
+const AC_PRO_NOTE_STYLES = new Set(["royal", "manuscript", "atelier", "library", "silk"]);
+const AC_OLD_STYLE_MAP = { vivid: "royal", studio: "atelier", letter: "manuscript", terminal: "library", scholar: "silk" };
+const AC_OLD_SURFACE_MAP = { dots: "ivory", ruled: "cotton", kraft: "parchment", mist: "washi" };
+const AC_PRO_SURFACES = new Set(["cotton", "ivory", "parchment", "washi", "linen", "noir"]);
+["royal", "manuscript", "atelier", "library", "silk"].forEach((id) => {
   if (!NOTE_STYLE_IDS.includes(id)) NOTE_STYLE_IDS.push(id);
 });
 Object.assign(NOTE_STYLE_LABELS, {
-  vivid: { en: "Vivid", ru: "Яркий", glyph: "Aa" },
-  studio: { en: "Studio", ru: "Студия", glyph: "Aa" },
-  letter: { en: "Letter", ru: "Письмо", glyph: "Aa" },
-  terminal: { en: "Terminal", ru: "Терминал", glyph: "Aa" },
-  scholar: { en: "Scholar", ru: "Учёный", glyph: "Aa" },
+  royal: { en: "Royal", ru: "Королевский", glyph: "Aa" },
+  manuscript: { en: "Manuscript", ru: "Манускрипт", glyph: "Aa" },
+  atelier: { en: "Atelier", ru: "Ателье", glyph: "Aa" },
+  library: { en: "Library", ru: "Библиотека", glyph: "Aa" },
+  silk: { en: "Silk", ru: "Шёлк", glyph: "Aa" },
 });
 // the tiles of the pickers: what each look is like, drawn small
 AC_STYLE_TILES.length = 0;
@@ -38882,22 +38885,23 @@ AC_STYLE_TILES.push(
   { id: "minimal", en: "Minimal", ru: "Минимал", font: "system-ui, 'Segoe UI', sans-serif", bg: "#ffffff", ink: "#3a3a3a", accent: "#b5b5b5" },
   { id: "notebook", en: "Notebook", ru: "Тетрадь", font: "'Segoe Print', 'Bradley Hand', 'Comic Neue', cursive", bg: "#fffef7", ink: "#24366b", accent: "#e0533f", ruled: true },
   { id: "night", en: "Night", ru: "Ночь", font: "Literata, Georgia, serif", bg: "#1a1714", ink: "#e8d9c0", accent: "#f0b25e" },
-  { id: "vivid", en: "Vivid", ru: "Яркий", font: "'Segoe UI Variable Text', Inter, sans-serif", bg: "#ffffff", ink: "#1f2328", accent: "#D9487A", pro: true },
-  { id: "studio", en: "Studio", ru: "Студия", font: "Inter, 'Segoe UI', sans-serif", bg: "#f7f8fb", ink: "#151a24", accent: "#5b5bf0", pro: true },
-  { id: "letter", en: "Letter", ru: "Письмо", font: "'Cormorant Garamond', Garamond, Georgia, serif", head: "'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive", bg: "#fbf5ea", ink: "#3b2f25", accent: "#b0574a", pro: true },
-  { id: "terminal", en: "Terminal", ru: "Терминал", font: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace", bg: "#0f1512", ink: "#c8f5d4", accent: "#4ade80", pro: true },
-  { id: "scholar", en: "Scholar", ru: "Учёный", font: "'EB Garamond', Garamond, 'Times New Roman', serif", bg: "#fdfbf6", ink: "#1d1b18", accent: "#7a2e2e", pro: true }
+  { id: "royal", en: "Royal", ru: "Королевский", font: "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif", bg: "#fffbf1", ink: "#2b261e", accent: "#A8792B", pro: true },
+  { id: "manuscript", en: "Manuscript", ru: "Манускрипт", font: "'Book Antiqua', 'Palatino Linotype', Garamond, Georgia, serif", bg: "#f6ecd6", ink: "#3a2b18", accent: "#9E2B25", pro: true },
+  { id: "atelier", en: "Atelier", ru: "Ателье", font: "Constantia, Georgia, serif", head: "'Bodoni MT', Didot, 'Bodoni 72', Constantia, Georgia, serif", bg: "#ffffff", ink: "#141414", accent: "#B08D57", pro: true },
+  { id: "library", en: "Library", ru: "Библиотека", font: "'Palatino Linotype', 'Book Antiqua', Georgia, serif", bg: "#14241c", ink: "#ede3cc", accent: "#D4AF6A", pro: true },
+  { id: "silk", en: "Silk", ru: "Шёлк", font: "'Yu Mincho', 'Hiragino Mincho ProN', 'MS Mincho', Georgia, serif", bg: "#f7f3ea", ink: "#2a2825", accent: "#C8372D", pro: true }
 );
 AC_SURFACE_TILES.length = 0;
 AC_SURFACE_TILES.push(
   { id: "white", en: "White", ru: "Белая", color: "#ffffff" },
   { id: "book", en: "Cream", ru: "Кремовая", color: "#fbf6ea" },
   { id: "grain", en: "Paper", ru: "Бумага", color: "#f3ecdd" },
-  { id: "linen", en: "Linen", ru: "Лён", color: "repeating-linear-gradient(45deg, #efe9dc 0 2px, #f5f0e5 2px 4px)", pro: true },
-  { id: "dots", en: "Dot grid", ru: "Точки", color: "radial-gradient(#c9c6bd 1.2px, transparent 1.4px) 0 0 / 7px 7px, #fcfcfa", pro: true },
-  { id: "ruled", en: "Ruled", ru: "Линейка", color: "linear-gradient(90deg, transparent 5px, rgba(224,83,63,.6) 5px 6px, transparent 6px), repeating-linear-gradient(#fffef8 0 6px, #cfe0f2 6px 7px)", pro: true },
-  { id: "kraft", en: "Kraft", ru: "Крафт", color: "#e5d5b8", pro: true },
-  { id: "mist", en: "Mist", ru: "Туман", color: "linear-gradient(135deg, #eef3fa, #f7eff6)", pro: true }
+  { id: "cotton", en: "Cotton", ru: "Хлопок", color: "#fbfaf6", pro: true },
+  { id: "ivory", en: "Ivory", ru: "Слоновая кость", color: "radial-gradient(ellipse at 50% 0%, #ffffff, #fffbf1 55%, #f3e6c8)", pro: true },
+  { id: "parchment", en: "Parchment", ru: "Пергамент", color: "radial-gradient(circle at 20% 25%, rgba(150,100,40,.25), transparent 35%), radial-gradient(ellipse at 50% 50%, #f3e6c9 50%, #dcc496)", pro: true },
+  { id: "washi", en: "Washi", ru: "Васи", color: "repeating-linear-gradient(100deg, rgba(120,105,80,.07) 0 1px, transparent 1px 9px), #f7f3ea", pro: true },
+  { id: "linen", en: "Linen", ru: "Лён", color: "repeating-linear-gradient(0deg, #efe8da 0 1px, #f6f1e7 1px 2px)", pro: true },
+  { id: "noir", en: "Noir", ru: "Ночная", color: "radial-gradient(1.2px 1.2px at 30% 40%, #d9b26a, transparent), radial-gradient(1px 1px at 70% 70%, #d9b26a, transparent), #17161a", pro: true }
 );
 const AC_PAGE_THEMES = [
   { id: "auto", en: "As Obsidian", ru: "Как в Obsidian", color: "linear-gradient(135deg, #ffffff 50%, #222 50%)" },
@@ -38922,7 +38926,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (theme === "dark" && !pro) theme = "auto";
     const obsDark = document.body.classList.contains("theme-dark");
     let dark = theme === "dark" || (theme === "auto" && obsDark);
-    if (style === "night" || style === "terminal") dark = true;
+    if (style === "night" || style === "terminal" || style === "library" || surface === "noir") dark = true;
     return { style, surface, theme, dark };
   },
   applyPageLook() {
@@ -42957,6 +42961,32 @@ acGroupWritingSection = function (modal) {
   };
 }
 
+
+// 5.70: older Pro styles and papers move to the new ones (once)
+{
+  const _ol = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _ol.apply(this, arguments);
+    try {
+      const s = this.settings;
+      let changed = false;
+      if (AC_OLD_STYLE_MAP[s.noteStyle]) {
+        s.noteStyle = AC_OLD_STYLE_MAP[s.noteStyle];
+        changed = true;
+      }
+      if (AC_OLD_SURFACE_MAP[s.surfaceMode]) {
+        s.surfaceMode = AC_OLD_SURFACE_MAP[s.surfaceMode];
+        changed = true;
+      }
+      if (changed) {
+        await this.saveSettings();
+        if (typeof this.applyPageLook === "function") this.applyPageLook();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+}
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */
