@@ -39,6 +39,11 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.65.0
+
+- **Choose how long the page stays close.** Typing zoom now has "Steps back after": 0.8 s (as before), 1.5, 2.5 or 4 seconds after your last key. Find it in View → While you write, under the zoom strength, and in the plugin settings. Longer holds are Pro.
+- **The shelf of pinned notes is easy to bring back.** If its sidebar tab gets closed, the new 🔖 button on the left ribbon opens it again with all your pinned notes and colour groups.
+
 ## What's new in 5.64.0
 
 **Writing that stays smooth.**

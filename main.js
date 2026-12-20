@@ -33587,6 +33587,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.registerView(AC_SHELF_VIEW, (leaf) => new AcShelfView(leaf, this));
     const ru = this.isRuUi();
     this.addCommand({ id: "shelf-open", name: ru ? "Полка: открыть" : "Shelf: open", callback: () => this.openShelf() });
+    // 5.65: a closed shelf is easy to bring back: a button on the left ribbon
+    this.addRibbonIcon("bookmark", ru ? "Полка: закреплённые заметки" : "Shelf: pinned notes", () => this.openShelf());
     this.addCommand({
       id: "shelf-pin-note",
       name: ru ? "Полка: закрепить или открепить эту заметку" : "Shelf: pin or unpin this note",
@@ -38363,7 +38365,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   setupTypingZoom() {
     if (this.settings.typingZoom === undefined) this.settings.typingZoom = true;
     if (this.settings.typingDark === undefined) this.settings.typingDark = false;
-    const IDLE = 800; // ms without a key before it pulls back
+    // 5.65: how long the page stays close after the last key before it steps back (0.8 s by default; longer holds
+    // are a Pro choice in the View panel)
+    const IDLE = () => Math.round(Math.max(0.8, Math.min(5, Number(this.settings.typingZoomHold) || 0.8)) * 1000);
     const cam = { s: 1, tx: 0, ty: 0, el: null, keys: [], last: 0, raf: 0, wc: false, crisp: 0, dark: false, gx: null, gy: null, t: 0 };
     const setDark = (on) => {
       if (cam.dark === on) return;
@@ -38433,7 +38437,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       const el = mv && mv.contentEl && mv.contentEl.querySelector(":scope > .markdown-source-view");
       if (cam.el && cam.el !== el) release();
       if (!el || !cm) return release();
-      const typing = performance.now() - cam.last < IDLE && (cm.hasFocus || cm.contentDOM.contains(document.activeElement));
+      const typing = performance.now() - cam.last < IDLE() && (cm.hasFocus || cm.contentDOM.contains(document.activeElement));
       let ts = 1;
       let ttx = 0;
       let tty = 0;
@@ -38637,6 +38641,16 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       [z && zs === 1.9, L("Сильно 1.9×", "Close 1.9×"), async () => { s.typingZoomScale = 1.9; await this.setWritingOption("typingZoom", true); }],
       [z && zs === 2.4, L("Очень близко 2.4×", "Very close 2.4×"), async () => { s.typingZoomScale = 2.4; await this.setWritingOption("typingZoom", true); }],
     ]);
+    // 5.65: how long the page stays close after you stop
+    if (z) {
+      const hold = Number(s.typingZoomHold) || 0.8;
+      const setHold = async (v) => {
+        if (v !== 0.8 && this.pgNeedPro(L("Время возврата", "Step-back delay"))) return;
+        s.typingZoomHold = v;
+        await this.saveSettings();
+      };
+      chips([0.8, 1.5, 2.5, 4].map((v, i) => [hold === v, (i ? "" : L("Отъезжает через ", "Steps back after ")) + String(v).replace(".", L(",", ".")) + L(" с", " s") + (v !== 0.8 ? " · Pro" : ""), () => setHold(v)]));
+    }
     chips([
       [!!s.typingDark, L("Темнота при наборе: вкл", "Lights off while typing: on"), () => this.setWritingOption("typingDark", true)],
       [!s.typingDark, L("Выкл", "Off"), () => this.setWritingOption("typingDark", false)],
@@ -38733,6 +38747,17 @@ Object.assign(AlchemyFlowPlugin.prototype, {
             if (v === "0") return p.setWritingOption("typingZoom", false);
             s.typingZoomScale = Number(v);
             await p.setWritingOption("typingZoom", true);
+          });
+        });
+      new Setting(box)
+        .setName(L("Отъезжает через", "Steps back after"))
+        .setDesc(L("Сколько страница остаётся близко после последней клавиши. Дольше 0,8 с — Pro.", "How long the page stays close after the last key. Longer than 0.8 s is Pro."))
+        .addDropdown((d) => {
+          [0.8, 1.5, 2.5, 4].forEach((v) => d.addOption(String(v), String(v).replace(".", L(",", ".")) + L(" с", " s")));
+          d.setValue(String(Number(s.typingZoomHold) || 0.8)).onChange(async (v) => {
+            if (Number(v) !== 0.8 && p.pgNeedPro(L("Время возврата", "Step-back delay"))) return d.setValue(String(Number(s.typingZoomHold) || 0.8));
+            s.typingZoomHold = Number(v);
+            await p.saveSettings();
           });
         });
       new Setting(box)
