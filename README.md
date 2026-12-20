@@ -39,6 +39,15 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.67.0
+
+**A pen worth holding (Pro).**
+- **Four writing instruments.** A royal quill (ivory vane, gold nib and band), a peacock feather with its eye, a raven feather with a blue-violet sheen, and an antique fountain pen in black lacquer with gold bands and a clip. Choose one, or switch the pen off, in View → While you write → Quill at the caret.
+- **Burning from the nib up.** A feather catches fire where it writes and burns upward, gone in place, with embers rising where they are born. The fountain pen dissolves into gold.
+- **Radiance**, a new caret look: the halo with a long thin streak of light through the line and two faint lens glints. The Writer's room preset now uses it.
+
+**A better welcome.** The demo line is lit by the real light and pen, the quill is no longer cut off, and plain line icons replace the emoji (also on the presets).
+
 ## What's new in 5.66.0
 
 **More life in the writing (Pro).**

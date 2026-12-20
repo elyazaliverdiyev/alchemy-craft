@@ -23202,3 +23202,17 @@ body.ac-glow-caret[data-ac-ink="dark"][data-ac-heat="3"] .cm-content .ac-hot { a
 @media (prefers-reduced-motion: reduce) {
   .acw-ch, .acw-stage.is-burn .acw-caret::after { animation: none; }
 }
+
+/* 5.67: the welcome stage is lit by the real light and quill; the quill may rise above the stage */
+.acw-stage { overflow: visible; margin-top: 64px; height: 92px; }
+.acw-line { top: 30px; }
+.acw-cv { position: absolute; left: 0; top: -110px; width: 100%; height: calc(100% + 130px); pointer-events: none; }
+.acw-ic { color: #eab37a; }
+.acw-ic svg { width: 22px; height: 22px; stroke-width: 1.6; }
+.modal.ac-welcome .acw-acts button { display: inline-flex; align-items: center; gap: 7px; }
+.acw-bi { display: inline-flex; color: #f0b27a; }
+.acw-bi svg { width: 15px; height: 15px; stroke-width: 1.8; }
+.acv-preset-i { display: inline-flex; color: #d98a4e; margin-right: 2px; }
+.acv-preset-i svg { width: 15px; height: 15px; stroke-width: 1.8; }
+.modal.artcraft-view-modal.artcraft-view-modal button.acv-preset { justify-content: flex-start; }
+.modal.artcraft-view-modal.artcraft-view-modal button.acv-preset .acv-pro-tag { margin-left: auto; }

@@ -38624,6 +38624,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       chips([
         ["beam", "Луч", "Beam"],
         ["halo", "Ореол · Pro", "Halo · Pro"],
+        ["flare", "Сияние · Pro", "Radiance · Pro"],
         ["candle", "Свеча · Pro", "Candle · Pro"],
         ["comet", "Комета · Pro", "Comet · Pro"],
         ["neon", "Неон · Pro", "Neon · Pro"],
@@ -41532,7 +41533,7 @@ const AC_TEMPER = [
         m.x += m.vx * k;
         m.y += m.vy * k;
         const u = m.age / m.life;
-        const rgb = u < 0.3 ? [255, 236, 170] : u < 0.6 ? [255, 170, 70] : [210, 80, 40];
+        const rgb = m.gold ? (u < 0.5 ? [255, 244, 200] : [236, 190, 90]) : u < 0.3 ? [255, 236, 170] : u < 0.6 ? [255, 170, 70] : [210, 80, 40];
         this.glow(rgb, m.x, m.y, m.s * 3.4, (1 - u) * (dk ? 0.7 : 0.55), false);
         c.globalAlpha = 1 - u;
         c.fillStyle = "rgb(" + rgb.join(",") + ")";
@@ -41658,10 +41659,10 @@ const AC_TEMPER = [
 
 // writing presets: one click sets up a whole way of writing
 const AC_WRITE_PRESETS = [
-  { id: "room", ru: "🔥 Писательская комната", en: "🔥 Writer's room", pro: true, s: { glowCaret: true, caretStyle: "embers", caretLook: "halo", writingHeat: true, typingZoom: true, typingZoomScale: 1.9, typingZoomHold: 1.5, typingDark: true, writingPen: true, writingSheen: true, writingAura: true } },
-  { id: "calm", ru: "🕯 Тихий свет", en: "🕯 Quiet light", pro: false, s: { glowCaret: true, caretStyle: "light", caretLook: "beam", typingZoom: false, typingDark: false, writingPen: false, writingAura: false } },
-  { id: "sakura", ru: "🌸 Сакура", en: "🌸 Sakura", pro: true, s: { glowCaret: true, caretStyle: "sakura", caretLook: "beam", typingZoom: true, typingZoomScale: 1.5, typingZoomHold: 0.8, typingDark: false, writingPen: false, writingSheen: true, writingAura: true } },
-  { id: "ink", ru: "🖋 Чернила и перо", en: "🖋 Ink and quill", pro: true, s: { glowCaret: true, caretStyle: "pen", caretLook: "beam", typingZoom: false, typingDark: false, writingPen: true, writingSheen: true, writingAura: false } },
+  { id: "room", icon: "flame", ru: "Писательская комната", en: "Writer's room", pro: true, s: { glowCaret: true, caretStyle: "embers", caretLook: "flare", writingHeat: true, typingZoom: true, typingZoomScale: 1.9, typingZoomHold: 1.5, typingDark: true, writingPen: true, writingSheen: true, writingAura: true } },
+  { id: "calm", icon: "sparkle", ru: "Тихий свет", en: "Quiet light", pro: false, s: { glowCaret: true, caretStyle: "light", caretLook: "beam", typingZoom: false, typingDark: false, writingPen: false, writingAura: false } },
+  { id: "sakura", icon: "flower-2", ru: "Сакура", en: "Sakura", pro: true, s: { glowCaret: true, caretStyle: "sakura", caretLook: "beam", typingZoom: true, typingZoomScale: 1.5, typingZoomHold: 0.8, typingDark: false, writingPen: false, writingSheen: true, writingAura: true } },
+  { id: "ink", icon: "pen-tool", ru: "Чернила и перо", en: "Ink and quill", pro: true, s: { glowCaret: true, caretStyle: "pen", caretLook: "beam", typingZoom: false, typingDark: false, writingPen: true, writingSheen: true, writingAura: false } },
 ];
 Object.assign(AlchemyFlowPlugin.prototype, {
   // a Pro writing effect that is switched on (default on)
@@ -41690,6 +41691,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const light = this._light;
     if (!light) return;
     light.fxOn = (key) => this.acFxOn(key);
+    light.penKindFn = () => this.settings.writingPenKind || "royal";
     const plugin = this;
     try {
       const { EditorView } = require("@codemirror/view");
@@ -41785,6 +41787,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const act = this.acPresetActive();
     AC_WRITE_PRESETS.forEach((p) => {
       const b = pre.createEl("button", { cls: "acv-preset" + (act === p.id ? " is-on" : "") });
+      require("obsidian").setIcon(b.createSpan({ cls: "acv-preset-i" }), p.icon);
       b.createSpan({ cls: "acv-preset-t", text: ru ? p.ru : p.en });
       if (p.pro) b.createSpan({ cls: "acv-pro-tag", text: "PRO" });
       b.onclick = async () => {
@@ -41793,8 +41796,24 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       };
     });
     if (label) label.after(pre);
+    {
+      const on = s.writingPen !== false;
+      const kind = s.writingPenKind || "royal";
+      const row = sec.createDiv({ cls: "acv-page-row" });
+      [["off", L("Выкл", "Off")]].concat(AC_PENS.map((x) => [x.id, (ru ? x.ru : x.en) + " · Pro"])).forEach(([id, label]) => {
+        const b = row.createEl("button", { cls: "acv-chip" + ((id === "off" ? !on : on && kind === id) ? " is-on" : "") });
+        b.createSpan({ text: label });
+        b.onclick = async () => {
+          if (id !== "off" && !s.isPro && this.pgNeedPro(L("Перо у курсора", "Quill at the caret"))) return;
+          s.writingPen = id !== "off";
+          if (id !== "off") s.writingPenKind = id;
+          await this.saveSettings();
+          modal.render();
+        };
+      });
+      row.dataset.acvLabel = L("Перо у курсора", "Quill at the caret");
+    }
     [
-      ["writingPen", L("Перо у курсора", "Quill at the caret")],
       ["writingSheen", L("Закалка предложений", "Tempered sentences")],
       ["writingAura", L("Аура ровного ритма", "Steady rhythm aura")],
     ].forEach(([key, text]) => {
@@ -41831,43 +41850,81 @@ class AcWelcomeModal extends Modal {
     c.createDiv({ cls: "acw-kicker", text: "Alchemy Craft" });
     c.createDiv({ cls: "acw-h", text: L("Пишите со светом", "Write with light") });
     c.createDiv({ cls: "acw-lead", text: L("Несколько вещей, ради которых стоит открыть эту заметку ещё раз.", "A few things worth opening this note again for.") });
-    // a small stage that writes by itself
+    // a small stage that writes by itself, lit by the same light and quill as the editor
     const stage = c.createDiv({ cls: "acw-stage" });
     const line = stage.createDiv({ cls: "acw-line" });
-    const caret = stage.createDiv({ cls: "acw-caret" });
+    const cv = stage.createEl("canvas", { cls: "acw-cv" });
     const phrases = ru
       ? ["Свет идёт впереди слов.", "Буквы вспыхивают и остывают.", "Пауза — и перо сгорает."]
       : ["The light walks ahead of the words.", "Letters glow, then cool down.", "Pause, and the quill burns away."];
-    let pi = 0;
+    const fx = Object.create(AcLight.prototype);
+    fx.ctx = cv.getContext("2d");
+    fx.dark = true;
+    fx.t = 0;
+    fx.embers = [];
+    fx.sweeps = [];
+    fx.lookFn = () => "flare";
+    fx.penKindFn = () => p.settings.writingPenKind || "royal";
+    fx.fxOn = (k) => k === "writingPen";
+    const car = { x: 0, y: 0, h: 30 };
+    fx.caret = () => car;
+    let energy = 0;
     let alive = true;
+    let last = performance.now();
+    const fit = () => {
+      const d = window.devicePixelRatio || 1;
+      const r = cv.getBoundingClientRect();
+      cv.width = Math.round(r.width * d);
+      cv.height = Math.round(r.height * d);
+      fx.ctx.setTransform(d, 0, 0, d, 0, 0);
+      fx.W = r.width;
+      fx.H = r.height;
+    };
+    const tick = (now) => {
+      if (!alive) return;
+      const k = Math.min(3, Math.max(0.25, (now - last) / 16.667));
+      last = now;
+      fx.t += k;
+      energy *= Math.pow(0.965, k);
+      fx.ctx.clearRect(0, 0, fx.W || 0, fx.H || 0);
+      const S = AC_LIGHT.embers || AC_LIGHT.light;
+      if (energy > 0.02) fx.beam(car.x, car.y, car.h, Math.min(1, energy), S, S.d, "lighter", k, 0, true, true);
+      fx.fxStep(now);
+      requestAnimationFrame(tick);
+    };
     this.stop = () => (alive = false);
+    let pi = 0;
     const typeOne = async () => {
+      fit();
+      requestAnimationFrame(tick);
+      const off = cv.getBoundingClientRect();
       while (alive) {
         line.empty();
         const t = phrases[pi++ % phrases.length];
         for (const ch of t) {
           if (!alive) return;
           const sp = line.createSpan({ cls: "acw-ch", text: ch });
-          caret.style.left = line.offsetLeft + sp.offsetLeft + sp.offsetWidth + 3 + "px";
-          stage.addClass("is-typing");
-          await new Promise((r) => setTimeout(r, 55 + Math.random() * 55));
+          const r = sp.getBoundingClientRect();
+          car.x = r.right - off.left + 2;
+          car.y = r.top - off.top + r.height / 2;
+          car.h = r.height * 0.9;
+          energy = Math.min(1.2, energy + 0.3);
+          fx.fxType(null, { l: car.x - 8, r: car.x, t: car.y - car.h / 2 }, car.h, false);
+          await new Promise((res) => setTimeout(res, 60 + Math.random() * 55));
         }
-        stage.removeClass("is-typing");
-        stage.addClass("is-burn");
-        await new Promise((r) => setTimeout(r, 1900));
-        stage.removeClass("is-burn");
+        await new Promise((res) => setTimeout(res, 2600));
       }
     };
     requestAnimationFrame(() => typeOne());
     const grid = c.createDiv({ cls: "acw-grid" });
     [
-      ["✨", L("Свет за словами", "Light behind the words"), L("Курсор светится, буквы остывают за ним.", "The caret glows, letters cool behind it."), false],
-      ["🔥", L("Нагрев и закалка", "Heat and tempering"), L("Долгий набор раскаляет строку, точка закаляет её.", "A long run heats the line, a full stop tempers it."), true],
-      ["🪶", L("Перо, которое сгорает", "A quill that burns"), L("Перо пишет у курсора и вспыхивает на паузе.", "A quill writes at the caret and flares on a pause."), true],
-      ["📚", L("Домашняя библиотека", "A home library"), L("Полки с 3D-книгами, чтение EPUB и PDF, пометки.", "Shelves of 3D books, EPUB and PDF reading, marks."), false],
+      ["sparkles", L("Свет за словами", "Light behind the words"), L("Курсор светится, буквы остывают за ним.", "The caret glows, letters cool behind it."), false],
+      ["flame", L("Нагрев и закалка", "Heat and tempering"), L("Долгий набор раскаляет строку, точка закаляет её.", "A long run heats the line, a full stop tempers it."), true],
+      ["feather", L("Перо, которое сгорает", "A quill that burns"), L("Перо пишет у курсора и вспыхивает на паузе.", "A quill writes at the caret and flares on a pause."), true],
+      ["library", L("Домашняя библиотека", "A home library"), L("Полки с 3D-книгами, чтение EPUB и PDF, пометки.", "Shelves of 3D books, EPUB and PDF reading, marks."), false],
     ].forEach(([ic, t, d, pro]) => {
       const it = grid.createDiv({ cls: "acw-tile" });
-      it.createDiv({ cls: "acw-ic", text: ic });
+      require("obsidian").setIcon(it.createDiv({ cls: "acw-ic" }), ic);
       const tt = it.createDiv({ cls: "acw-t", text: t });
       if (pro) tt.createSpan({ cls: "acw-pro", text: "PRO" });
       it.createDiv({ cls: "acw-d", text: d });
@@ -41879,11 +41936,15 @@ class AcWelcomeModal extends Modal {
       if (!p.settings.isPro && typeof p.startProTestDrive60s === "function") await p.startProTestDrive60s();
       await p.openWritingPlayground();
     };
-    const room = acts.createEl("button", { text: L("🔥 Включить «Писательскую комнату»", "🔥 Turn on the Writer's room") });
+    const room = acts.createEl("button");
+    require("obsidian").setIcon(room.createSpan({ cls: "acw-bi" }), "flame");
+    room.createSpan({ text: L("Включить «Писательскую комнату»", "Turn on the Writer's room") });
     room.onclick = async () => {
       await p.applyWritingPreset("room");
     };
-    const lib = acts.createEl("button", { text: L("📚 Открыть библиотеку", "📚 Open the library") });
+    const lib = acts.createEl("button");
+    require("obsidian").setIcon(lib.createSpan({ cls: "acw-bi" }), "library");
+    lib.createSpan({ text: L("Открыть библиотеку", "Open the library") });
     lib.onclick = () => {
       this.close();
       p.openBookshelf();
@@ -41914,6 +41975,294 @@ class AcWelcomeModal extends Modal {
     } catch (e) {
       console.error(e);
     }
+  };
+}
+
+// =========================================================================
+// 5.67: A PEN WORTH HOLDING. Four writing instruments to choose from: a royal quill (ivory vane, gold nib and
+// band), a peacock feather (with its eye), a raven feather (black with a blue-violet sheen) and an antique
+// fountain pen (black lacquer, gold bands and clip). A feather burns from the nib upward and is gone in
+// place; the fountain pen dissolves into gold. Plus "Radiance", a brighter light: a halo with a long thin
+// streak through the line, like light through a lens.
+// =========================================================================
+const AC_PENS = [
+  { id: "royal", ru: "Царское перо", en: "Royal quill" },
+  { id: "peacock", ru: "Павлинье", en: "Peacock" },
+  { id: "raven", ru: "Ворон", en: "Raven" },
+  { id: "antique", ru: "Старинная ручка", en: "Antique pen" },
+];
+{
+  const L6 = AcLight.prototype;
+  const rgba = (c, a) => "rgba(" + c.join(",") + "," + a + ")";
+  // the vane of a feather, nib at 0,0 and the tip at Lq on the x axis; notches make it look real
+  const vanePath = (c, Lq, W, x0) => {
+    c.beginPath();
+    c.moveTo(x0, 0);
+    c.bezierCurveTo(Lq * 0.36, -W * 1.0, Lq * 0.6, -W * 1.08, Lq * 0.72, -W * 0.86);
+    c.lineTo(Lq * 0.7, -W * 0.7);
+    c.lineTo(Lq * 0.76, -W * 0.8);
+    c.bezierCurveTo(Lq * 0.88, -W * 0.62, Lq * 0.97, -W * 0.3, Lq * 1.04, -W * 0.02);
+    c.quadraticCurveTo(Lq * 1.06, W * 0.04, Lq * 1.0, W * 0.12);
+    c.bezierCurveTo(Lq * 0.9, W * 0.42, Lq * 0.74, W * 0.56, Lq * 0.6, W * 0.56);
+    c.lineTo(Lq * 0.58, W * 0.42);
+    c.lineTo(Lq * 0.54, W * 0.56);
+    c.bezierCurveTo(Lq * 0.42, W * 0.56, Lq * 0.3, W * 0.36, x0, 0);
+    c.closePath();
+  };
+  const goldNib = (c, h, len) => {
+    const g = c.createLinearGradient(0, -h * 0.12, 0, h * 0.12);
+    g.addColorStop(0, "#fff1b8");
+    g.addColorStop(0.45, "#e2b04a");
+    g.addColorStop(1, "#9a6a1e");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.quadraticCurveTo(len * 0.45, -h * 0.13, len, -h * 0.13);
+    c.lineTo(len, h * 0.13);
+    c.quadraticCurveTo(len * 0.45, h * 0.13, 0, 0);
+    c.fill();
+    c.strokeStyle = "rgba(70,40,8,0.7)";
+    c.lineWidth = 0.7;
+    c.beginPath();
+    c.moveTo(len * 0.08, 0);
+    c.lineTo(len * 0.62, 0);
+    c.stroke();
+    c.fillStyle = "rgba(70,40,8,0.75)";
+    c.beginPath();
+    c.arc(len * 0.66, 0, Math.max(0.8, h * 0.028), 0, 6.283);
+    c.fill();
+  };
+  const band = (c, x, w, h) => {
+    const g = c.createLinearGradient(0, -h, 0, h);
+    g.addColorStop(0, "#fff0b0");
+    g.addColorStop(0.5, "#d9a441");
+    g.addColorStop(1, "#8a5c18");
+    c.fillStyle = g;
+    c.fillRect(x, -h, w, h * 2);
+  };
+  L6.drawPenBody = function (kind, c, h, Lq, W, dk, base) {
+    if (kind === "antique") {
+      const R = h * 0.17;
+      // section and nib
+      goldNib(c, h, Lq * 0.15);
+      c.fillStyle = dk ? "#2b2b33" : "#1c1c22";
+      c.beginPath();
+      c.moveTo(Lq * 0.15, -R * 0.75);
+      c.lineTo(Lq * 0.24, -R);
+      c.lineTo(Lq * 0.24, R);
+      c.lineTo(Lq * 0.15, R * 0.75);
+      c.closePath();
+      c.fill();
+      // the lacquered body with a light stripe
+      const g = c.createLinearGradient(0, -R, 0, R);
+      g.addColorStop(0, "#5a5a68");
+      g.addColorStop(0.18, "#16161c");
+      g.addColorStop(0.55, "#0b0b0f");
+      g.addColorStop(1, "#24242c");
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(Lq * 0.24, -R);
+      c.lineTo(Lq * 0.98, -R);
+      c.quadraticCurveTo(Lq * 1.06, 0, Lq * 0.98, R);
+      c.lineTo(Lq * 0.24, R);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = dk ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.18)";
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(Lq * 0.27, -R * 0.55);
+      c.lineTo(Lq * 0.96, -R * 0.55);
+      c.stroke();
+      band(c, Lq * 0.24, Lq * 0.025, R);
+      band(c, Lq * 0.58, Lq * 0.03, R);
+      band(c, Lq * 0.9, Lq * 0.022, R);
+      // the clip
+      const cg = c.createLinearGradient(0, -R * 1.9, 0, -R);
+      cg.addColorStop(0, "#fff0b0");
+      cg.addColorStop(1, "#a9741f");
+      c.fillStyle = cg;
+      c.beginPath();
+      c.moveTo(Lq * 0.62, -R * 1.05);
+      c.lineTo(Lq * 0.64, -R * 1.6);
+      c.lineTo(Lq * 0.92, -R * 1.6);
+      c.lineTo(Lq * 0.93, -R * 1.05);
+      c.closePath();
+      c.fill();
+      c.beginPath();
+      c.arc(Lq * 0.64, -R * 1.42, R * 0.28, 0, 6.283);
+      c.fill();
+      return;
+    }
+    const pal =
+      kind === "peacock"
+        ? { a: [40, 120, 110], b: [30, 150, 130], c: [110, 170, 90], rim: [200, 220, 140], barb: "rgba(220,240,200,0.25)", rach: [230, 225, 200] }
+        : kind === "raven"
+        ? { a: [24, 24, 32], b: [30, 32, 46], c: [70, 60, 120], rim: [120, 150, 230], barb: "rgba(150,160,220,0.22)", rach: [60, 60, 72] }
+        : { a: [255, 252, 244], b: [246, 238, 222], c: base, rim: [214, 176, 98], barb: dk ? "rgba(255,255,255,0.22)" : "rgba(120,92,50,0.2)", rach: [250, 240, 214] };
+    // vane
+    vanePath(c, Lq, W, Lq * 0.3);
+    const g = c.createLinearGradient(Lq * 0.3, 0, Lq, 0);
+    g.addColorStop(0, rgba(pal.a, 0.98));
+    g.addColorStop(0.55, rgba(pal.b, 0.96));
+    g.addColorStop(1, rgba(pal.c, kind === "royal" ? 0.8 : 0.95));
+    c.fillStyle = g;
+    c.fill();
+    // depth: darker near the shaft
+    const sh = c.createLinearGradient(0, -W, 0, W * 0.6);
+    sh.addColorStop(0, "rgba(0,0,0,0)");
+    sh.addColorStop(0.5, kind === "raven" ? "rgba(255,255,255,0.06)" : "rgba(80,60,30,0.12)");
+    sh.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = sh;
+    c.fill();
+    // a soft sheen across the vane
+    const sg = c.createLinearGradient(Lq * 0.4, -W, Lq * 0.8, W * 0.4);
+    sg.addColorStop(0, "rgba(255,255,255,0)");
+    sg.addColorStop(0.5, kind === "raven" ? "rgba(140,120,255,0.22)" : "rgba(255,255,255,0.28)");
+    sg.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = sg;
+    c.fill();
+    c.lineWidth = 0.9;
+    c.strokeStyle = rgba(pal.rim, kind === "royal" ? 0.75 : 0.6);
+    c.stroke();
+    // the peacock's eye
+    if (kind === "peacock") {
+      const ex = Lq * 0.82;
+      const ey = -W * 0.18;
+      [[W * 0.42, "#c9a43c"], [W * 0.32, "#1f7f86"], [W * 0.2, "#173a8c"], [W * 0.1, "#0b1440"]].forEach(([r, col]) => {
+        c.fillStyle = col;
+        c.beginPath();
+        c.ellipse(ex, ey, r * 1.25, r, -0.1, 0, 6.283);
+        c.fill();
+      });
+    }
+    // barbs, curving out from the shaft
+    c.strokeStyle = pal.barb;
+    c.lineWidth = 0.6;
+    for (let i = 1; i < 16; i++) {
+      const x = Lq * (0.33 + i * 0.043);
+      const sn = Math.sin((i / 16) * Math.PI);
+      c.beginPath();
+      c.moveTo(x, -0.5);
+      c.quadraticCurveTo(x + Lq * 0.03, -W * 0.5 * sn, x + Lq * 0.075, -W * 0.92 * sn);
+      c.moveTo(x, 0.5);
+      c.quadraticCurveTo(x + Lq * 0.025, W * 0.3 * sn, x + Lq * 0.06, W * 0.5 * sn);
+      c.stroke();
+    }
+    // the shaft (rachis), tapering to the tip
+    const rg = c.createLinearGradient(Lq * 0.15, 0, Lq, 0);
+    rg.addColorStop(0, rgba(pal.rach, 0.95));
+    rg.addColorStop(1, rgba(pal.rach, 0.5));
+    c.fillStyle = rg;
+    c.beginPath();
+    c.moveTo(Lq * 0.15, -h * 0.06);
+    c.lineTo(Lq * 1.03, -0.4);
+    c.lineTo(Lq * 1.03, 0.4);
+    c.lineTo(Lq * 0.15, h * 0.06);
+    c.closePath();
+    c.fill();
+    // the hollow quill end and the gold band
+    const qg = c.createLinearGradient(0, -h * 0.09, 0, h * 0.09);
+    qg.addColorStop(0, "rgba(255,250,235,0.95)");
+    qg.addColorStop(1, "rgba(200,185,150,0.95)");
+    c.fillStyle = qg;
+    c.fillRect(Lq * 0.15, -h * 0.085, Lq * 0.16, h * 0.17);
+    band(c, Lq * 0.14, Lq * 0.035, h * 0.1);
+    goldNib(c, h, Lq * 0.15);
+  };
+  // replaces 5.66's simple quill
+  L6.drawPen = function (p, b, k, base, dk) {
+    const c = this.ctx;
+    const h = p.h || 18;
+    const kind = this.penKindFn ? this.penKindFn() : "royal";
+    const metal = kind === "antique";
+    const Lq = h * (metal ? 4.2 : 4.4);
+    const W = h * (kind === "peacock" ? 0.78 : 0.66);
+    const ang = -1.0 + Math.sin(this.t * 0.5) * 0.03 * p.wig - p.wig * 0.05;
+    const bob = Math.sin(this.t * 0.9) * p.wig * 1.2;
+    const front = b > 0 ? b * Lq * 1.06 : -1;
+    c.save();
+    c.translate(p.x, p.y + bob);
+    c.rotate(ang);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = p.vis;
+    if (front > 0) {
+      c.beginPath();
+      c.moveTo(front + 2, -W * 1.8);
+      for (let i = 0; i <= 10; i++) c.lineTo(front + Math.sin(i * 1.7 + this.t * 0.45) * (metal ? 1 : 3.2), -W * 1.8 + (i / 10) * W * 3.2);
+      c.lineTo(Lq * 1.3, W * 1.5);
+      c.lineTo(Lq * 1.3, -W * 1.8);
+      c.closePath();
+      c.clip();
+    }
+    // a soft shadow on the page under the pen, so it sits in the light
+    if (!dk) {
+      c.save();
+      c.globalAlpha = p.vis * 0.12;
+      c.fillStyle = "#3a2a14";
+      c.beginPath();
+      c.ellipse(Lq * 0.6, W * 0.9, Lq * 0.42, W * 0.25, 0, 0, 6.283);
+      c.fill();
+      c.restore();
+    }
+    this.drawPenBody(kind, c, h, Lq, W, dk, base);
+    if (front > 0 && !metal) {
+      const sg = c.createLinearGradient(front, 0, front + h * 1.1, 0);
+      sg.addColorStop(0, "rgba(30,14,4,0.9)");
+      sg.addColorStop(0.35, "rgba(120,55,15,0.5)");
+      sg.addColorStop(1, "rgba(120,55,15,0)");
+      c.globalCompositeOperation = "source-atop";
+      c.fillStyle = sg;
+      c.fillRect(front - 2, -W * 1.8, h * 1.1 + 2, W * 3.2);
+    }
+    c.restore();
+    // the burning front: a flame (gold light for the pen) and embers that rise where they are born
+    if (front > 0 && front < Lq * 1.05) {
+      const cx = p.x + Math.cos(ang) * front;
+      const cy = p.y + bob + Math.sin(ang) * front;
+      const fl = 0.85 + 0.15 * Math.sin(this.t * 0.6) * Math.sin(this.t * 0.23);
+      c.save();
+      c.globalCompositeOperation = dk ? "lighter" : "source-over";
+      if (metal) {
+        c.globalAlpha = 0.8 * fl;
+        c.drawImage(acGlowSprite([255, 214, 120], false), cx - h, cy - h, h * 2, h * 2);
+      } else {
+        c.globalAlpha = 0.85 * fl;
+        c.drawImage(acGlowSprite([255, 140, 40], false), cx - h * 1.1, cy - h * 1.8, h * 2.2, h * 2.4);
+        c.globalAlpha = 0.95 * fl;
+        c.drawImage(acGlowSprite([255, 225, 140], true), cx - h * 0.42, cy - h * 1.0, h * 0.84, h * 1.3);
+      }
+      c.restore();
+      const E = (this.embers = this.embers || []);
+      for (let i = 0; i < 2; i++)
+        if (E.length < 120 && Math.random() < 0.75 * k)
+          E.push({ x: cx + (Math.random() - 0.5) * h * 0.5, y: cy + (Math.random() - 0.5) * h * 0.4, vx: (Math.random() - 0.5) * 0.25, vy: -0.35 - Math.random() * 0.5, s: 1 + Math.random() * 1.6, age: 0, life: 26 + Math.random() * 28, ph: Math.random() * 6, gold: metal });
+    }
+  };
+  // Radiance: the halo plus a long thin streak through the line and two faint lens ghosts
+  const _beam = L6.beam;
+  L6.beam = function (x, y, h, e, S, base, add, k, lv, bar, glide) {
+    const look = this.lookFn ? this.lookFn() : "beam";
+    if (look !== "flare") return _beam.apply(this, arguments);
+    const keep = this.lookFn;
+    this.lookFn = () => "halo";
+    try {
+      _beam.apply(this, arguments);
+    } finally {
+      this.lookFn = keep;
+    }
+    const c = this.ctx;
+    const dk = this.dark;
+    c.globalCompositeOperation = add;
+    const breathe = 0.9 + 0.1 * Math.sin(this.t * 0.05);
+    c.globalAlpha = e * (dk ? 0.55 : 0.32) * breathe;
+    c.drawImage(acGlowSprite(base, false), x - h * 7, y - h * 0.3, h * 14, h * 0.6);
+    c.globalAlpha = e * (dk ? 0.85 : 0.5);
+    c.drawImage(acGlowSprite(dk ? [255, 255, 255] : base, true), x - h * 4.5, y - h * 0.06, h * 9, h * 0.12);
+    c.globalAlpha = e * (dk ? 0.22 : 0.12);
+    c.drawImage(acGlowSprite(base, false), x + h * 2.6, y - h * 0.5, h, h);
+    c.globalAlpha = e * (dk ? 0.14 : 0.08);
+    c.drawImage(acGlowSprite(base, false), x + h * 4.4, y - h * 0.32, h * 0.64, h * 0.64);
+    c.globalAlpha = 1;
   };
 }
 
