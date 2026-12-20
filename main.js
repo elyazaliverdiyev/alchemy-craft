@@ -32377,15 +32377,15 @@ class AcLight {
       V = h * (halo ? 1.65 : 1.2);
       cx = gx + R * (halo ? 0.5 : 0.62);
       if (halo) {
-        c.globalAlpha = e * (dk ? 0.78 : 0.5) * (1 + lv * 0.1);
+        c.globalAlpha = Math.min(1, e * (dk ? 0.92 : 0.72) * (1 + lv * 0.1));
         c.drawImage(acGlowSprite(base, false), cx - R, y - V, R * 2, V * 2);
-        c.globalAlpha = e * (dk ? 0.5 : 0.38);
+        c.globalAlpha = e * (dk ? 0.66 : 0.52);
         const cr = h * 0.9;
         c.drawImage(acGlowSprite(dk ? S.d : base, true), x - cr * 0.15, y - cr * 0.62, cr * 1.5, cr * 1.24);
       } else {
         // one cone of light: brightest at the caret, wider and fainter ahead, no edge and no gap anywhere
         const g = 1 + 0.25 * e + 0.1 * lv;
-        const A = e * (dk ? 0.5 : 0.3) * (1 + lv * 0.1);
+        const A = e * (dk ? 0.64 : 0.46) * (1 + lv * 0.1);
         [
           [0.3, 0.8, 0.62, 1],
           [1.0, 1.25, 0.82, 0.62],
@@ -32396,7 +32396,7 @@ class AcLight {
           c.globalAlpha = A * m;
           c.drawImage(acGlowSprite(base, false), ox - rx * h * g, y - ry * h, rx * h * g * 2, ry * h * 2);
         });
-        c.globalAlpha = e * (dk ? 0.42 : 0.24);
+        c.globalAlpha = e * (dk ? 0.56 : 0.38);
         c.drawImage(acGlowSprite(dk ? S.d : base, true), x - h * 0.2, y - h * 0.5, h * 1.1, h);
       }
       if (!this.bdust || this.bdust.length !== 22) this.bdust = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random() * 2 - 1, vx: 0.0006 + Math.random() * 0.0016, vy: (Math.random() - 0.5) * 0.004, s: 0.5 + Math.random() * 0.9, ph: Math.random() * 6.283 }));
@@ -32413,14 +32413,14 @@ class AcLight {
         const px = x + 3 + d.x * (cx + R * 0.85 - x);
         const py = y + d.y * V * 0.8 * Math.sqrt(Math.max(0, 1 - Math.pow((px - cx) / R, 2)));
         const fall = Math.pow(1 - d.x, 1.3) * (1 - Math.abs(d.y) * 0.6);
-        c.globalAlpha = e * fall * (dk ? 0.8 : 0.55) * (0.6 + 0.4 * Math.sin(this.t * 0.12 + d.ph));
+        c.globalAlpha = Math.min(1, e * fall * (dk ? 0.95 : 0.78) * (0.6 + 0.4 * Math.sin(this.t * 0.12 + d.ph)));
         c.beginPath();
         c.arc(px, py, d.s * ds, 0, 6.283);
         c.fill();
       });
     }
     const halo = look === "halo";
-    c.globalAlpha = e * (dk ? (halo ? 0.9 : 0.6) : halo ? 0.65 : 0.35);
+    c.globalAlpha = Math.min(1, e * (dk ? (halo ? 1 : 0.75) : halo ? 0.82 : 0.52));
     const hw = h * (halo ? 1.0 : 0.6);
     c.drawImage(acGlowSprite(base, true), x - hw / 2, y - h * (halo ? 0.95 : 0.75), hw, h * (halo ? 1.9 : 1.5));
     if (!bar) return;
@@ -42762,6 +42762,198 @@ function acGroupWritingSection(modal) {
       later.addClass("acw-next");
       later.onclick = () => go(2);
     }
+  };
+}
+
+// =========================================================================
+// 5.69: THE VIEW PANEL AS A DRAWER. It slides in at the right and leaves the note uncovered, so every choice
+// is seen on the real page at once. A slim rail of sections on the left (Style, Background, Writing,
+// Elements, More) shows one section at a time; "While you write" shows one topic at a time instead of
+// folding groups. Book Page and the Flow reading mode no longer fight: turning one on turns the other off.
+// =========================================================================
+const AC_VIEW_TABS = [
+  { id: "style", icon: "type", ru: "Стиль", en: "Style", re: /^(text style|стиль текста|page|страница|text size|размер текста|text width|ширина текста)$/i },
+  { id: "bg", icon: "image", ru: "Фон", en: "Background", flow: true },
+  { id: "write", icon: "feather", ru: "Письмо", en: "Writing", cls: "acv-section-writing" },
+  { id: "elements", icon: "list", ru: "Элементы", en: "Elements", cls: "acv-section-elements" },
+  { id: "more", icon: "sliders-horizontal", ru: "Ещё", en: "More" },
+];
+{
+  const _render = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    const r = _render.apply(this, arguments);
+    // after the tidy pass and the writing groups (both run in microtasks queued before this one)
+    queueMicrotask(() => {
+      try {
+        acViewDrawer(this);
+      } catch (e) {
+        console.error(e);
+      }
+    });
+    return r;
+  };
+  const _open = AcViewModal.prototype.onOpen;
+  AcViewModal.prototype.onOpen = function () {
+    this.modalEl.addClass("acv-drawer");
+    if (this.containerEl) this.containerEl.addClass("acv-drawer-wrap");
+    return _open.apply(this, arguments);
+  };
+}
+function acViewDrawer(modal) {
+  const plugin = modal.plugin;
+  const c = modal.contentEl;
+  if (!c) return;
+  const ru = plugin.isRuUi();
+  const { setIcon } = require("obsidian");
+  const tabOf = (el) => {
+    if (el.classList.contains("acv-head") || el.classList.contains("acv-nav")) return null;
+    if (el.classList.contains("acv-flow-card")) return "bg";
+    for (const t of AC_VIEW_TABS) if (t.cls && el.classList.contains(t.cls)) return t.id;
+    const lab = el.querySelector(":scope > .acv-label");
+    const txt = lab ? lab.textContent.trim().replace(/^\d+\s*/, "") : "";
+    if (AC_VIEW_TABS[0].re.test(txt)) return "style";
+    return "more";
+  };
+  c.addClass("acv-tabbed");
+  let nav = c.querySelector(":scope > .acv-nav");
+  if (!nav) {
+    nav = createDiv({ cls: "acv-nav" });
+    const head = c.querySelector(":scope > .acv-head");
+    if (head) head.after(nav);
+    else c.prepend(nav);
+  }
+  nav.empty();
+  const cur = plugin.settings.viewTab && AC_VIEW_TABS.some((t) => t.id === plugin.settings.viewTab) ? plugin.settings.viewTab : "style";
+  const show = (id) => {
+    [...c.children].forEach((el) => {
+      const t = tabOf(el);
+      if (t) el.toggleClass("acv-off", t !== id);
+    });
+    nav.querySelectorAll(".acv-nav-b").forEach((b) => b.toggleClass("is-on", b.dataset.tab === id));
+  };
+  AC_VIEW_TABS.forEach((t) => {
+    const b = nav.createEl("button", { cls: "acv-nav-b", attr: { "data-tab": t.id, "aria-label": ru ? t.ru : t.en } });
+    setIcon(b.createSpan({ cls: "acv-nav-i" }), t.icon);
+    b.createSpan({ cls: "acv-nav-t", text: ru ? t.ru : t.en });
+    b.onclick = async () => {
+      if (plugin.settings.viewTab === t.id) return;
+      plugin.settings.viewTab = t.id;
+      show(t.id);
+      c.scrollTop = 0;
+      await plugin.saveSettings();
+    };
+  });
+  show(cur);
+}
+
+// "While you write": one topic at a time, chosen from a quiet segmented bar (no folding groups)
+acGroupWritingSection = function (modal) {
+  const plugin = modal.plugin;
+  const sec = modal.contentEl.querySelector(".acv-section-writing");
+  if (!sec || sec.dataset.grouped) return;
+  sec.dataset.grouped = "1";
+  const ru = plugin.isRuUi();
+  const { setIcon } = require("obsidian");
+  const labelOf = (el) => {
+    const lab = el.querySelector(":scope > .acv-line-label");
+    if (lab) return lab.textContent.trim();
+    if (el.classList.contains("acv-sub")) return el.textContent.trim();
+    if (el.classList.contains("acv-action") || el.classList.contains("acv-page-row")) return el.textContent.trim().replace(/^[^\p{L}]+/u, "");
+    return "";
+  };
+  const buckets = {};
+  const tail = [];
+  let carry = null;
+  [...sec.children].forEach((el) => {
+    if (el.classList.contains("acv-label") || el.classList.contains("acv-presets")) return;
+    if (el.classList.contains("acv-action")) {
+      const sp = [...el.querySelectorAll("button span")].find((x) => !x.children.length && /^\p{Extended_Pictographic}/u.test(x.textContent));
+      if (sp) {
+        const t = sp.textContent.replace(/^(?:\p{Extended_Pictographic}[️‍]*)+\s*/u, "");
+        sp.setText(t);
+        const ic = createSpan({ cls: "acv-act-i" });
+        setIcon(ic, /record|рекорд/i.test(t) ? "trophy" : "pencil-line");
+        sp.before(ic);
+      }
+    }
+    const t = labelOf(el);
+    const g = AC_VIEW_GROUPS.find((x) => x.re.test(t));
+    if (el.classList.contains("acv-sub")) {
+      carry = g ? { g, el } : null;
+      return;
+    }
+    if (carry && el.classList.contains("acv-grid")) {
+      (buckets[carry.g.id] = buckets[carry.g.id] || []).push(carry.el, el);
+      carry = null;
+      return;
+    }
+    carry = null;
+    if (g) (buckets[g.id] = buckets[g.id] || []).push(el);
+    else if (el.classList.contains("acv-hint") && /leans in|приближается/i.test(el.textContent)) (buckets.camera = buckets.camera || []).push(el);
+    else tail.push(el);
+  });
+  const groups = AC_VIEW_GROUPS.filter((g) => buckets[g.id] && buckets[g.id].length);
+  if (!groups.length) return;
+  let cur = plugin.settings.viewWriteTopic;
+  if (!groups.some((g) => g.id === cur)) cur = groups[0].id;
+  const bar = createDiv({ cls: "acv-topics" });
+  const panes = {};
+  groups.forEach((g) => {
+    const b = bar.createEl("button", { cls: "acv-topic" + (g.id === cur ? " is-on" : ""), attr: { "data-topic": g.id } });
+    setIcon(b.createSpan({ cls: "acv-topic-i" }), g.icon);
+    const SHORT = { light: ["Свет", "Light"], pen: ["Перо", "Quill"], camera: ["Камера", "Zoom"], effects: ["Эффекты", "Effects"], desk: ["Стол", "Desk"], count: ["Счёт", "Counts"] };
+    b.createSpan({ cls: "acv-topic-t", text: (SHORT[g.id] || [g.ru, g.en])[ru ? 0 : 1] });
+    const pane = createDiv({ cls: "acv-topic-pane" + (g.id === cur ? " is-on" : "") });
+    pane.createDiv({ cls: "acv-topic-d", text: ru ? g.dru : g.den });
+    buckets[g.id].forEach((x) => pane.appendChild(x));
+    panes[g.id] = pane;
+    b.onclick = async () => {
+      bar.querySelectorAll(".acv-topic").forEach((x) => x.toggleClass("is-on", x === b));
+      Object.entries(panes).forEach(([id, p]) => p.toggleClass("is-on", id === g.id));
+      plugin.settings.viewWriteTopic = g.id;
+      await plugin.saveSettings();
+    };
+  });
+  sec.appendChild(bar);
+  Object.values(panes).forEach((p) => sec.appendChild(p));
+  tail.forEach((x) => sec.appendChild(x));
+};
+
+// ---------- the light, brighter on a light page ----------
+// (the numbers inside AcLight.beam are raised in place by this release)
+
+// ---------- Book Page and Flow take turns ----------
+{
+  const P9 = AlchemyFlowPlugin.prototype;
+  const _setFlow = P9.setFlow;
+  if (typeof _setFlow === "function") {
+    P9.setFlow = async function (on) {
+      if (on && this.settings.bookSpreadMode) {
+        this.settings.bookSpreadMode = false;
+        new Notice(this.isRuUi() ? "Включён режим Flow, «Книжный лист» выключен." : "Flow is on, so Book Page is off.");
+      }
+      return _setFlow.apply(this, arguments);
+    };
+  }
+  const _onload = P9.onload;
+  P9.onload = async function () {
+    await _onload.apply(this, arguments);
+    // the Book Page button: when it turns on while Flow is on, Flow steps aside
+    this.registerDomEvent(
+      document,
+      "click",
+      (e) => {
+        const b = e.target && e.target.closest && e.target.closest('[data-act="spread"]');
+        if (!b) return;
+        setTimeout(async () => {
+          if (this.settings.bookSpreadMode && this.settings.readingFlow === true && typeof _setFlow === "function") {
+            await _setFlow.call(this, false);
+            new Notice(this.isRuUi() ? "«Книжный лист» включён, режим Flow выключен." : "Book Page is on, so Flow is off.");
+          }
+        }, 60);
+      },
+      true
+    );
   };
 }
 

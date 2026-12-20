@@ -39,6 +39,17 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.69.0
+
+**The View panel is a drawer.** It slides in at the right and leaves the note uncovered, so every choice shows on the real page at once.
+- A slim rail on the left holds five sections: Style, Background, Writing, Elements, More. One section is shown at a time, and the panel remembers where you were.
+- "While you write" shows one topic at a time (Light, Quill, Zoom, Effects, Desk, Counts) from a quiet bar on top. No more folding groups.
+- Section numbers are gone inside the tabs; names are set in the book serif.
+
+**Brighter light.** The beam, the halo, the caret bar and the dust are noticeably stronger, most of all on a light page.
+
+**Book Page works with Flow.** They no longer fight: turning Book Page on turns the Flow reading mode off, and turning Flow on turns Book Page off, with a short note saying so.
+
 ## What's new in 5.68.0
 
 **The writing desk (Pro).**
