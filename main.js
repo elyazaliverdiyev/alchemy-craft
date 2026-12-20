@@ -42266,6 +42266,505 @@ const AC_PENS = [
   };
 }
 
+// =========================================================================
+// 5.68: THE WRITING DESK, AND ORDER. A typewriter mode (the line you write stays in the middle, a soft bell
+// on Enter), a chapter candle that melts as the chapter grows toward its goal and goes out with a curl of
+// smoke when it is reached, a quill that dips into an inkwell now and then, and a wax seal offered when you
+// write "The End". The "While you write" section is sorted into a few calm groups that open one at a time,
+// and the welcome gains a second page: a map of everything the plugin does, each with an Open button.
+// =========================================================================
+{
+  const P8 = AlchemyFlowPlugin.prototype;
+  const proOn = (pl) => (typeof pl.pgPro === "function" ? !!pl.pgPro() : !!pl.settings.isPro);
+  // these four are off until chosen (the inkwell and the seal prompt are on)
+  P8.acDeskOn = function (key) {
+    const s = this.settings;
+    if (!proOn(this)) return false;
+    if (key === "writingInkwell" || key === "writingSealPrompt") return s[key] !== false;
+    return s[key] === true;
+  };
+  // ---------- a soft bell, the end of a typewriter line ----------
+  P8.acBell = function () {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this._aclAudio) this._aclAudio = new AC();
+      const ctx = this._aclAudio;
+      if (ctx.state === "suspended") ctx.resume();
+      [[2093, 0.05], [3136, 0.025], [4186, 0.012]].forEach(([f, v]) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = f;
+        g.gain.value = 0.0001;
+        g.gain.exponentialRampToValueAtTime(v, ctx.currentTime + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
+        o.connect(g).connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + 1);
+      });
+    } catch (e) {}
+  };
+  // ---------- the editor side: typewriter, seal prompt ----------
+  P8.setupWritingDesk = function () {
+    const plugin = this;
+    try {
+      const { EditorView } = require("@codemirror/view");
+      this.registerEditorExtension(
+        EditorView.updateListener.of((u) => {
+          if (!u.docChanged || u.transactions.length !== 1 || !u.view.hasFocus) return;
+          const tr = u.transactions[0];
+          if (!tr.isUserEvent("input")) return;
+          let ins = "";
+          let at = -1;
+          tr.changes.iterChanges((fA, tA, fB, tB, t) => {
+            ins = t.toString();
+            at = tB;
+          });
+          const view = u.view;
+          const nl = ins.indexOf("\n") !== -1;
+          // typewriter: the line you write glides back to the middle of the screen
+          if (plugin.acDeskOn("writingTypewriter") && !document.querySelector(".ac-tz-on")) {
+            view.requestMeasure({
+              key: "ac-typewriter",
+              read: () => {
+                const c = view.coordsAtPos(view.state.selection.main.head);
+                if (!c) return null;
+                const r = view.scrollDOM.getBoundingClientRect();
+                return { d: (c.top + c.bottom) / 2 - (r.top + r.height * 0.5) };
+              },
+              write: (m) => {
+                if (m && Math.abs(m.d) > 6) view.scrollDOM.scrollBy({ top: m.d, behavior: "smooth" });
+              },
+            });
+            if (nl && plugin.settings.writingTypewriterBell !== false) plugin.acBell();
+          }
+          // "The End" on its own line: offer the wax seal once for this note
+          if (nl && at > 0 && plugin.acDeskOn("writingSealPrompt")) {
+            const doc = u.state.doc;
+            const ln = doc.lineAt(Math.max(0, at - 1));
+            const prev = ln.number > 1 ? doc.line(ln.number - 1).text : "";
+            if (/^\s*(конец|конец главы|the end|fin|end of chapter)\s*[.!…]?\s*$/i.test(prev)) {
+              const f = plugin.app.workspace.getActiveFile();
+              if (f && !(plugin._sealAsked || (plugin._sealAsked = new Set())).has(f.path)) {
+                plugin._sealAsked.add(f.path);
+                plugin.offerSeal();
+              }
+            }
+          }
+          // the quill counts what it writes, for the inkwell
+          if (plugin._light && ins && !nl) plugin._light.inkCount = (plugin._light.inkCount || 0) + ins.length;
+        })
+      );
+    } catch (e) {
+      console.error(e);
+    }
+    this.setupCandle();
+  };
+  P8.offerSeal = function () {
+    const ru = this.isRuUi();
+    const frag = createFragment();
+    const box = frag.createDiv({ cls: "ac-seal-offer" });
+    box.createDiv({ cls: "ac-seal-offer-t", text: ru ? "Глава закончена. Запечатать её сургучом?" : "The chapter is done. Seal it with wax?" });
+    const b = box.createEl("button", { cls: "mod-cta", text: ru ? "Запечатать" : "Seal it" });
+    const n = new Notice(frag, 9000);
+    b.onclick = () => {
+      n.hide();
+      this.toggleNoteWaxSeal();
+    };
+  };
+  // ---------- the chapter candle ----------
+  P8.setupCandle = function () {
+    const run = () => {
+      clearTimeout(this._candleT);
+      this._candleT = setTimeout(() => this.updateCandle(), 500);
+    };
+    this.registerEvent(this.app.workspace.on("active-leaf-change", run));
+    this.registerEvent(this.app.workspace.on("editor-change", run));
+    this.registerEvent(this.app.workspace.on("layout-change", run));
+    this.register(() => document.querySelectorAll(".ac-candle").forEach((n) => n.remove()));
+    this.app.workspace.onLayoutReady(run);
+  };
+  P8.updateCandle = function () {
+    const { MarkdownView } = require("obsidian");
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    const on = this.acDeskOn("writingCandle");
+    document.querySelectorAll(".ac-candle").forEach((n) => {
+      if (!on || !view || !view.contentEl.contains(n)) n.remove();
+    });
+    if (!on || !view || !view.file) return;
+    const ru = this.isRuUi();
+    let el = view.contentEl.querySelector(":scope > .ac-candle");
+    if (!el) {
+      el = view.contentEl.createDiv({ cls: "ac-candle" });
+      const body = el.createDiv({ cls: "acc-body" });
+      body.createDiv({ cls: "acc-smoke" });
+      body.createDiv({ cls: "acc-glow" });
+      body.createDiv({ cls: "acc-flame" });
+      body.createDiv({ cls: "acc-wick" });
+      const wax = body.createDiv({ cls: "acc-wax" });
+      wax.createDiv({ cls: "acc-drip" });
+      body.createDiv({ cls: "acc-dish" });
+      el.createDiv({ cls: "acc-label" });
+      el.setAttr("aria-label", ru ? "Свеча главы: нажмите, чтобы выбрать цель" : "Chapter candle: click to set the goal");
+      el.onclick = (e) => {
+        const { Menu } = require("obsidian");
+        const m = new Menu();
+        [500, 1000, 2000, 3000, 5000].forEach((g) =>
+          m.addItem((it) =>
+            it
+              .setTitle((ru ? "Цель: " : "Goal: ") + g.toLocaleString() + (ru ? " слов" : " words"))
+              .setChecked((Number(this.settings.writingGoal) || 1000) === g)
+              .onClick(async () => {
+                this.settings.writingGoal = g;
+                await this.saveSettings();
+                this.updateCandle();
+              })
+          )
+        );
+        m.showAtMouseEvent(e);
+      };
+    }
+    const text = view.editor ? view.editor.getValue() : "";
+    const body = text.replace(/^---\n[\s\S]*?\n---\n?/, "");
+    const words = (body.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
+    const goal = Math.max(100, Number(this.settings.writingGoal) || 1000);
+    const u = Math.min(1, words / goal);
+    el.style.setProperty("--wax", Math.round((1 - u) * 78 + 10) + "%");
+    el.querySelector(".acc-label").setText(words.toLocaleString() + " / " + goal.toLocaleString());
+    const done = (this.settings.candleDone = this.settings.candleDone || {});
+    const path = view.file.path;
+    if (u >= 1) {
+      if (!el.hasClass("is-out")) {
+        el.addClass("is-out");
+        if (done[path] !== goal) {
+          done[path] = goal;
+          this.saveSettings();
+          el.addClass("is-puff");
+          setTimeout(() => el.removeClass("is-puff"), 2600);
+          if (typeof this.aclChime === "function") this.aclChime();
+          new Notice(ru ? "Цель главы достигнута: " + goal.toLocaleString() + " слов. Свеча гаснет." : "Chapter goal reached: " + goal.toLocaleString() + " words. The candle goes out.");
+        }
+      }
+    } else el.removeClass("is-out");
+  };
+  {
+    const _setup = P8.setupGlowCaret;
+    P8.setupGlowCaret = function () {
+      const r = _setup.apply(this, arguments);
+      try {
+        this.setupWritingDesk();
+        if (this._light) this._light.inkFn = () => this.acDeskOn("writingInkwell");
+      } catch (e) {
+        console.error(e);
+      }
+      return r;
+    };
+  }
+}
+
+// ---------- the inkwell: now and then the quill dips into it ----------
+{
+  const L8 = AcLight.prototype;
+  const _fxStep = L8.fxStep;
+  L8.fxStep = function (now) {
+    const p = this.pen;
+    const kind = this.penKindFn ? this.penKindFn() : "royal";
+    const feather = kind !== "antique";
+    if (p && !p.burn && !p.dip && feather && this.inkFn && this.inkFn() && (this.inkCount || 0) > 260) {
+      this.inkCount = 0;
+      const cur = this.caret && this.caret();
+      const v = this.view;
+      if (cur && v && v.contentDOM) {
+        const r = v.contentDOM.getBoundingClientRect();
+        p.dip = { t0: now, x: Math.min(r.right + 46, (this.W || innerWidth) - 30), y: cur.y + cur.h * 1.4, h: cur.h };
+      }
+    }
+    if (!p || !p.dip) return _fxStep.apply(this, arguments);
+    const d = p.dip;
+    const u = (now - d.t0) / 1500;
+    if (u >= 1) {
+      p.dip = null;
+      return _fxStep.apply(this, arguments);
+    }
+    // the bottle fades in, the pen travels to it, dips, and comes back
+    const c = this.ctx;
+    const a = Math.min(1, u * 5, (1 - u) * 5);
+    const h = d.h;
+    c.save();
+    c.globalAlpha = a;
+    c.globalCompositeOperation = "source-over";
+    const bx = d.x;
+    const by = d.y;
+    const bw = h * 1.5;
+    const bh = h * 1.25;
+    const g = c.createLinearGradient(bx - bw / 2, 0, bx + bw / 2, 0);
+    g.addColorStop(0, "rgba(40,44,60,0.92)");
+    g.addColorStop(0.35, "rgba(90,100,130,0.85)");
+    g.addColorStop(1, "rgba(25,28,40,0.95)");
+    c.fillStyle = g;
+    c.beginPath();
+    if (c.roundRect) c.roundRect(bx - bw / 2, by - bh * 0.2, bw, bh, h * 0.35);
+    else c.rect(bx - bw / 2, by - bh * 0.2, bw, bh);
+    c.fill();
+    c.fillStyle = "rgba(10,12,30,0.9)";
+    c.fillRect(bx - bw * 0.38, by + bh * 0.15, bw * 0.76, bh * 0.45);
+    const gg = c.createLinearGradient(0, by - bh * 0.42, 0, by - bh * 0.18);
+    gg.addColorStop(0, "#fff0b0");
+    gg.addColorStop(1, "#a9741f");
+    c.fillStyle = gg;
+    c.fillRect(bx - bw * 0.26, by - bh * 0.42, bw * 0.52, bh * 0.24);
+    c.fillStyle = "rgba(255,255,255,0.35)";
+    c.fillRect(bx - bw * 0.36, by - bh * 0.05, bw * 0.08, bh * 0.6);
+    c.restore();
+    // steer the pen: out to the bottle and back, with a little dip at the bottom
+    const s = Math.sin(Math.PI * Math.min(1, u * 1.05));
+    const keep = this.caret;
+    const self = this;
+    this.caret = function () {
+      const cur = keep.call(self);
+      if (!cur) return cur;
+      const tx = cur.x + (bx - 2 - cur.x) * s;
+      const dipY = by - bh * 0.42 + Math.max(0, Math.sin(Math.PI * (u - 0.35) / 0.3)) * h * 0.5 * (u > 0.35 && u < 0.65 ? 1 : 0);
+      const ty = cur.y + (dipY - cur.h * 0.42 - cur.y) * s;
+      return Object.assign({}, cur, { x: tx, y: ty });
+    };
+    try {
+      return _fxStep.apply(this, arguments);
+    } finally {
+      this.caret = keep;
+    }
+  };
+  // keep the loop alive while the pen visits the inkwell
+  const _busy = L8.fxBusy;
+  L8.fxBusy = function () {
+    return _busy.apply(this, arguments) || !!(this.pen && this.pen.dip);
+  };
+  // no burning while the pen is away at the inkwell: a dip counts as writing
+  const _type = L8.fxType;
+  L8.fxType = function () {
+    return _type.apply(this, arguments);
+  };
+}
+
+// ---------- the View panel: the desk rows, then calm groups ----------
+{
+  const _ws = AlchemyFlowPlugin.prototype.renderWritingSection;
+  AlchemyFlowPlugin.prototype.renderWritingSection = function (modal) {
+    const r = _ws.apply(this, arguments);
+    const sec = modal.contentEl.querySelector(".acv-section-writing");
+    if (!sec) return r;
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const s = this.settings;
+    const pro = (label) => !s.isPro && this.pgNeedPro(label);
+    const onOff = (key, label, isOn) => {
+      const row = sec.createDiv({ cls: "acv-page-row" });
+      [[true, label + L(": вкл · Pro", ": on · Pro")], [false, L("Выкл", "Off")]].forEach(([want, text]) => {
+        const b = row.createEl("button", { cls: "acv-chip" + (isOn === want ? " is-on" : "") });
+        b.createSpan({ text });
+        b.onclick = async () => {
+          if (want && pro(label)) return;
+          s[key] = want;
+          await this.saveSettings();
+          if (key === "writingCandle") this.updateCandle();
+          modal.render();
+        };
+      });
+    };
+    onOff("writingTypewriter", L("Печатная машинка", "Typewriter"), s.writingTypewriter === true);
+    {
+      const row = sec.createDiv({ cls: "acv-page-row" });
+      const goal = Number(s.writingGoal) || 1000;
+      const on = s.writingCandle === true;
+      [["off", L("Выкл", "Off")], [500, "500"], [1000, "1 000"], [2000, "2 000"]].forEach(([g, text]) => {
+        const b = row.createEl("button", { cls: "acv-chip" + ((g === "off" ? !on : on && goal === g) ? " is-on" : "") });
+        b.createSpan({ text: text + (g === "off" ? "" : " · Pro") });
+        b.onclick = async () => {
+          if (g !== "off" && pro(L("Свеча главы", "Chapter candle"))) return;
+          s.writingCandle = g !== "off";
+          if (g !== "off") s.writingGoal = g;
+          await this.saveSettings();
+          this.updateCandle();
+          modal.render();
+        };
+      });
+      row.dataset.acvLabel = L("Свеча главы, слов", "Chapter candle, words");
+    }
+    onOff("writingInkwell", L("Чернильница для пера", "Inkwell for the quill"), s.writingInkwell !== false);
+    onOff("writingSealPrompt", L("Печать на «Конец»", "A seal on “The End”"), s.writingSealPrompt !== false);
+    return r;
+  };
+}
+const AC_VIEW_GROUPS = [
+  { id: "light", icon: "sparkles", ru: "Свет курсора", en: "The caret's light", dru: "Свечение, стиль и вид света", den: "Glow, style and look", re: /^(luminous caret|светящийся курсор|light style|стиль света|caret look|вид курсора|words ahead|слова впереди)/i },
+  { id: "pen", icon: "feather", ru: "Перо", en: "The quill", dru: "Перо у курсора и чернильница", den: "A pen at the caret, and its inkwell", re: /^(quill at the caret|перо у курсора|inkwell|чернильница)/i },
+  { id: "camera", icon: "zoom-in", ru: "Приближение и темнота", en: "Zoom and darkness", dru: "Страница наклоняется к словам", den: "The page leans in to your words", re: /^(zoom|приближение|steps back after|отъезжает через|lights off while typing|темнота при наборе)/i },
+  { id: "effects", icon: "flame", ru: "Живые эффекты", en: "Living effects", dru: "Пыль, нагрев, закалка, аура", den: "Dust, heat, tempering, aura", re: /^(dust when text lands|пыль при вставке|heat|разогрев|dragon|дракон|note name written in light|название пишется светом|tempered sentences|закалка|steady rhythm aura|аура)/i },
+  { id: "desk", icon: "lamp-desk", ru: "Письменный стол", en: "The writing desk", dru: "Машинка, свеча главы, печать", den: "Typewriter, chapter candle, seal", re: /^(typewriter|печатная машинка|chapter candle|свеча главы|a seal on|печать на)/i },
+  { id: "count", icon: "gauge", ru: "Счёт и рекорды", en: "Counts and records", dru: "Счётчик печати и ваши рекорды", den: "The typing meter and your records", re: /^(typing meter|счётчик печати|my typing records|мои рекорды)/i },
+];
+{
+  const _render = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    const r = _render.apply(this, arguments);
+    queueMicrotask(() => {
+      try {
+        acGroupWritingSection(this);
+      } catch (e) {
+        console.error(e);
+      }
+    });
+    return r;
+  };
+}
+function acGroupWritingSection(modal) {
+  const plugin = modal.plugin;
+  const sec = modal.contentEl.querySelector(".acv-section-writing");
+  if (!sec || sec.dataset.grouped) return;
+  sec.dataset.grouped = "1";
+  const ru = plugin.isRuUi();
+  const open = (plugin.settings.viewGroupsOpen = plugin.settings.viewGroupsOpen || { light: true });
+  const { setIcon } = require("obsidian");
+  const labelOf = (el) => {
+    const lab = el.querySelector(":scope > .acv-line-label");
+    if (lab) return lab.textContent.trim();
+    if (el.classList.contains("acv-sub")) return el.textContent.trim();
+    if (el.classList.contains("acv-action") || el.classList.contains("acv-page-row")) return el.textContent.trim().replace(/^[^\p{L}]+/u, "");
+    return "";
+  };
+  const kids = [...sec.children];
+  const buckets = {};
+  let carry = null;
+  const tail = [];
+  kids.forEach((el) => {
+    if (el.classList.contains("acv-label") || el.classList.contains("acv-presets")) return;
+    // emoji at the start of an action row becomes one of our line icons
+    if (el.classList.contains("acv-action")) {
+      const sp = [...el.querySelectorAll("button span")].find((x) => !x.children.length && /^\p{Extended_Pictographic}/u.test(x.textContent));
+      if (sp) {
+        const t = sp.textContent.replace(/^(?:\p{Extended_Pictographic}[️‍]*)+\s*/u, "");
+        const isRec = /record|рекорд/i.test(t);
+        sp.setText(t);
+        const ic = createSpan({ cls: "acv-act-i" });
+        setIcon(ic, isRec ? "trophy" : "pencil-line");
+        sp.before(ic);
+      }
+    }
+    const t = labelOf(el);
+    const g = AC_VIEW_GROUPS.find((x) => x.re.test(t));
+    if (el.classList.contains("acv-sub")) {
+      carry = g ? { g, el } : null;
+      return;
+    }
+    if (carry && el.classList.contains("acv-grid")) {
+      (buckets[carry.g.id] = buckets[carry.g.id] || []).push(carry.el, el);
+      carry = null;
+      return;
+    }
+    carry = null;
+    if (g) (buckets[g.id] = buckets[g.id] || []).push(el);
+    else if (el.classList.contains("acv-hint") && /leans in|приближается/i.test(el.textContent)) (buckets.camera = buckets.camera || []).push(el);
+    else tail.push(el);
+  });
+  AC_VIEW_GROUPS.forEach((g) => {
+    const items = buckets[g.id];
+    if (!items || !items.length) return;
+    const box = createDiv({ cls: "acv-group" + (open[g.id] ? " is-open" : "") });
+    const head = box.createEl("button", { cls: "acv-group-head" });
+    const ic = head.createSpan({ cls: "acv-group-i" });
+    setIcon(ic, g.icon);
+    const tt = head.createDiv({ cls: "acv-group-tt" });
+    tt.createDiv({ cls: "acv-group-t", text: ru ? g.ru : g.en });
+    tt.createDiv({ cls: "acv-group-d", text: ru ? g.dru : g.den });
+    const ch = head.createSpan({ cls: "acv-group-ch" });
+    setIcon(ch, "chevron-down");
+    const body = box.createDiv({ cls: "acv-group-body" });
+    items.forEach((x) => body.appendChild(x));
+    head.onclick = async () => {
+      const now = !box.hasClass("is-open");
+      box.toggleClass("is-open", now);
+      open[g.id] = now;
+      await plugin.saveSettings();
+    };
+    sec.appendChild(box);
+  });
+  // what is left (the scratch page) closes the section
+  tail.forEach((x) => sec.appendChild(x));
+}
+
+// ---------- the welcome, page two: everything the plugin does ----------
+{
+  const _open = AcWelcomeModal.prototype.onOpen;
+  AcWelcomeModal.prototype.onOpen = function () {
+    _open.apply(this, arguments);
+    const p = this.plugin;
+    const ru = p.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const c = this.contentEl;
+    const { setIcon } = require("obsidian");
+    const page1 = [...c.children];
+    const pg1 = c.createDiv({ cls: "acw-page is-on" });
+    page1.forEach((n) => pg1.appendChild(n));
+    const pg2 = c.createDiv({ cls: "acw-page" });
+    pg2.createDiv({ cls: "acw-kicker", text: L("Что ещё внутри", "What else is inside") });
+    pg2.createDiv({ cls: "acw-h is-sm", text: L("Всё под рукой", "All within reach") });
+    pg2.createDiv({ cls: "acw-lead", text: L("Эти кнопки всегда живут над заметкой справа, рядом с «Вид». Откройте любую прямо отсюда.", "These buttons always sit above the note on the right, next to View. Open any of them from here.") });
+    const file = () => p.app.workspace.getActiveFile();
+    const items = [
+      ["palette", L("Вид", "View"), L("Стили страницы, фоны, свет при наборе", "Page styles, backgrounds, the writing light"), () => p.openViewPanel()],
+      ["library", L("Библиотека", "Library"), L("Книги на полках, чтение и пометки", "Books on shelves, reading and marks"), () => p.openBookshelf()],
+      ["kanban-square", L("Канбан", "Kanban"), L("Доски с карточками на прищепках", "Boards with cards on pins"), () => p.openRopeBoard()],
+      ["git-fork", L("Алгоритмы", "Algorithms"), L("Схемы, по которым можно пройти, и холсты", "Flowcharts you can walk through, and whiteboards"), () => p.openAlgorithms()],
+      ["stamp", L("Штамп", "Stamp"), L("Отметка «прочитано» на заметке", "A “read” mark on the note"), () => (file() ? p.stampNoteReading(file().path, "add") : new Notice(L("Откройте заметку", "Open a note first")))],
+      ["target", L("Путь", "Path"), L("Цели с кольцами и итог недели", "Goals with rings and the week in review"), () => p.openQuestChainModal()],
+      ["bookmark", L("Полка", "Shelf"), L("Закреплённые заметки и цветные группы", "Pinned notes and colour groups"), () => p.openShelf()],
+      ["award", L("Сургучная печать", "Wax seal"), L("Запечатать готовую главу", "Seal a finished chapter"), () => p.toggleNoteWaxSeal()],
+    ];
+    const grid = pg2.createDiv({ cls: "acw-map" });
+    items.forEach(([ic, t, d, go]) => {
+      const it = grid.createEl("button", { cls: "acw-map-it" });
+      setIcon(it.createSpan({ cls: "acw-map-i" }), ic);
+      const tx = it.createDiv({ cls: "acw-map-tx" });
+      tx.createDiv({ cls: "acw-map-t", text: t });
+      tx.createDiv({ cls: "acw-map-d", text: d });
+      setIcon(it.createSpan({ cls: "acw-map-go" }), "arrow-up-right");
+      it.onclick = () => {
+        this.close();
+        try {
+          go();
+        } catch (e) {
+          console.error(e);
+        }
+      };
+    });
+    const acts2 = pg2.createDiv({ cls: "acw-acts" });
+    const back = acts2.createEl("button", { text: L("← Назад", "← Back") });
+    const done = acts2.createEl("button", { cls: "mod-cta acw-done", text: L("Готово", "Done") });
+    done.onclick = () => this.close();
+    // dots and a "next" on page one
+    const dots = c.createDiv({ cls: "acw-dots" });
+    const d1 = dots.createSpan({ cls: "acw-dot is-on" });
+    const d2 = dots.createSpan({ cls: "acw-dot" });
+    const go = (n) => {
+      pg1.toggleClass("is-on", n === 1);
+      pg2.toggleClass("is-on", n === 2);
+      d1.toggleClass("is-on", n === 1);
+      d2.toggleClass("is-on", n === 2);
+    };
+    back.onclick = () => go(1);
+    d1.onclick = () => go(1);
+    d2.onclick = () => go(2);
+    const later = pg1.querySelector(".acw-later");
+    if (later) {
+      later.setText(L("Дальше: что ещё внутри →", "Next: what else is inside →"));
+      later.removeClass("acw-later");
+      later.addClass("acw-next");
+      later.onclick = () => go(2);
+    }
+  };
+}
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */

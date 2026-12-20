@@ -39,6 +39,19 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.68.0
+
+**The writing desk (Pro).**
+- **Typewriter.** The line you write glides back to the middle of the screen, and Enter rings a soft bell.
+- **Chapter candle.** A candle at the bottom right of the page melts as the chapter grows toward its goal (500 to 5,000 words; click it to choose). At the goal it goes out with a curl of smoke and a soft chime.
+- **An inkwell for the quill.** After a long run of writing the feather flies to an inkwell in the margin, dips, and comes back to your line.
+- **A seal on "The End".** Write "The End" (or "Конец") on its own line and the plugin offers to seal the chapter with wax.
+- Find them in View → While you write → The writing desk.
+
+**Order in "While you write".** The section is sorted into six calm groups that open one at a time: The caret's light, The quill, Zoom and darkness, Living effects, The writing desk, Counts and records. Presets stay on top; emoji gave way to line icons.
+
+**The welcome shows everything.** A second page maps the whole plugin (View, Library, Kanban, Algorithms, Stamp, Path, Shelf, Wax seal), each with a button that opens it, and says where these buttons live above the note.
+
 ## What's new in 5.67.0
 
 **A pen worth holding (Pro).**
