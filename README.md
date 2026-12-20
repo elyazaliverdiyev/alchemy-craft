@@ -39,6 +39,20 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.66.0
+
+**More life in the writing (Pro).**
+- **A quill at the caret.** It rides along while you write and, when you pause, catches fire at the nib and burns away into embers. It comes back with your next word.
+- **Tempered sentences.** A full stop sends a sheen across the sentence in the colours of cooling steel: straw, bronze, purple, blue.
+- **A wave down a finished paragraph.** Press Enter after a long paragraph and a soft band of light runs down it.
+- **Heated letters cool like real steel.** At heat levels 2 and 3 the hot letters pass through the same temper colours before they settle.
+- **An aura for a steady rhythm.** Even, calm typing (not speed) slowly lights a glow around the page; a stumble or a long pause lets it fade.
+- Each one can be switched off in View → While you write. Everything is drawn on the light's own canvas, so the text of the note is never touched.
+
+**Presets.** One click sets up a whole way of writing: 🔥 Writer's room, 🕯 Quiet light (free), 🌸 Sakura, 🖋 Ink and quill. They sit on top of View → While you write.
+
+**A welcome.** On first start a short window writes a line by itself and shows what the plugin can do, with "Try it on a scratch page" (a 60-second Pro test drive for those without Pro), "Turn on the Writer's room" and "Open the library". Open it again any time with the command "Show the welcome".
+
 ## What's new in 5.65.0
 
 - **Choose how long the page stays close.** Typing zoom now has "Steps back after": 0.8 s (as before), 1.5, 2.5 or 4 seconds after your last key. Find it in View → While you write, under the zoom strength, and in the plugin settings. Longer holds are Pro.

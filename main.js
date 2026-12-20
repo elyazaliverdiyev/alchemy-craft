@@ -32620,7 +32620,7 @@ class AcLight {
       this.rib = [];
       this.fit();
     }
-    const busy = this.energy > 0.012 || this.parts.length || this.rib.some((q) => q) || this.heat > 0 || this.dragon || this.tw;
+    const busy = this.energy > 0.012 || this.parts.length || this.rib.some((q) => q) || this.heat > 0 || this.dragon || this.tw || (this.fxBusy && this.fxBusy());
     this.raf = busy ? requestAnimationFrame(this.loop) : 0;
     if (!this.raf) {
       this.ctx.clearRect(0, 0, this.W, this.H);
@@ -38649,7 +38649,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         s.typingZoomHold = v;
         await this.saveSettings();
       };
-      chips([0.8, 1.5, 2.5, 4].map((v, i) => [hold === v, (i ? "" : L("Отъезжает через ", "Steps back after ")) + String(v).replace(".", L(",", ".")) + L(" с", " s") + (v !== 0.8 ? " · Pro" : ""), () => setHold(v)]));
+      chips([0.8, 1.5, 2.5, 4].map((v) => [hold === v, String(v).replace(".", L(",", ".")) + L(" с", " s") + (v !== 0.8 ? " · Pro" : ""), () => setHold(v)])).dataset.acvLabel = L("Отъезжает через", "Steps back after");
     }
     chips([
       [!!s.typingDark, L("Темнота при наборе: вкл", "Lights off while typing: on"), () => this.setWritingOption("typingDark", true)],
@@ -41343,6 +41343,577 @@ function acTidyViewRows(root) {
       }
     });
     return r;
+  };
+}
+
+// =========================================================================
+// 5.66: MORE LIFE IN THE WRITING (Pro). A quill rides the caret while you write and, when you stop, catches
+// fire at the nib and burns away into embers. A finished sentence is tempered: a sheen in the colours of
+// cooling steel runs across it. Enter after a long paragraph sends a soft wave of light down it. A steady
+// rhythm (not speed) slowly lights an aura around the page. All of it is drawn on the light's own canvas,
+// so the editor's text is never touched. Plus ready-made writing presets and a first-run welcome.
+// =========================================================================
+const AC_TEMPER = [
+  [236, 200, 110],
+  [214, 150, 70],
+  [176, 96, 150],
+  [96, 140, 230],
+];
+{
+  const L5 = AcLight.prototype;
+  const tColor = (u) => {
+    const x = Math.max(0, Math.min(0.999, u)) * (AC_TEMPER.length - 1);
+    const i = Math.floor(x);
+    const f = x - i;
+    const a = AC_TEMPER[i];
+    const b = AC_TEMPER[i + 1];
+    return [0, 1, 2].map((j) => Math.round(a[j] + (b[j] - a[j]) * f));
+  };
+  // everything this module draws keeps the loop alive while it plays
+  L5.fxBusy = function () {
+    const p = this.pen;
+    return !!((p && (p.vis > 0.01 || p.burn)) || (this.embers && this.embers.length) || (this.sweeps && this.sweeps.length) || (this.aura && this.aura.lv > 0.01));
+  };
+  L5.fxType = function (view, r, h) {
+    const now = performance.now();
+    const on = this.fxOn || (() => false);
+    // the quill
+    if (on("writingPen")) {
+      const p = this.pen || (this.pen = { x: r.r, y: r.t + h * 0.85, vis: 0, wig: 0, burn: null, last: 0 });
+      if (p.burn) {
+        p.burn = null;
+        p.vis = 0;
+      }
+      p.last = now;
+      p.h = h;
+      p.wig = Math.min(1.4, p.wig + 0.55);
+    } else this.pen = null;
+    // the rhythm: steady intervals light the aura, a stumble or a long pause lets it fade
+    if (on("writingAura")) {
+      const a = this.aura || (this.aura = { iv: [], lv: 0, last: 0, rect: null, rectAt: 0 });
+      const dt = now - a.last;
+      a.last = now;
+      if (dt < 1200) {
+        a.iv.push(dt);
+        if (a.iv.length > 24) a.iv.shift();
+      }
+      if (a.iv.length >= 10) {
+        const m = a.iv.reduce((x, y) => x + y, 0) / a.iv.length;
+        const sd = Math.sqrt(a.iv.reduce((x, y) => x + (y - m) * (y - m), 0) / a.iv.length);
+        const steady = sd / m < 0.42 && m < 420;
+        a.lv = Math.max(0, Math.min(1, a.lv + (steady ? 0.025 : -0.08)));
+      }
+      if (view && now - a.rectAt > 600) {
+        a.rectAt = now;
+        const sd = view.scrollDOM || view.dom;
+        a.rect = sd.getBoundingClientRect();
+      }
+    } else this.aura = null;
+  };
+  // a sentence was finished: x0..x1 on the line at y
+  L5.sheen = function (x0, x1, y, h) {
+    if (x1 - x0 < 6) return;
+    (this.sweeps = this.sweeps || []).push({ k: "s", x0, x1, y, h, t0: performance.now(), dur: Math.min(900, 320 + (x1 - x0) * 0.9) });
+    this.wake();
+  };
+  // a long paragraph was finished: the box it fills
+  L5.wave = function (l, t, r, b) {
+    if (b - t < 10) return;
+    (this.sweeps = this.sweeps || []).push({ k: "p", l, t, r, b, t0: performance.now(), dur: 750 });
+    this.wake();
+  };
+  const _step = L5.step;
+  L5.step = function (now) {
+    _step.apply(this, arguments);
+    try {
+      this.fxStep(now);
+    } catch (e) {
+      console.error(e);
+      this.pen = null;
+      this.embers = [];
+      this.sweeps = [];
+    }
+  };
+  L5.fxStep = function (now) {
+    const c = this.ctx;
+    const k = Math.min(3, Math.max(0.25, (now - (this._fxT || now)) / 16.667)) || 1;
+    this._fxT = now;
+    const dk = this.dark;
+    const add = dk ? "lighter" : "source-over";
+    const st = acCaretStyle();
+    const S = AC_LIGHT[st] || AC_LIGHT.light;
+    const base = dk ? S.d : S.c;
+    // ---- the aura of a steady rhythm, just outside the page
+    const a = this.aura;
+    if (a && a.rect && a.lv > 0.01) {
+      if (now - a.last > 1600) a.lv = Math.max(0, a.lv - 0.012 * k);
+      const R = a.rect;
+      const w = 70;
+      const al = a.lv * (dk ? 0.3 : 0.2);
+      c.globalCompositeOperation = add;
+      const col = (o) => "rgba(" + base.join(",") + "," + o + ")";
+      const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+        const g = c.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, col(al));
+        g.addColorStop(1, col(0));
+        c.globalAlpha = 1;
+        c.fillStyle = g;
+        c.fillRect(rx, ry, rw, rh);
+      };
+      edge(R.left, 0, R.left - w, 0, R.left - w, R.top, w, R.height);
+      edge(R.right, 0, R.right + w, 0, R.right, R.top, w, R.height);
+      edge(0, R.top, 0, R.top - w * 0.6, R.left, R.top - w * 0.6, R.width, w * 0.6);
+    }
+    // ---- sweeps: tempered sentences and paragraph waves
+    if (this.sweeps && this.sweeps.length) {
+      c.globalCompositeOperation = add;
+      this.sweeps = this.sweeps.filter((s) => {
+        const u = (now - s.t0) / s.dur;
+        if (u >= 1) return false;
+        const e = Math.sin(Math.PI * Math.min(1, u * 1.1));
+        if (s.k === "s") {
+          const x = s.x0 + (s.x1 - s.x0) * Math.min(1, u * 1.15);
+          const rgb = tColor(u);
+          c.globalAlpha = e * (dk ? 0.75 : 0.45);
+          c.drawImage(acGlowSprite(rgb, false), x - s.h * 1.6, s.y - s.h * 0.8, s.h * 3.2, s.h * 1.6);
+          c.globalAlpha = e * (dk ? 0.5 : 0.32);
+          c.fillStyle = "rgb(" + rgb.join(",") + ")";
+          c.fillRect(s.x0, s.y + s.h * 0.56, Math.max(0, x - s.x0), 1.5);
+        } else {
+          const y = s.t + (s.b - s.t + 40) * u - 20;
+          const g = c.createLinearGradient(0, y - 34, 0, y + 34);
+          const rc = "rgba(" + base.join(",") + ",";
+          g.addColorStop(0, rc + "0)");
+          g.addColorStop(0.5, rc + (dk ? 0.22 : 0.14) * e + ")");
+          g.addColorStop(1, rc + "0)");
+          c.globalAlpha = 1;
+          c.fillStyle = g;
+          c.fillRect(s.l, Math.max(s.t, y - 34), s.r - s.l, Math.min(s.b, y + 34) - Math.max(s.t, y - 34));
+        }
+        return true;
+      });
+    }
+    // ---- the quill
+    const p = this.pen;
+    const cur = this.caret();
+    if (p) {
+      const idle = now - p.last;
+      if (cur && !p.burn) {
+        const tx = cur.x + 1;
+        const ty = cur.y + cur.h * 0.42;
+        if (p.vis < 0.05) {
+          p.x = tx;
+          p.y = ty;
+        }
+        const f = 1 - Math.pow(1 - 0.35, k);
+        p.x += (tx - p.x) * f;
+        p.y += (ty - p.y) * f;
+        p.h = cur.h;
+      }
+      if (!p.burn) {
+        p.vis = Math.min(1, p.vis + 0.12 * k);
+        if (idle > 750 && p.vis > 0.5) p.burn = { t0: now };
+        if (!cur && idle > 300) p.vis = Math.max(0, p.vis - 0.1 * k);
+      }
+      p.wig *= Math.pow(0.86, k);
+      const b = p.burn ? Math.min(1, (now - p.burn.t0) / 1400) : 0;
+      if (p.burn && b >= 1) {
+        this.pen = null;
+      } else if (p.vis > 0.01) this.drawPen(p, b, k, base, dk);
+    }
+    // ---- embers from the burning quill
+    if (this.embers && this.embers.length) {
+      c.globalCompositeOperation = add;
+      this.embers = this.embers.filter((m) => {
+        m.age += k;
+        if (m.age > m.life) return false;
+        m.vx += (Math.sin(m.age * 0.09 + m.ph) * 0.03 - m.vx * 0.02) * k;
+        m.vy -= 0.012 * k;
+        m.x += m.vx * k;
+        m.y += m.vy * k;
+        const u = m.age / m.life;
+        const rgb = u < 0.3 ? [255, 236, 170] : u < 0.6 ? [255, 170, 70] : [210, 80, 40];
+        this.glow(rgb, m.x, m.y, m.s * 3.4, (1 - u) * (dk ? 0.7 : 0.55), false);
+        c.globalAlpha = 1 - u;
+        c.fillStyle = "rgb(" + rgb.join(",") + ")";
+        c.fillRect(m.x - m.s * 0.4, m.y - m.s * 0.4, m.s * 0.8, m.s * 0.8);
+        return true;
+      });
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+  };
+  // the quill in its own frame: nib at 0,0, the feather up and to the right; b = how far it has burned (0..1)
+  L5.drawPen = function (p, b, k, base, dk) {
+    const c = this.ctx;
+    const h = p.h || 18;
+    const Lq = h * 3.6;
+    const W = h * 0.62;
+    const ang = -1.0 + Math.sin(this.t * 0.5) * 0.03 * p.wig - p.wig * 0.05;
+    const bob = Math.sin(this.t * 0.9) * p.wig * 1.2;
+    const front = b > 0 ? 0.04 * Lq + b * Lq * 1.02 : -1;
+    c.save();
+    c.translate(p.x, p.y + bob);
+    c.rotate(ang);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = p.vis;
+    // what the flame has not reached yet
+    if (front > 0) {
+      c.beginPath();
+      // a ragged burning edge
+      c.moveTo(front + 2, -W * 1.4);
+      for (let i = 0; i <= 8; i++) c.lineTo(front + Math.sin(i * 1.7 + this.t * 0.4) * 3, -W * 1.4 + (i / 8) * W * 2.6);
+      c.lineTo(Lq * 1.3, W * 1.2);
+      c.lineTo(Lq * 1.3, -W * 1.4);
+      c.closePath();
+      c.clip();
+    }
+    // the vane
+    const g = c.createLinearGradient(Lq * 0.2, 0, Lq, 0);
+    const tint = "rgba(" + base.join(",") + ",";
+    if (dk) {
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(0.6, "rgba(245,242,255,0.9)");
+      g.addColorStop(1, tint + "0.85)");
+    } else {
+      g.addColorStop(0, "rgba(252,249,240,0.98)");
+      g.addColorStop(0.6, "rgba(246,240,226,0.96)");
+      g.addColorStop(1, tint + "0.75)");
+    }
+    c.beginPath();
+    c.moveTo(Lq * 0.22, 0);
+    c.bezierCurveTo(Lq * 0.36, -W * 1.05, Lq * 0.82, -W * 0.95, Lq, -W * 0.08);
+    c.lineTo(Lq * 0.99, 0.5);
+    c.bezierCurveTo(Lq * 0.86, W * 0.5, Lq * 0.46, W * 0.58, Lq * 0.22, 0);
+    c.closePath();
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = 0.8;
+    c.strokeStyle = dk ? "rgba(255,255,255,0.35)" : "rgba(90,70,45,0.35)";
+    c.stroke();
+    // barbs
+    c.strokeStyle = dk ? "rgba(255,255,255,0.22)" : "rgba(110,85,55,0.22)";
+    c.lineWidth = 0.6;
+    for (let i = 1; i < 9; i++) {
+      const x = Lq * (0.28 + i * 0.075);
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x + Lq * 0.06, -W * 0.8 * Math.sin((i / 9) * Math.PI) - 1);
+      c.moveTo(x, 0);
+      c.lineTo(x + Lq * 0.05, W * 0.42 * Math.sin((i / 9) * Math.PI) + 1);
+      c.stroke();
+    }
+    // the shaft and the nib
+    c.strokeStyle = dk ? "rgba(255,255,255,0.8)" : "rgba(95,75,50,0.75)";
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(Lq * 0.1, 0);
+    c.lineTo(Lq * 1.02, -0.5);
+    c.stroke();
+    c.fillStyle = dk ? "rgb(220,215,235)" : "rgb(60,52,44)";
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(Lq * 0.13, -h * 0.09);
+    c.lineTo(Lq * 0.13, h * 0.09);
+    c.closePath();
+    c.fill();
+    // a scorched band right behind the flame
+    if (front > 0) {
+      const sg = c.createLinearGradient(front, 0, front + h * 0.9, 0);
+      sg.addColorStop(0, "rgba(40,20,8,0.85)");
+      sg.addColorStop(0.4, "rgba(120,60,20,0.45)");
+      sg.addColorStop(1, "rgba(120,60,20,0)");
+      c.globalCompositeOperation = "source-atop";
+      c.fillStyle = sg;
+      c.fillRect(front - 2, -W * 1.4, h * 0.9 + 2, W * 2.6);
+    }
+    c.restore();
+    // the flame at the front, in screen space, and the embers it throws
+    if (front > 0 && front < Lq * 1.02) {
+      const cx = p.x + Math.cos(ang) * front;
+      const cy = p.y + bob + Math.sin(ang) * front;
+      const fl = 0.85 + 0.15 * Math.sin(this.t * 0.6) * Math.sin(this.t * 0.23);
+      c.save();
+      c.globalCompositeOperation = dk ? "lighter" : "source-over";
+      c.globalAlpha = 0.85 * fl;
+      c.drawImage(acGlowSprite([255, 140, 40], false), cx - h * 1.2, cy - h * 1.7, h * 2.4, h * 2.4);
+      c.globalAlpha = 0.9 * fl;
+      c.drawImage(acGlowSprite([255, 225, 140], true), cx - h * 0.45, cy - h * 0.9, h * 0.9, h * 1.2);
+      c.restore();
+      const E = (this.embers = this.embers || []);
+      for (let i = 0; i < 2; i++)
+        if (E.length < 120 && Math.random() < 0.7 * k)
+          E.push({ x: cx + (Math.random() - 0.5) * h * 0.6, y: cy + (Math.random() - 0.5) * h * 0.5, vx: (Math.random() - 0.5) * 0.6, vy: -0.4 - Math.random() * 0.8, s: 1.2 + Math.random() * 1.8, age: 0, life: 40 + Math.random() * 50, ph: Math.random() * 6 });
+    }
+  };
+  // the light's own type() also feeds the new effects
+  const _type = L5.type;
+  L5.type = function (view, r, h, nl) {
+    _type.apply(this, arguments);
+    try {
+      this.fxType(view, r, h, nl);
+    } catch (e) {}
+  };
+}
+
+// writing presets: one click sets up a whole way of writing
+const AC_WRITE_PRESETS = [
+  { id: "room", ru: "🔥 Писательская комната", en: "🔥 Writer's room", pro: true, s: { glowCaret: true, caretStyle: "embers", caretLook: "halo", writingHeat: true, typingZoom: true, typingZoomScale: 1.9, typingZoomHold: 1.5, typingDark: true, writingPen: true, writingSheen: true, writingAura: true } },
+  { id: "calm", ru: "🕯 Тихий свет", en: "🕯 Quiet light", pro: false, s: { glowCaret: true, caretStyle: "light", caretLook: "beam", typingZoom: false, typingDark: false, writingPen: false, writingAura: false } },
+  { id: "sakura", ru: "🌸 Сакура", en: "🌸 Sakura", pro: true, s: { glowCaret: true, caretStyle: "sakura", caretLook: "beam", typingZoom: true, typingZoomScale: 1.5, typingZoomHold: 0.8, typingDark: false, writingPen: false, writingSheen: true, writingAura: true } },
+  { id: "ink", ru: "🖋 Чернила и перо", en: "🖋 Ink and quill", pro: true, s: { glowCaret: true, caretStyle: "pen", caretLook: "beam", typingZoom: false, typingDark: false, writingPen: true, writingSheen: true, writingAura: false } },
+];
+Object.assign(AlchemyFlowPlugin.prototype, {
+  // a Pro writing effect that is switched on (default on)
+  acFxOn(key) {
+    return !!this.settings.glowCaret && this.settings[key] !== false && (typeof this.pgPro === "function" ? !!this.pgPro() : !!this.settings.isPro);
+  },
+  acPresetActive() {
+    const s = this.settings;
+    const D = { glowCaret: true, caretStyle: "light", caretLook: "beam", writingHeat: true, typingZoom: true, typingZoomScale: 1.9, typingZoomHold: 0.8, typingDark: false, writingPen: true, writingSheen: true, writingAura: true };
+    const pr = AC_WRITE_PRESETS.find((p) => Object.entries(p.s).every(([k, v]) => (s[k] === undefined ? D[k] : s[k]) === v));
+    return pr ? pr.id : "";
+  },
+  async applyWritingPreset(id) {
+    const pr = AC_WRITE_PRESETS.find((p) => p.id === id);
+    if (!pr) return;
+    if (pr.pro && !this.settings.isPro && this.pgNeedPro(this.isRuUi() ? pr.ru : pr.en)) return;
+    Object.assign(this.settings, pr.s);
+    await this.saveSettings();
+    document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
+    document.body.dataset.acCaret = this.acCaretEffective();
+    if (this._tzRelease) this._tzRelease();
+    new Notice((this.isRuUi() ? "Набор: " : "Preset: ") + (this.isRuUi() ? pr.ru : pr.en));
+  },
+  // sentence and paragraph tempering, read from the editor's own changes
+  setupWritingFx() {
+    const light = this._light;
+    if (!light) return;
+    light.fxOn = (key) => this.acFxOn(key);
+    const plugin = this;
+    try {
+      const { EditorView } = require("@codemirror/view");
+      this.registerEditorExtension(
+        EditorView.updateListener.of((u) => {
+          if (!u.docChanged || u.transactions.length !== 1 || !u.view.hasFocus) return;
+          const tr = u.transactions[0];
+          if (!tr.isUserEvent("input.type") || tr.isUserEvent("input.type.compose")) return;
+          if (!plugin.acFxOn("writingSheen")) return;
+          let ins = "";
+          let at = -1;
+          tr.changes.iterChanges((fA, tA, fB, tB, t) => {
+            ins = t.toString();
+            at = tB;
+          });
+          if (at < 0 || ins.length > 2) return;
+          const doc = u.state.doc;
+          const view = u.view;
+          if (/[.!?…]$/.test(ins)) {
+            const line = doc.lineAt(at);
+            const before = line.text.slice(0, at - line.from - 1);
+            if (/[.!?…]$/.test(before)) return; // "..." or "?!" tempers once
+            const m = /.*[.!?…]\s+/.exec(before);
+            const from = line.from + (m ? m[0].length : 0);
+            if (at - from < 12) return;
+            view.requestMeasure({
+              key: "ac-sheen",
+              read: () => {
+                const a = view.coordsAtPos(from, 1);
+                const b = view.coordsAtPos(at, -1);
+                if (!a || !b) return null;
+                const same = Math.abs(a.top - b.top) < 4;
+                const box = view.contentDOM.getBoundingClientRect();
+                return { x0: same ? a.left : box.left + 4, x1: b.left, y: (b.top + b.bottom) / 2, h: b.bottom - b.top };
+              },
+              write: (m2) => m2 && light.sheen(m2.x0, m2.x1, m2.y, Math.max(10, m2.h)),
+            });
+          } else if (ins.indexOf("\n") !== -1) {
+            // the paragraph that just ended
+            const prev = doc.lineAt(Math.max(0, at - 1));
+            const endLine = prev.number > 1 ? doc.line(prev.number - 1) : null;
+            if (!endLine || !endLine.text.trim()) return;
+            let start = endLine;
+            let n = endLine.text.length;
+            while (start.number > 1) {
+              const l = doc.line(start.number - 1);
+              if (!l.text.trim()) break;
+              start = l;
+              n += l.text.length;
+            }
+            if (n < 160) return;
+            view.requestMeasure({
+              key: "ac-wave",
+              read: () => {
+                const a = view.coordsAtPos(start.from, 1);
+                const b = view.coordsAtPos(endLine.to, -1);
+                if (!a || !b) return null;
+                const box = view.contentDOM.getBoundingClientRect();
+                return { l: box.left, r: box.right, t: a.top, b: b.bottom };
+              },
+              write: (m2) => m2 && light.wave(m2.l, m2.t, m2.r, m2.b),
+            });
+          }
+        })
+      );
+    } catch (e) {
+      console.error(e);
+    }
+  },
+});
+{
+  const _setup = AlchemyFlowPlugin.prototype.setupGlowCaret;
+  AlchemyFlowPlugin.prototype.setupGlowCaret = function () {
+    const r = _setup.apply(this, arguments);
+    try {
+      this.setupWritingFx();
+    } catch (e) {
+      console.error(e);
+    }
+    return r;
+  };
+  // the View panel: presets on top of "While you write", and switches for the new effects
+  const _ws = AlchemyFlowPlugin.prototype.renderWritingSection;
+  AlchemyFlowPlugin.prototype.renderWritingSection = function (modal) {
+    const r = _ws.apply(this, arguments);
+    const sec = modal.contentEl.querySelector(".acv-section-writing");
+    if (!sec) return r;
+    const ru = this.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    const s = this.settings;
+    const label = sec.querySelector(".acv-label");
+    const pre = createDiv({ cls: "acv-presets" });
+    const act = this.acPresetActive();
+    AC_WRITE_PRESETS.forEach((p) => {
+      const b = pre.createEl("button", { cls: "acv-preset" + (act === p.id ? " is-on" : "") });
+      b.createSpan({ cls: "acv-preset-t", text: ru ? p.ru : p.en });
+      if (p.pro) b.createSpan({ cls: "acv-pro-tag", text: "PRO" });
+      b.onclick = async () => {
+        await this.applyWritingPreset(p.id);
+        modal.render();
+      };
+    });
+    if (label) label.after(pre);
+    [
+      ["writingPen", L("Перо у курсора", "Quill at the caret")],
+      ["writingSheen", L("Закалка предложений", "Tempered sentences")],
+      ["writingAura", L("Аура ровного ритма", "Steady rhythm aura")],
+    ].forEach(([key, text]) => {
+      const on = s[key] !== false;
+      const row = sec.createDiv({ cls: "acv-page-row" });
+      [[true, text + L(": вкл · Pro", ": on · Pro")], [false, L("Выкл", "Off")]].forEach(([want, label]) => {
+        const b = row.createEl("button", { cls: "acv-chip" + (on === want ? " is-on" : "") });
+        b.createSpan({ text: label });
+        b.onclick = async () => {
+          if (want && !s.isPro && this.pgNeedPro(text)) return;
+          s[key] = want;
+          await this.saveSettings();
+          modal.render();
+        };
+      });
+    });
+    return r;
+  };
+}
+
+// ---------- the welcome: what the plugin can do, shown once ----------
+class AcWelcomeModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+  onOpen() {
+    const p = this.plugin;
+    const ru = p.isRuUi();
+    const L = (a, b) => (ru ? a : b);
+    this.modalEl.addClass("ac-welcome");
+    this.titleEl.empty();
+    const c = this.contentEl;
+    c.createDiv({ cls: "acw-kicker", text: "Alchemy Craft" });
+    c.createDiv({ cls: "acw-h", text: L("Пишите со светом", "Write with light") });
+    c.createDiv({ cls: "acw-lead", text: L("Несколько вещей, ради которых стоит открыть эту заметку ещё раз.", "A few things worth opening this note again for.") });
+    // a small stage that writes by itself
+    const stage = c.createDiv({ cls: "acw-stage" });
+    const line = stage.createDiv({ cls: "acw-line" });
+    const caret = stage.createDiv({ cls: "acw-caret" });
+    const phrases = ru
+      ? ["Свет идёт впереди слов.", "Буквы вспыхивают и остывают.", "Пауза — и перо сгорает."]
+      : ["The light walks ahead of the words.", "Letters glow, then cool down.", "Pause, and the quill burns away."];
+    let pi = 0;
+    let alive = true;
+    this.stop = () => (alive = false);
+    const typeOne = async () => {
+      while (alive) {
+        line.empty();
+        const t = phrases[pi++ % phrases.length];
+        for (const ch of t) {
+          if (!alive) return;
+          const sp = line.createSpan({ cls: "acw-ch", text: ch });
+          caret.style.left = line.offsetLeft + sp.offsetLeft + sp.offsetWidth + 3 + "px";
+          stage.addClass("is-typing");
+          await new Promise((r) => setTimeout(r, 55 + Math.random() * 55));
+        }
+        stage.removeClass("is-typing");
+        stage.addClass("is-burn");
+        await new Promise((r) => setTimeout(r, 1900));
+        stage.removeClass("is-burn");
+      }
+    };
+    requestAnimationFrame(() => typeOne());
+    const grid = c.createDiv({ cls: "acw-grid" });
+    [
+      ["✨", L("Свет за словами", "Light behind the words"), L("Курсор светится, буквы остывают за ним.", "The caret glows, letters cool behind it."), false],
+      ["🔥", L("Нагрев и закалка", "Heat and tempering"), L("Долгий набор раскаляет строку, точка закаляет её.", "A long run heats the line, a full stop tempers it."), true],
+      ["🪶", L("Перо, которое сгорает", "A quill that burns"), L("Перо пишет у курсора и вспыхивает на паузе.", "A quill writes at the caret and flares on a pause."), true],
+      ["📚", L("Домашняя библиотека", "A home library"), L("Полки с 3D-книгами, чтение EPUB и PDF, пометки.", "Shelves of 3D books, EPUB and PDF reading, marks."), false],
+    ].forEach(([ic, t, d, pro]) => {
+      const it = grid.createDiv({ cls: "acw-tile" });
+      it.createDiv({ cls: "acw-ic", text: ic });
+      const tt = it.createDiv({ cls: "acw-t", text: t });
+      if (pro) tt.createSpan({ cls: "acw-pro", text: "PRO" });
+      it.createDiv({ cls: "acw-d", text: d });
+    });
+    const acts = c.createDiv({ cls: "acw-acts" });
+    const tryB = acts.createEl("button", { cls: "mod-cta", text: L("Попробовать на черновике", "Try it on a scratch page") });
+    tryB.onclick = async () => {
+      this.close();
+      if (!p.settings.isPro && typeof p.startProTestDrive60s === "function") await p.startProTestDrive60s();
+      await p.openWritingPlayground();
+    };
+    const room = acts.createEl("button", { text: L("🔥 Включить «Писательскую комнату»", "🔥 Turn on the Writer's room") });
+    room.onclick = async () => {
+      await p.applyWritingPreset("room");
+    };
+    const lib = acts.createEl("button", { text: L("📚 Открыть библиотеку", "📚 Open the library") });
+    lib.onclick = () => {
+      this.close();
+      p.openBookshelf();
+    };
+    const later = acts.createEl("button", { cls: "acw-later", text: L("Позже", "Later") });
+    later.onclick = () => this.close();
+  }
+  onClose() {
+    if (this.stop) this.stop();
+    this.contentEl.empty();
+  }
+}
+{
+  const _onload = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload.apply(this, arguments);
+    try {
+      this.addCommand({ id: "show-welcome", name: this.isRuUi() ? "Показать приветствие" : "Show the welcome", callback: () => new AcWelcomeModal(this.app, this).open() });
+      this.app.workspace.onLayoutReady(() => {
+        if (this.settings.welcomeSeen) return;
+        setTimeout(async () => {
+          if (this._unloaded) return;
+          this.settings.welcomeSeen = Date.now();
+          await this.saveSettings();
+          new AcWelcomeModal(this.app, this).open();
+        }, 1800);
+      });
+    } catch (e) {
+      console.error(e);
+    }
   };
 }
 
