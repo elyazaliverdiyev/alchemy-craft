@@ -39,6 +39,27 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.64.0
+
+**Writing that stays smooth.**
+- **The page stands still while you type.** Typing zoom used to slide the whole page after every letter, so the text twitched with each key. Now the caret walks along a calm band and the page glides once, softly, only at the edge of that band or at a new line.
+- **No stall when you start or stop typing.** "Lights off while typing" used to restyle the whole window at every start and stop. It now touches only the caret.
+- The glow of fresh letters is shorter, and the side panels, the typing counter and the fox wait for a pause instead of redrawing on every key. On a 165 Hz screen the typical frame went from 12 ms to 6 ms.
+
+**A living library.**
+- **A reading nook** under the shelves: a window seat whose sky follows the hour, with a quiet rain at night and a "Rain sound" button.
+- **Every lamp shines.** The LED strips under the lower shelves were hidden by the shadow of the board above.
+- **Dust drifts in the lamp light.**
+- **Rest on a book** and a large, readable book appears and turns a little. Roll the wheel to make it larger or smaller; the size is kept for every book. The book rises from the shelf instead of squeezing.
+- **The open book has page edges** at its sides: the read stack grows on the left, the rest thins on the right. Switch them with 📚 under the book.
+- **A ribbon bookmark** hangs from the spine and sways when you turn a page.
+- **The corner lifts toward your hand** near the outer bottom edge, and a turning page bends with a band of light and shade.
+- **Finishing a book** presses a golden seal with the date and plays a soft chime.
+
+**A softer View panel.**
+- Choosing anything no longer blanks the background pictures and brings them back one by one.
+- The chosen card glows warmly with a small round tick, chips turn into warm pills, and the option you pressed glows for a moment. No hard grey or green frames.
+
 ## What's new in 5.63.0
 
 **The mouse wheel, where your hand already is.**

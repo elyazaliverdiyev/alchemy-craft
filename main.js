@@ -20715,7 +20715,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.registerDomEvent(document, "keydown", () => {
       onInput();
       const now = Date.now();
-      if (now - (this._foxTypeAt || 0) > 1600) {
+      // 5.64: the fox pricks its ears when you start writing, then lets you write in peace
+      const quiet = now - (this._foxKeyAt || 0) > 3000;
+      this._foxKeyAt = now;
+      if (quiet && now - (this._foxTypeAt || 0) > 1600) {
         this._foxTypeAt = now;
         this.foxPlay("ears");
       }
@@ -22924,10 +22927,23 @@ function acBestVoice(voices, lang) {
     this.registerEvent(this.app.workspace.on("resize", () => this.layoutRails()));
     this.registerEvent(
       this.app.metadataCache.on("changed", (f) => {
-        if (this.acRails && this.acRails.file === f) {
-          this.renderRailMap();
+        if (!(this.acRails && this.acRails.file === f)) return;
+        // 5.64: the side panels wait until you pause, and the map is rebuilt only when the headings changed;
+        // rebuilding both after every save made the page stall in the middle of a sentence
+        clearTimeout(this._railT);
+        const go = () => {
+          if (this.acTyping && this.acTyping()) return (this._railT = window.setTimeout(go, 700));
+          const r = this.acRails;
+          if (!r || r.file !== f) return;
+          const c = this.app.metadataCache.getFileCache(f);
+          const sig = JSON.stringify(((c && c.headings) || []).filter((h) => h.level <= 3).map((h) => [h.level, h.heading, h.position.start.line]));
+          if (sig !== r.sigMap) {
+            r.sigMap = sig;
+            this.renderRailMap();
+          }
           this.renderRailNotes();
-        }
+        };
+        this._railT = window.setTimeout(go, 400);
       })
     );
     this.registerEvent(
@@ -23523,29 +23539,46 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const add = grid.createEl("button", { cls: "acv-wall-tile is-add", text: L("+ Добавить", "+ Add") });
     add.title = L("Можно выбрать сразу несколько картинок", "You can pick several pictures at once");
     add.onclick = () => this.addWallpapers(() => modal.render());
-    this.listWallpapers().then((names) => {
+    // 5.64: the grid is drawn at once from what was loaded last time, so choosing anything in the panel no
+    // longer blanks the pictures and brings them back one by one (that was the flicker)
+    const thumbs = (this._wallThumbs = this._wallThumbs || new Map());
+    const fillGrid = (names) => {
       if (!grid.isConnected) return;
+      grid.querySelectorAll(".acv-wall-tile:not(.is-desk):not(.is-add)").forEach((t) => t.remove());
       names.forEach((name) => {
         const tile = createDiv({ cls: "acv-wall-tile" + (name === cur ? " is-on" : "") });
         grid.insertBefore(tile, add);
         tile.title = name.replace(/\.[^.]+$/, "");
         tile.setAttr("role", "button");
         tile.onclick = () => pick(name);
-        this.wallThumb(name).then((u) => (tile.style.backgroundImage = 'url("' + u + '")'));
+        if (thumbs.has(name)) tile.style.backgroundImage = 'url("' + thumbs.get(name) + '")';
+        else
+          this.wallThumb(name).then((u) => {
+            thumbs.set(name, u);
+            tile.style.backgroundImage = 'url("' + u + '")';
+          });
         const del = tile.createEl("button", { cls: "acv-wall-del", text: "×" });
         del.title = L("Удалить этот фон", "Delete this background");
         del.onclick = async (e) => {
           e.stopPropagation();
           await this.deleteWallpaper(name);
+          this._wallNames = null;
           tile.remove();
           if (name === cur) modal.render();
         };
       });
+    };
+    if (this._wallNames) fillGrid(this._wallNames);
+    this.listWallpapers().then((names) => {
+      const same = this._wallNames && this._wallNames.join("|") === names.join("|");
+      this._wallNames = names;
+      if (!same) fillGrid(names);
     });
     // the catalog: pictures not downloaded yet
     const cat = walls.createDiv({ cls: "acv-wall-cat" });
-    this.wallCatalog().then((items) => {
+    const fillCat = (items) => {
       if (!cat.isConnected) return;
+      cat.empty();
       const hiddenN = (this.settings.flowWallHidden || []).length;
       if (items.length || hiddenN) {
         const head = cat.createDiv({ cls: "acv-walls-label", text: L("Ещё фоны · скачаются по клику", "More backgrounds · download on click") });
@@ -23581,9 +23614,17 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         del.onclick = async (e) => {
           e.stopPropagation();
           await this.hideCatalogWallpaper(w.stem, true);
+          this._wallCat = null;
           tile.remove();
         };
       });
+    };
+    if (this._wallCat) fillCat(this._wallCat);
+    this.wallCatalog().then((items) => {
+      const key = (l) => l.map((w) => w.stem).join("|") + "#" + (this.settings.flowWallHidden || []).length;
+      const same = this._wallCat && key(this._wallCat) === key(items);
+      this._wallCat = items;
+      if (!same) fillCat(items);
     });
     walls.createDiv({
       cls: "acv-walls-hint",
@@ -31530,7 +31571,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 // beam with drifting dust to the right; it fades when you stop. Empty fields of the plugin type their own
 // examples with the same light: the typed part is bright, the suggestion appears under the beam.
 // =========================================================================
-const acDark = () => document.body.classList.contains("theme-dark") || document.body.classList.contains("ac-tz-darkmode");
+// 5.64: "lights off while typing" is a flag here and a class on the page's own box, not on body
+let acTzDarkOn = false;
+const acDark = () => document.body.classList.contains("theme-dark") || acTzDarkOn;
 // The looks of the luminous caret: the colour of the bar and the beam comes from CSS (body[data-ac-caret]),
 // the particles that trail it are drawn here.
 const AC_CARET_STYLES = [
@@ -32450,7 +32493,7 @@ class AcLight {
     const cs = getComputedStyle(el);
     const bg = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
     const b = document.body.classList;
-    const inv = b.contains("ac-tz-darkmode") && !b.contains("theme-dark");
+    const inv = acTzDarkOn && !b.contains("theme-dark");
     let mode = "none";
     if (cs.backgroundImage === "none" && bg.length === 4 && bg[3] === 0) mode = "clip";
     else if (cs.backgroundImage === "none" && bg.length === 3 && !inv) mode = "cover";
@@ -32621,7 +32664,7 @@ class AcLight {
     // "lights off while typing" inverts a light page with a filter: the words are dark ink underneath, but the
     // screen is dark, and this canvas sits outside the filter, so it has to glow like on a dark page
     const b = document.body.classList;
-    const inverted = b.contains("ac-tz-darkmode") && !b.contains("theme-dark");
+    const inverted = acTzDarkOn && !b.contains("theme-dark");
     this.dark = (this.inkDark === undefined ? b.contains("theme-dark") : this.inkDark) !== inverted;
     const st = acCaretStyle();
     const S = AC_LIGHT[st] || AC_LIGHT.light;
@@ -33055,6 +33098,27 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     });
     const light = new AcLight();
     this._light = light;
+    // 5.64: while keys come, the idle animations around the page (fox, counter) rest
+    {
+      let tT = 0;
+      let typing = false;
+      this.registerDomEvent(document, "keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || !e.target || !e.target.closest || !e.target.closest(".cm-editor")) return;
+        typing = true;
+        if (!tT) document.querySelectorAll("svg.ac-fox, .ac-meter").forEach((n) => n.classList.add("is-rest"));
+        clearTimeout(tT);
+        tT = window.setTimeout(() => {
+          tT = 0;
+          typing = false;
+          document.querySelectorAll("svg.ac-fox.is-rest, .ac-meter.is-rest").forEach((n) => n.classList.remove("is-rest"));
+        }, 1600);
+      }, true);
+      this.acTyping = () => typing;
+      this.register(() => {
+        clearTimeout(tT);
+        document.querySelectorAll("svg.ac-fox.is-rest, .ac-meter.is-rest").forEach((n) => n.classList.remove("is-rest"));
+      });
+    }
     light.heatFn = () => this.writingHeatOn();
     light.dragonFn = () => this.settings.writingDragon !== false;
     // 5.49: the look of the caret light; the soft beam is free, the others (halo, candle, comet, neon) are Pro
@@ -33069,7 +33133,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const plugin = this;
     try {
       const { ViewPlugin, Decoration } = require("@codemirror/view");
-      const HOT = 9000;
+      const HOT = 4500;
       let seq = 0;
       // 5.50.2: each hot letter gets one decoration for its whole life. Building new ones on every key (with a fresh
       // animation-delay) made CodeMirror redraw the whole paragraph and restart ~90 animations per keystroke, so fast
@@ -34179,6 +34243,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.meterSaveSoon();
     // the pill
     const el = this.meterEl();
+    // 5.64: the pill is hidden between milestones; updating its digits on every key cost a style pass per letter
+    if (!el.hasClass("is-on")) return;
     this.meterRoll(m.session);
     const showWpm = span >= 10000 && m.session > 20;
     m.wpm.setText(showWpm ? wpm + (ru ? " сл/мин" : " wpm") : "");
@@ -37501,6 +37567,495 @@ Object.assign(AcLibModal.prototype, {
     return r;
   };
 }
+// =========================================================================
+// 5.64: A LIVING LIBRARY. A reading nook under the shelves (a window seat whose sky follows the hour, with a
+// quiet rain at night and an optional rain sound), dust that drifts in the lamp light, a large readable book
+// when you rest the pointer on one (the wheel makes it larger or smaller, and the size is kept for every
+// book), page edges at the sides of the open book, a corner that lifts toward the hand, a bent page while it
+// turns, a ribbon bookmark, and a small ceremony when a book is finished.
+// =========================================================================
+{
+  const P = AcLibModal.prototype;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- the rain sound: soft filtered noise, made here, no files ----------
+  AlchemyFlowPlugin.prototype.aclRainSound = function (on) {
+    try {
+      if (!on) {
+        if (this._aclRain) {
+          const r = this._aclRain;
+          this._aclRain = null;
+          r.g.gain.setTargetAtTime(0, r.ctx.currentTime, 0.4);
+          setTimeout(() => {
+            try {
+              r.src.stop();
+              clearInterval(r.drip);
+            } catch (e) {}
+          }, 1600);
+        }
+        return;
+      }
+      if (this._aclRain) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this._aclAudio) this._aclAudio = new AC();
+      const ctx = this._aclAudio;
+      if (ctx.state === "suspended") ctx.resume();
+      const len = ctx.sampleRate * 4;
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = buf.getChannelData(c);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + w * 0.099;
+          b1 = 0.963 * b1 + w * 0.2965;
+          b2 = 0.57 * b2 + w * 1.0526;
+          d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.16;
+        }
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 380;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2600;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(hp).connect(lp).connect(g).connect(ctx.destination);
+      src.start();
+      g.gain.setTargetAtTime(0.11, ctx.currentTime, 0.8);
+      // now and then a drop on the sill
+      const drip = setInterval(() => {
+        if (Math.random() > 0.45) return;
+        const o = ctx.createOscillator();
+        const og = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = 1400 + Math.random() * 1600;
+        o.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.09);
+        og.gain.value = 0.0001;
+        og.gain.exponentialRampToValueAtTime(0.025, ctx.currentTime + 0.005);
+        og.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12);
+        o.connect(og).connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + 0.14);
+      }, 700);
+      this._aclRain = { ctx, src, g, drip };
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // a soft two-note chime for a finished book
+  AlchemyFlowPlugin.prototype.aclChime = function () {
+    try {
+      if (this.settings.librarySound === false) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this._aclAudio) this._aclAudio = new AC();
+      const ctx = this._aclAudio;
+      if (ctx.state === "suspended") ctx.resume();
+      [[659.25, 0], [987.77, 0.14]].forEach(([f, t]) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = f;
+        g.gain.value = 0.0001;
+        g.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 1.4);
+        o.connect(g).connect(ctx.destination);
+        o.start(ctx.currentTime + t);
+        o.stop(ctx.currentTime + t + 1.5);
+      });
+    } catch (e) {}
+  };
+
+  // ---------- the modal knows itself, so a finished book can be celebrated wherever it happens ----------
+  const _onOpen = P.onOpen;
+  P.onOpen = function () {
+    this.plugin._aclModal = this;
+    const r = _onOpen.apply(this, arguments);
+    // the wheel over a resting book makes it larger or smaller; the size is kept for all books
+    this.contentEl.addEventListener(
+      "wheel",
+      (e) => {
+        if (!this.peekEl || !this.peekBook || this.reader || this.stage || this.drag) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const s = this.plugin.settings;
+        const k0 = clamp(Number(s.libraryPeekScale) || 1, 0.7, 2.2);
+        const k = clamp(Math.round(k0 * Math.exp(-e.deltaY * 0.0012) * 100) / 100, 0.7, 2.2);
+        if (k === k0) return;
+        s.libraryPeekScale = k;
+        clearTimeout(this._peekSaveT);
+        this._peekSaveT = setTimeout(() => this.plugin.saveSettings(), 500);
+        this.peekResize(k);
+      },
+      { passive: false, capture: true }
+    );
+    return r;
+  };
+  const _onClose = P.onClose;
+  P.onClose = function () {
+    if (this.plugin._aclModal === this) this.plugin._aclModal = null;
+    this.plugin.aclRainSound(false);
+    return _onClose.apply(this, arguments);
+  };
+
+  // ---------- the shelves: the nook, the dust, the rain ----------
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    _render.apply(this, arguments);
+    const kase = this.caseEl;
+    if (!kase || !kase.isConnected || !this.books || !this.books.length) return;
+    const s = this.plugin.settings;
+    kase.addClass("acl-flexcase");
+    // dust in the lamp light: a few motes in each niche, drawn by the compositor only
+    kase.querySelectorAll(".acl-niche").forEach((n, ni) => {
+      if (n.querySelector(".acl-motes")) return;
+      const m = n.createDiv({ cls: "acl-motes" });
+      for (let i = 0; i < 9; i++) {
+        const d = m.createSpan({ cls: "acl-mote" });
+        const h = (ni * 31 + i * 17) % 100;
+        d.style.setProperty("--x", ((h * 7.3 + i * 11) % 96) + 2 + "%");
+        d.style.setProperty("--y", 6 + ((h * 3.1) % 52) + "%");
+        d.style.setProperty("--dx", ((h % 7) - 3) * 9 + "px");
+        d.style.setProperty("--dy", 18 + (h % 5) * 8 + "px");
+        d.style.setProperty("--s", (1.4 + (h % 4) * 0.55).toFixed(2) + "px");
+        d.style.setProperty("--t", 9 + (h % 9) + "s");
+        d.style.setProperty("--dl", -((h * 0.37) % 12).toFixed(1) + "s");
+      }
+    });
+    // the reading nook: a window seat that fills the room left under the shelves
+    if (!kase.querySelector(".acl-nook")) {
+      const nook = kase.createDiv({ cls: "acl-nook" });
+      const win = nook.createDiv({ cls: "acl-win" });
+      win.createDiv({ cls: "acl-win-sky" });
+      win.createDiv({ cls: "acl-win-far" });
+      const rain = win.createDiv({ cls: "acl-win-rain" });
+      for (let i = 0; i < 46; i++) {
+        const d = rain.createSpan({ cls: "acl-drop" });
+        d.style.setProperty("--x", ((i * 37) % 100) + Math.random() * 2 + "%");
+        d.style.setProperty("--t", (0.55 + ((i * 13) % 7) * 0.07).toFixed(2) + "s");
+        d.style.setProperty("--dl", -(((i * 29) % 100) / 100).toFixed(2) + "s");
+        d.style.setProperty("--l", 14 + ((i * 7) % 4) * 6 + "px");
+      }
+      const glass = win.createDiv({ cls: "acl-win-glass" });
+      for (let i = 0; i < 14; i++) {
+        const b = glass.createSpan({ cls: "acl-bead" });
+        b.style.setProperty("--x", ((i * 41) % 96) + 2 + "%");
+        b.style.setProperty("--y", ((i * 23) % 60) + 4 + "%");
+        b.style.setProperty("--t", 6 + ((i * 5) % 7) + "s");
+        b.style.setProperty("--dl", -((i * 1.7) % 9).toFixed(1) + "s");
+        b.style.setProperty("--s", 2 + (i % 3) + "px");
+      }
+      win.createDiv({ cls: "acl-win-frame" });
+      const sill = nook.createDiv({ cls: "acl-seat" });
+      sill.createDiv({ cls: "acl-pillow is-a" });
+      sill.createDiv({ cls: "acl-pillow is-b" });
+      sill.createDiv({ cls: "acl-blanket" });
+      const tod = [...kase.classList].find((c) => c.startsWith("tod-")) || "tod-day";
+      const raining = tod === "tod-night" || s.libraryRainSound === true;
+      nook.toggleClass("is-rain", raining);
+      nook.addClass(tod);
+      const btn = nook.createEl("button", { cls: "acl-rainbtn" + (s.libraryRainSound ? " is-on" : ""), text: s.libraryRainSound ? "🌧 " + this.L("Дождь звучит", "Rain is on") : "🌧 " + this.L("Звук дождя", "Rain sound") });
+      btn.onclick = async (e) => {
+        e.stopPropagation();
+        s.libraryRainSound = !s.libraryRainSound;
+        await this.plugin.saveSettings();
+        this.plugin.aclRainSound(s.libraryRainSound);
+        btn.toggleClass("is-on", !!s.libraryRainSound);
+        btn.setText(s.libraryRainSound ? "🌧 " + this.L("Дождь звучит", "Rain is on") : "🌧 " + this.L("Звук дождя", "Rain sound"));
+        nook.toggleClass("is-rain", tod === "tod-night" || s.libraryRainSound === true);
+      };
+      if (s.libraryRainSound) this.plugin.aclRainSound(true);
+    }
+  };
+
+  // ---------- resting on a book: a large, readable book that turns a little ----------
+  P.peekShow = function (b, el) {
+    if (this.drag || this.reader || this.stage || !el.isConnected) return;
+    this.peekHide(true);
+    el.addClass("is-peek");
+    this.peekFrom = el;
+    this.peekBook = b;
+    const p = this.contentEl.createDiv({ cls: "acl-peek acl-peek2" });
+    this.peekEl = p;
+    const stage = p.createDiv({ cls: "acl-peek-stage" });
+    const obj = stage.createDiv({ cls: "acl-obj acl-peek3d fmt-" + b.format });
+    obj.style.setProperty("--c", b.color);
+    obj.style.setProperty("--ink", acbInk(b.color));
+    const front = obj.createDiv({ cls: "acl-f acl-f-front" });
+    this.coverInto(front, b);
+    front.createDiv({ cls: "acl-sheen" });
+    const back = obj.createDiv({ cls: "acl-f acl-f-back" });
+    back.createDiv({ cls: "acl-bk-title", text: b.title });
+    if (b.author) back.createDiv({ cls: "acl-bk-author", text: b.author });
+    const spine = obj.createDiv({ cls: "acl-f acl-f-spine" });
+    const sp = spine.createDiv({ cls: "acl-f-spine-t", text: b.title });
+    sp.style.fontFamily = b.font;
+    obj.createDiv({ cls: "acl-f acl-f-edge" });
+    obj.createDiv({ cls: "acl-f acl-f-top" });
+    obj.createDiv({ cls: "acl-f acl-f-bottom" });
+    const cap = p.createDiv({ cls: "acl-peek-cap" });
+    cap.createDiv({ cls: "acl-peek-t", text: b.title });
+    const st = (ACL_GROUPS.find((x) => x.id === b.status) || {})[this.plugin.isRuUi() ? "ru" : "en"] || "";
+    cap.createDiv({ cls: "acl-peek-s", text: [b.author, st, b.rating ? "★".repeat(Math.round(b.rating)) : ""].filter(Boolean).join(" · ") });
+    cap.createDiv({ cls: "acl-peek-h", text: this.L("колесико — крупнее или мельче", "wheel: larger or smaller") });
+    this.peekObj = obj;
+    this.peekResize(clamp(Number(this.plugin.settings.libraryPeekScale) || 1, 0.7, 2.2), true);
+  };
+  P.peekResize = function (k, first) {
+    const p = this.peekEl;
+    const el = this.peekFrom;
+    const b = this.peekBook;
+    const obj = this.peekObj;
+    if (!p || !el || !b || !obj) return;
+    const w = Math.round(150 * k);
+    const h = Math.round(w * 1.46);
+    obj.style.setProperty("--w", w + "px");
+    obj.style.setProperty("--h", h + "px");
+    obj.style.setProperty("--d", Math.round(clamp(8 + (b.pages || 260) / 16, 10, 40) * k) + "px");
+    obj.style.setProperty("--k", (w / 330).toFixed(3));
+    const box = this.contentEl.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const pw = Math.max(w + 70, 250);
+    const ph = h + 96;
+    p.style.width = pw + "px";
+    const left = clamp(r.left - box.left + r.width / 2 - pw / 2, 10, box.width - pw - 10);
+    let top;
+    if (r.top - box.top > ph + 10) top = r.top - box.top - ph - 4;
+    else if (box.bottom - r.bottom > ph + 10) top = r.bottom - box.top + 8;
+    else top = clamp(r.top - box.top + r.height / 2 - ph / 2, 10, box.height - ph - 10);
+    p.style.left = left + "px";
+    p.style.top = top + "px";
+    if (!first) p.addClass("is-sized");
+  };
+
+  // ---------- the open book: page edges, a ribbon, a lifting corner, a bending page ----------
+  const _openReader = P.openReader;
+  P.openReader = async function (b) {
+    const r = await _openReader.apply(this, arguments);
+    const bk = this.bookEl;
+    if (!bk || bk.querySelector(".acl-edges")) return r;
+    const s = this.plugin.settings;
+    const edges = bk.createDiv({ cls: "acl-edges" });
+    edges.createDiv({ cls: "acl-edge is-l" });
+    edges.createDiv({ cls: "acl-edge is-r" });
+    edges.createDiv({ cls: "acl-edge-foot" });
+    bk.toggleClass("has-edges", s.libraryPageEdges !== false);
+    const rib = bk.createDiv({ cls: "acl-bookmark" });
+    rib.style.setProperty("--rc", aclRibbonColor(b.color));
+    rib.createDiv({ cls: "acl-bookmark-tail" });
+    this.ribbonEl = rib;
+    const curl = bk.createDiv({ cls: "acl-curl" });
+    curl.createDiv({ cls: "acl-curl-back" });
+    this.curlEl = curl;
+    this.bindCurl();
+    this.updateEdges();
+    this.addEdgeSwitch();
+    return r;
+  };
+  // a switch for the page edges in the bar under the book
+  P.addEdgeSwitch = function () {
+    const bk = this.bookEl;
+    const s = this.plugin.settings;
+    const nav = this.reader && this.reader.querySelector(".acl-nav");
+    if (bk && nav && !nav.querySelector(".acl-nav-edges")) {
+      const t = nav.createEl("button", { cls: "acl-nav-b acl-nav-edges" + (s.libraryPageEdges !== false ? " is-on" : ""), text: "📚" });
+      t.title = this.L("Листы по бокам: вкл / выкл", "Page edges: on / off");
+      t.onclick = async (e) => {
+        e.stopPropagation();
+        s.libraryPageEdges = s.libraryPageEdges === false;
+        await this.plugin.saveSettings();
+        bk.toggleClass("has-edges", s.libraryPageEdges !== false);
+        t.toggleClass("is-on", s.libraryPageEdges !== false);
+      };
+    }
+  };
+  // the stack of read pages grows on the left, the rest thins on the right
+  P.updateEdges = function () {
+    const bk = this.bookEl;
+    if (!bk || !this.pages) return;
+    const last = Math.max(1, Math.ceil((this.pages.length - 1) / 2));
+    const u = clamp((this.spread || 0) / last, 0, 1);
+    const T = clamp(Math.round(this.pages.length / 26), 6, 22);
+    bk.style.setProperty("--edl", Math.max(this.spread > 0 ? 2 : 0, Math.round(T * u)) + "px");
+    bk.style.setProperty("--edr", Math.max(this.spread < last ? 2 : 0, Math.round(T * (1 - u))) + "px");
+  };
+  const _buildNav = P.buildNav;
+  P.buildNav = function () {
+    const r = _buildNav.apply(this, arguments);
+    if (this.bookEl && this.bookEl.querySelector(".acl-edges")) this.addEdgeSwitch();
+    return r;
+  };
+  const _spread = P.renderSpread;
+  P.renderSpread = function () {
+    const r = _spread.apply(this, arguments);
+    this.updateEdges();
+    if (this.bookEl && this.bookEl.querySelector(".acl-edges")) this.addEdgeSwitch();
+    const rib = this.ribbonEl;
+    if (rib && rib.isConnected) {
+      rib.removeClass("is-sway");
+      void rib.offsetWidth;
+      rib.addClass("is-sway");
+    }
+    return r;
+  };
+  // the outer bottom corner lifts toward the hand, like a page you are about to take
+  P.bindCurl = function () {
+    const bk = this.bookEl;
+    const curl = this.curlEl;
+    if (!bk || !curl) return;
+    let raf = 0;
+    let pt = null;
+    const draw = () => {
+      raf = 0;
+      if (!pt || this.turning || !this.pages) {
+        curl.removeClass("is-on");
+        return;
+      }
+      const r = bk.getBoundingClientRect();
+      const last = Math.ceil((this.pages.length - 1) / 2);
+      const right = pt.x > r.left + r.width / 2;
+      if ((right && this.spread >= last) || (!right && this.spread <= 0)) return curl.removeClass("is-on");
+      const cx = right ? r.right : r.left;
+      const cy = r.bottom;
+      const d = Math.hypot(pt.x - cx, pt.y - cy);
+      const R = Math.min(170, r.width * 0.16);
+      if (d > R) return curl.removeClass("is-on");
+      const size = Math.round(18 + (1 - d / R) * 46);
+      curl.toggleClass("is-right", right);
+      curl.toggleClass("is-left", !right);
+      curl.style.setProperty("--cs", size + "px");
+      curl.addClass("is-on");
+    };
+    bk.addEventListener("pointermove", (e) => {
+      pt = { x: e.clientX, y: e.clientY };
+      if (!raf) raf = requestAnimationFrame(draw);
+    });
+    bk.addEventListener("pointerleave", () => {
+      pt = null;
+      if (!raf) raf = requestAnimationFrame(draw);
+    });
+    bk.addEventListener("pointerdown", () => curl.removeClass("is-on"));
+  };
+  // a turning page is not a board: a band of light and shade runs across it as it bends
+  const _flip = P.flip;
+  P.flip = function () {
+    if (this.curlEl) this.curlEl.removeClass("is-on");
+    const r = _flip.apply(this, arguments);
+    const leaf = this.bookEl && this.bookEl.querySelector(".acl-leaf:not(.is-drag)");
+    if (leaf && !leaf.querySelector(".acl-bend")) {
+      leaf.querySelectorAll(".acl-page").forEach((pg) => pg.createDiv({ cls: "acl-bend" }));
+      leaf.addClass("is-bending");
+    }
+    return r;
+  };
+  const _bindDrag = P.bindDrag;
+  P.bindDrag = function () {
+    _bindDrag.apply(this, arguments);
+    const bk = this.bookEl;
+    if (!bk) return;
+    let y0 = null;
+    bk.addEventListener("pointerdown", (e) => (y0 = e.clientY));
+    bk.addEventListener("pointermove", (e) => {
+      const leaf = bk.querySelector(".acl-leaf.is-drag");
+      if (!leaf || y0 === null) return;
+      if (!leaf.querySelector(".acl-bend")) {
+        leaf.querySelectorAll(".acl-page").forEach((pg) => pg.createDiv({ cls: "acl-bend" }));
+        leaf.addClass("is-bending");
+      }
+      // held by a corner, the page tilts a little toward the hand
+      const h = bk.getBoundingClientRect().height || 1;
+      const tilt = clamp(((e.clientY - y0) / h) * 7, -5, 5);
+      const t = leaf.style.transform.replace(/\s*rotateZ\([^)]*\)/, "");
+      leaf.style.transform = t + " rotateZ(" + tilt.toFixed(2) + "deg)";
+      const m = /rotateY\((-?[\d.]+)deg\)/.exec(t);
+      if (m) leaf.style.setProperty("--bend", String(Math.sin((-Number(m[1]) * Math.PI) / 180).toFixed(3)));
+    });
+    bk.addEventListener("pointerup", () => (y0 = null));
+  };
+
+  // ---------- a finished book: a seal is pressed and the book goes to its shelf ----------
+  const _set = AlchemyFlowPlugin.prototype.aclSet;
+  AlchemyFlowPlugin.prototype.aclSet = async function (book, patch) {
+    const was = book && book.status;
+    const r = await _set.apply(this, arguments);
+    if (patch && patch.status === "finished" && was !== "finished" && this._aclModal) {
+      try {
+        this._aclModal.celebrate(book);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return r;
+  };
+  P.celebrate = function (b) {
+    const host = this.contentEl;
+    const old = host.querySelector(".acl-done");
+    if (old) old.remove();
+    const ov = host.createDiv({ cls: "acl-done" });
+    const seal = ov.createDiv({ cls: "acl-seal" });
+    seal.createDiv({ cls: "acl-seal-ring" });
+    seal.createDiv({ cls: "acl-seal-t", text: this.L("Прочитано", "Finished") });
+    const d = new Date();
+    seal.createDiv({ cls: "acl-seal-d", text: d.toLocaleDateString(this.plugin.isRuUi() ? "ru-RU" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) });
+    ov.createDiv({ cls: "acl-done-title", text: b.title });
+    const burst = ov.createDiv({ cls: "acl-done-burst" });
+    for (let i = 0; i < 26; i++) {
+      const s = burst.createSpan({ cls: "acl-spark" });
+      const a = (i / 26) * Math.PI * 2 + Math.random() * 0.2;
+      const R = 90 + Math.random() * 110;
+      s.style.setProperty("--tx", Math.cos(a) * R + "px");
+      s.style.setProperty("--ty", Math.sin(a) * R - 20 + "px");
+      s.style.setProperty("--dl", (Math.random() * 0.25).toFixed(2) + "s");
+      s.style.setProperty("--s", 3 + Math.random() * 4 + "px");
+    }
+    this.plugin.aclChime();
+    const away = () => {
+      if (!ov.isConnected) return;
+      ov.addClass("is-out");
+      setTimeout(() => ov.remove(), 600);
+    };
+    ov.onclick = away;
+    setTimeout(away, 2600);
+  };
+}
+// a ribbon colour that sits well on a book: deep and a little warm, from the book's own colour
+function aclRibbonColor(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim());
+  if (!m) return "#8e2b2b";
+  const n = parseInt(m[1], 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  // light books get a deep red ribbon, dark ones a gold one
+  if (lum > 150) return "#9b2d2d";
+  if (lum < 70) return "#c99a3e";
+  return "#" + [r * 0.55 + 60, g * 0.35 + 20, b * 0.35 + 20].map((v) => Math.round(Math.min(255, v)).toString(16).padStart(2, "0")).join("");
+}
+// 5.64: the choice you just made glows softly for a moment in the View panel
+{
+  const _vr = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    const r = _vr.apply(this, arguments);
+    const a = this._anchor;
+    if (a && a.text !== undefined) {
+      requestAnimationFrame(() => {
+        const pool = [...this.contentEl.querySelectorAll("." + (a.cls || "acv-chip"))].filter((n) => (n.textContent || "").trim().slice(0, 40) === a.text && n.classList.contains("is-on"));
+        if (pool[0]) {
+          pool[0].addClass("is-just");
+          setTimeout(() => pool[0].removeClass("is-just"), 900);
+        }
+      });
+    }
+    return r;
+  };
+}
+
 // 5.51: a finished task ends quietly. The Tasks plugin writes "✅ 2026-12-10" after a done task; we hide the
 // big green check and show the date as small, faint text. The note itself is not changed.
 const AC_DONE_RE = /(\u2705\uFE0F?)\s*(\d{4}-\d{2}-\d{2})/g;
@@ -37809,13 +38364,13 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (this.settings.typingZoom === undefined) this.settings.typingZoom = true;
     if (this.settings.typingDark === undefined) this.settings.typingDark = false;
     const IDLE = 800; // ms without a key before it pulls back
-    const cam = { s: 1, tx: 0, ty: 0, el: null, keys: [], last: 0, raf: 0, wc: false, crisp: 0, dark: false };
+    const cam = { s: 1, tx: 0, ty: 0, el: null, keys: [], last: 0, raf: 0, wc: false, crisp: 0, dark: false, gx: null, gy: null, t: 0 };
     const setDark = (on) => {
       if (cam.dark === on) return;
       cam.dark = on;
       const host = cam.el && cam.el.parentElement;
       if (host) host.toggleClass("ac-tz-dark", on);
-      document.body.toggleClass("ac-tz-darkmode", on);
+      acTzDarkOn = on;
     };
     // the way back is done in steps: the page leaves its zoom at once, the panels fade back in,
     // and only then is the GPU layer dropped (dropping it means one full repaint of the page)
@@ -37829,7 +38384,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         el.removeClass("ac-tz-on");
       }
       if (host) host.removeClass("ac-tz-host", "ac-tz-dark");
-      document.body.removeClass("ac-tz-darkmode");
+      acTzDarkOn = false;
       cam.el = null;
       cam.s = 1;
       cam.tx = 0;
@@ -37850,7 +38405,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         cam.el.removeClass("ac-tz-on");
         if (cam.el.parentElement) cam.el.parentElement.removeClass("ac-tz-host", "ac-tz-dark");
       }
-      document.body.removeClass("ac-tz-darkmode");
+      acTzDarkOn = false;
       cam.el = null;
       cam.s = 1;
       cam.tx = 0;
@@ -37895,17 +38450,34 @@ Object.assign(AlchemyFlowPlugin.prototype, {
           const W = el.offsetWidth;
           const H = el.offsetHeight;
           ts = Z;
-          // keep the caret a little left of centre, so the words grow to its right
-          ttx = Math.min(0, Math.max(W - W * ts, W * 0.42 - lx * ts));
-          tty = H * 0.46 - ly * ts;
+          // 5.64: the page stands still while you type. It used to slide after every letter to keep the caret in
+          // one spot, so the whole page twitched with each key. Now the caret walks along a calm band and the
+          // page glides once, in one soft move, only when the caret reaches the edge of that band or a new line.
+          const fx = (cam.gx === null ? W * 0.42 - lx * ts : cam.gx) + lx * ts;
+          if (cam.gx === null || fx < W * 0.24 || fx > W * 0.66) cam.gx = Math.min(0, Math.max(W - W * ts, W * 0.4 - lx * ts));
+          const fy = (cam.gy === null ? H * 0.46 - ly * ts : cam.gy) + ly * ts;
+          if (cam.gy === null || fy < H * 0.38 || fy > H * 0.56) cam.gy = H * 0.46 - ly * ts;
+          ttx = cam.gx;
+          tty = cam.gy;
         }
+      } else {
+        cam.gx = null;
+        cam.gy = null;
       }
-      const k = ts > cam.s ? 0.08 : 0.13; // lean in softly, pull back quickly
+      // the same speed on any screen: 60, 144 or 165 frames a second
+      const nowT = performance.now();
+      const dt = cam.t ? Math.min(64, nowT - cam.t) : 16.7;
+      cam.t = nowT;
+      const k0 = ts > cam.s ? 0.075 : 0.13; // lean in softly, pull back quickly
+      const k = 1 - Math.pow(1 - k0, dt / 16.667);
       cam.s += (ts - cam.s) * k;
       cam.tx += (ttx - cam.tx) * k;
       cam.ty += (tty - cam.ty) * k;
       const done = !typing && Math.abs(cam.s - 1) < 0.003 && Math.abs(cam.tx) < 0.5 && Math.abs(cam.ty) < 0.5;
-      if (done) return settle();
+      if (done) {
+        cam.t = 0;
+        return settle();
+      }
       if (cam.el !== el) {
         cam.el = el;
         el.addClass("ac-tz-on");
