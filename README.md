@@ -39,6 +39,15 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.71.0
+
+**Folders dress themselves.** Every folder gets an icon from its name (inbox, books, projects, archive, daily, templates, maps, attachments, boards, algorithms, scripts, settings, resources, areas, ideas, practices) and a calm colour of its own. A colour you choose always wins. In the folder menu, "No colour" now means none, and "Folder colour: automatic" brings the automatic colour back.
+
+**A library a newcomer understands.**
+- An empty library says where books come from and offers "Create the Books folder" and "Add a book".
+- Drop EPUB, FB2, PDF, DJVU or audiobook files right onto the library: they are copied into your books folder and stand on the shelf.
+- New books go to the books folder you already have (for example "Книги"), not to a second one.
+
 ## What's new in 5.70.0
 
 **Royal Pro styles.** Five new looks replace Vivid, Studio, Letter, Terminal and Scholar:

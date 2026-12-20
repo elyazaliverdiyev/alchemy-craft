@@ -19378,7 +19378,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
               sub.addSeparator();
               sub.addItem((it) =>
                 it.setTitle(isRu() ? "Без цвета" : "No colour").onClick(async () => {
-                  if (this.settings.folderColors) delete this.settings.folderColors[file.path];
+                  // 5.71: "No colour" means none (automatic colours stay away from this folder)
+                  if (!this.settings.folderColors) this.settings.folderColors = {};
+                  this.settings.folderColors[file.path] = "none";
                   await this.saveSettings();
                   this.decorateSidebarFileExplorer();
                 })
@@ -34772,7 +34774,7 @@ class AcLibModal extends Modal {
     go.onclick = async () => {
       const name = title.value.trim();
       if (!name) return title.focus();
-      const folder = p.settings.libraryFolder || (p.isRuUi() ? "Книги" : "Books");
+      const folder = p.aclBookFolder();
       if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder).catch(() => {});
       const safe = name.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim();
       let path = folder + "/" + safe + ".md";
@@ -42987,6 +42989,194 @@ acGroupWritingSection = function (modal) {
     }
   };
 }
+// =========================================================================
+// 5.71: FOLDERS THAT DRESS THEMSELVES, AND A SHELF A NEWCOMER UNDERSTANDS. Every folder gets an icon from
+// its name and a calm colour unless you chose one ("No colour" now means none, "Automatic" brings the
+// automatic colour back). An empty library says where books come from, with buttons to make the Books
+// folder or add a book, and you can drop EPUB, FB2, PDF, DJVU or audio files right onto the shelves.
+// =========================================================================
+const AC_AUTO_FOLDER = [
+  [/inbox|входящ|capture/i, "inbox", "#4C8BF5"],
+  [/book|книг|библиот|read|чтени|^lit|литерат/i, "book", "#C8893B"],
+  [/project|проект|work|работ/i, "project", "#8E6CEF"],
+  [/archiv|архив/i, "archive", "#9A8F80"],
+  [/daily|journal|дневник|ежеднев|day/i, "day", "#E0A93B"],
+  [/templat|шаблон/i, "template", "#4FA3A0"],
+  [/moc|map|карт|index|индекс/i, "map", "#E26D5A"],
+  [/attach|вложен|media|медиа|asset|image|картинк/i, "clip", "#7A8CA3"],
+  [/board|доск|kanban|канбан|whiteboard|excalidraw|canvas|холст/i, "board", "#3FA37A"],
+  [/algorithm|алгоритм|flow|схем/i, "flow", "#D9487A"],
+  [/script|скрипт|code|код/i, "code", "#5B6B7F"],
+  [/meta|config|setting|настрой|system/i, "gear", "#8A8F98"],
+  [/resource|ресурс|reference|справоч/i, "box", "#B5803A"],
+  [/area|сфер|области/i, "compass", "#3E8EBF"],
+  [/permanent|zettel|идеи|idea|note|замет/i, "spark", "#6FA344"],
+  [/practic|практик|habit|привыч|wave|волн/i, "wave", "#2FA3B5"],
+];
+// the folder books go to: the one you set, else a books folder that already exists, else a new one in your language
+AlchemyFlowPlugin.prototype.aclBookFolder = function () {
+  if (this.settings.libraryFolder) return this.settings.libraryFolder;
+  const roots = this.app.vault.getRoot().children.filter((f) => f.children && ACL_FOLDER_RE.test(f.name.replace(/^[\d_.\-\s]+/, "").trim()));
+  if (roots.length) return roots[0].path;
+  return this.isRuUi() ? "Книги" : "Books";
+};
+const AC_AUTO_PALETTE = ["#C8893B", "#4C8BF5", "#8E6CEF", "#3FA37A", "#E26D5A", "#4FA3A0", "#D9487A", "#B5803A", "#3E8EBF", "#6FA344"];
+{
+  const P1 = AlchemyFlowPlugin.prototype;
+  P1.acAutoFolder = function (name) {
+    const n = String(name || "").replace(/^[\d_.\-\s]+/, "").trim();
+    for (const [re, glyph, color] of AC_AUTO_FOLDER) if (re.test(n)) return { glyph, color };
+    let h = 0;
+    for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return { glyph: "folder", color: AC_AUTO_PALETTE[h % AC_AUTO_PALETTE.length] };
+  };
+  // more glyphs for the folder icons
+  const _svg = P1.getBespokeSidebarIconSvg;
+  const EXTRA = {
+    clip: '<path d="M10.5 5.5l-4.3 4.3a1.4 1.4 0 0 0 2 2l4.6-4.6a2.6 2.6 0 0 0-3.7-3.7L4.4 8.2a3.8 3.8 0 0 0 5.4 5.4l3-3"/>',
+    board: '<path d="M2.5 3.5h11v9h-11z"/><path d="M6 3.5v9M9.5 3.5v9"/>',
+    flow: '<circle cx="4.5" cy="4.5" r="1.6"/><circle cx="11.5" cy="4.5" r="1.6"/><circle cx="8" cy="11.5" r="1.6"/><path d="M5.6 5.7L7.2 10M10.4 5.7L8.8 10"/>',
+    code: '<path d="M6 5L3 8l3 3M10 5l3 3-3 3"/>',
+    gear: '<circle cx="8" cy="8" r="2"/><path d="M8 2.5v1.6M8 11.9v1.6M2.5 8h1.6M11.9 8h1.6M4.1 4.1l1.1 1.1M10.8 10.8l1.1 1.1M4.1 11.9l1.1-1.1M10.8 5.2l1.1-1.1"/>',
+    box: '<path d="M2.8 5.2L8 2.7l5.2 2.5v5.6L8 13.3l-5.2-2.5z"/><path d="M2.8 5.2L8 7.7l5.2-2.5M8 7.7v5.6"/>',
+    compass: '<circle cx="8" cy="8" r="5.2"/><path d="M10.2 5.8L9 9 5.8 10.2 7 7z"/>',
+    spark: '<path d="M8 2.5l1.3 4.2 4.2 1.3-4.2 1.3L8 13.5l-1.3-4.2L2.5 8l4.2-1.3z"/>',
+    wave: '<path d="M2.5 9c1.4-1.6 2.8-1.6 4.2 0s2.8 1.6 4.2 0 1.6-1.4 2.6-.8"/><path d="M2.5 12c1.4-1.6 2.8-1.6 4.2 0s2.8 1.6 4.2 0"/>',
+  };
+  P1.getBespokeSidebarIconSvg = function (name = "", isFolder = true) {
+    const out = _svg.call(this, name, isFolder);
+    if (!isFolder) return out;
+    const g = this.acAutoFolder(name).glyph;
+    if (!EXTRA[g]) return out;
+    return out.replace(/<svg([^>]*)>[\s\S]*<\/svg>/, "<svg$1>" + EXTRA[g] + "</svg>");
+  };
+  // automatic colours, unless the folder has one of yours (or "none")
+  const _deco = P1.decorateSidebarFileExplorer;
+  P1.decorateSidebarFileExplorer = function () {
+    _deco.apply(this, arguments);
+    if (this.settings.bespokeSidebarIcons === false) return;
+    try {
+      const mine = this.settings.folderColors || {};
+      const auto = this.settings.autoFolderColors !== false;
+      document.querySelectorAll(".nav-files-container .nav-folder-title").forEach((ft) => {
+        const path = ft.getAttribute("data-path");
+        if (!path) return;
+        const own = mine[path];
+        if (own === "none" || (!own && !auto)) {
+          ft.style.removeProperty("--ac-folder-color");
+          ft.classList.remove("artcraft-folder-colored");
+          return;
+        }
+        if (own) return;
+        const name = path.split("/").pop();
+        ft.style.setProperty("--ac-folder-color", this.acAutoFolder(name).color);
+        ft.classList.add("artcraft-folder-colored", "is-auto-color");
+      });
+    } catch (e) {}
+  };
+}
+
+// ---------- the library: a clear start, and books you can drop on the shelves ----------
+{
+  const P = AcLibModal.prototype;
+  const folderOf = (pl) => pl.aclBookFolder();
+  P.acDropBooks = async function (files) {
+    const p = this.plugin;
+    const folder = folderOf(p);
+    if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder).catch(() => {});
+    let n = 0;
+    for (const f of files) {
+      const ext = (f.name.split(".").pop() || "").toLowerCase();
+      if (!ACL_FILE_EXT[ext]) continue;
+      const safe = f.name.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim();
+      let path = folder + "/" + safe;
+      let k = 2;
+      while (this.app.vault.getAbstractFileByPath(path)) path = folder + "/" + safe.replace(/(\.[^.]+)$/, " " + k++ + "$1");
+      await this.app.vault.createBinary(path, await f.arrayBuffer());
+      n++;
+    }
+    new Notice(n ? (p.isRuUi() ? "На полке новых книг: " + n + ". Они в папке «" + folder + "»." : "New books on the shelf: " + n + ". They are in the “" + folder + "” folder.") : p.isRuUi() ? "Подходят файлы EPUB, FB2, PDF, DJVU и аудиокниги." : "EPUB, FB2, PDF, DJVU and audiobook files work here.");
+    if (n) setTimeout(() => this.renderShelves(), 600);
+  };
+  const _open = P.onOpen;
+  P.onOpen = function () {
+    const r = _open.apply(this, arguments);
+    const host = this.contentEl;
+    let depth = 0;
+    const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+    host.addEventListener("dragenter", (e) => {
+      if (!hasFiles(e) || this.reader || this.stage) return;
+      depth++;
+      host.addClass("acl-drop-on");
+    });
+    host.addEventListener("dragleave", () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) host.removeClass("acl-drop-on");
+    });
+    host.addEventListener("dragover", (e) => {
+      if (hasFiles(e) && !this.reader && !this.stage) e.preventDefault();
+    });
+    host.addEventListener("drop", (e) => {
+      depth = 0;
+      host.removeClass("acl-drop-on");
+      if (!hasFiles(e) || this.reader || this.stage) return;
+      e.preventDefault();
+      this.acDropBooks([...e.dataTransfer.files]);
+    });
+    if (!host.querySelector(":scope > .acl-drop-hint")) {
+      const d = host.createDiv({ cls: "acl-drop-hint" });
+      d.createDiv({ cls: "acl-drop-t", text: this.L("Отпустите, чтобы поставить книги на полку", "Drop to put the books on the shelf") });
+      d.createDiv({ cls: "acl-drop-s", text: this.L("EPUB, FB2, PDF, DJVU и аудиокниги попадут в папку «", "EPUB, FB2, PDF, DJVU and audiobooks go to the “") + folderOf(this.plugin) + this.L("»", "” folder") });
+    }
+    return r;
+  };
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    _render.apply(this, arguments);
+    const e = this.caseEl && this.caseEl.querySelector(".acl-empty");
+    if (!e || e.querySelector(".acl-empty-acts")) return;
+    const p = this.plugin;
+    const folder = folderOf(p);
+    const has = !!this.app.vault.getAbstractFileByPath(folder);
+    const acts = e.createDiv({ cls: "acl-empty-acts" });
+    if (!has) {
+      const mk = acts.createEl("button", { cls: "acl-btn is-main", text: this.L("Создать папку «" + folder + "»", "Create the “" + folder + "” folder") });
+      mk.onclick = async () => {
+        await this.app.vault.createFolder(folder).catch(() => {});
+        new Notice(this.L("Папка «" + folder + "» создана. Положите туда книги или заметки о книгах.", "The “" + folder + "” folder is ready. Put books or notes about books in it."));
+        this.renderShelves();
+      };
+    }
+    const add = acts.createEl("button", { cls: "acl-btn" + (has ? " is-main" : ""), text: "+ " + this.L("Добавить книгу", "Add a book") });
+    add.onclick = () => this.addBook();
+    e.createDiv({ cls: "acl-empty-drop", text: this.L("Или перетащите сюда файлы EPUB, FB2, PDF, DJVU или аудиокниги, и они встанут на полку.", "Or drop EPUB, FB2, PDF, DJVU or audiobook files here and they stand on the shelf.") });
+  };
+}
+// the folder menu: "Automatic" brings the automatic colour back, "No colour" means none
+{
+  const _ol = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _ol.apply(this, arguments);
+    const obsidian = require("obsidian");
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!(file instanceof obsidian.TFolder) || file.isRoot()) return;
+        const ru = this.isRuUi();
+        menu.addItem((item) =>
+          item
+            .setTitle(ru ? "Цвет папки: автоматически" : "Folder colour: automatic")
+            .setIcon("wand-2")
+            .onClick(async () => {
+              if (this.settings.folderColors) delete this.settings.folderColors[file.path];
+              await this.saveSettings();
+              this.decorateSidebarFileExplorer();
+            })
+        );
+      })
+    );
+  };
+}
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */

@@ -23653,3 +23653,25 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"][data-ac-pg-surface="parchment"] { --pg-paper: #2A2115; --pg-ink: #EBDCBE; --pg-head: #F8EAD0; --pg-soft: #B49E7A; --pg-chip: #34291B; --pg-accent: #E59466; }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"][data-ac-pg-surface="washi"] { --pg-paper: #1D1C1A; --pg-ink: #E4E0D7; --pg-head: #F4F0E8; --pg-soft: #A39D92; --pg-chip: #272623; --pg-accent: #F06A5E; }
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme="dark"][data-ac-pg-surface="linen"] { --pg-paper: #201F1C; --pg-chip: #2A2925; --pg-accent: #E0A070; --pg-tex: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 2px), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 2px); }
+
+/* 5.71: the library explains where books come from, and takes files dropped on it */
+.acl-empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.acl-empty-drop { margin-top: 14px; font-size: 13px; color: rgba(255, 240, 215, 0.7); text-align: center; }
+.acl-drop-hint {
+  position: absolute;
+  inset: 14px;
+  z-index: 80;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 18px;
+  border: 2px dashed rgba(255, 220, 150, 0.7);
+  background: rgba(30, 18, 8, 0.72);
+  color: #fbf0dc;
+  pointer-events: none;
+}
+.acl-root.acl-drop-on > .acl-drop-hint { display: flex; }
+.acl-drop-t { font-family: "Iowan Old Style", Georgia, serif; font-size: 24px; font-weight: 700; }
+.acl-drop-s { font-size: 13px; color: #d9c6ad; }
