@@ -44056,6 +44056,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
           const host = this.modalEl.querySelector(".acg-title, .acw-head, .acw-top, .acw-bar, .acw-toolbar");
           if (host) {
             b.addClass("is-inline");
+            host.addClass("has-ws-back-inline");
             host.prepend(b);
           } else if (++tries < 12) setTimeout(place, 80);
           else this.modalEl.append(b);
@@ -44449,6 +44450,45 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+
+
+// ==================== 5.76.1: calm looks without !important ====================
+// the calm board, shelf and library used to beat a few inline styles with !important; now the inline
+// styles are simply not set where the calm look replaces them
+{
+  const B = AcrBoardModal.prototype;
+  const _card = B.card;
+  B.card = function (list, t, i) {
+    const r = _card.apply(this, arguments);
+    if (this.plugin.settings.boardCalm !== false) {
+      const el = r instanceof HTMLElement ? r : list.lastElementChild;
+      if (el && el.classList.contains("acr-card")) el.style.removeProperty("--acr-tilt");
+    }
+    return r;
+  };
+  const G = AcgShelfModal.prototype;
+  const _gcard = G.card;
+  G.card = function (parent) {
+    const r = _gcard.apply(this, arguments);
+    const el = r instanceof HTMLElement ? r : parent.lastElementChild;
+    if (el && el.classList.contains("acg-card")) el.style.marginTop = "";
+    return r;
+  };
+  const Lb = AcLibModal.prototype;
+  const plainFont = (root) => root && root.querySelectorAll && root.querySelectorAll(".acl-spine-title, .acl-gen-title").forEach((e) => (e.style.fontFamily = ""));
+  const _spine = Lb.spine;
+  Lb.spine = function (row) {
+    const r = _spine.apply(this, arguments);
+    plainFont(r instanceof HTMLElement ? r : row);
+    return r;
+  };
+  const _cov = Lb.coverInto;
+  Lb.coverInto = function (el) {
+    const r = _cov.apply(this, arguments);
+    plainFont(el);
+    return r;
+  };
+}
 
 module.exports = AlchemyFlowPlugin;
 
