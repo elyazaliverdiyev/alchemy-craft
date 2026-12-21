@@ -7587,7 +7587,7 @@ class AlchemyFlowPlugin extends Plugin {
             ${stampBadgeHtml}
             <button class="artcraft-craft-mini-btn is-view-btn" data-act="view-panel" title="${isRu ? "Размер, стиль, ширина и бумага заметки" : "Size, style, width and paper of the note"}">${sicraftIcon('palette')}<span>${isRu ? "Вид" : "View"}</span></button>
             <button class="artcraft-craft-mini-btn is-view-btn" data-act="read-aloud" title="${isRu ? "Слушать заметку с этого места, слова подсвечиваются" : "Listen to the note from here, words are highlighted"}">${(require("obsidian").getIcon("headphones") || {}).outerHTML || ""}<span>${isRu ? "Слушать" : "Listen"}</span></button>
-            <button class="artcraft-craft-mini-btn ${this.settings.bookSpreadMode ? "is-active" : ""}" data-act="spread" title="${
+            <button class="artcraft-craft-mini-btn ${this.settings.readingFlow === true && this.settings.flowSheet === "book" ? "is-active" : ""}" data-act="spread" title="${
               isRu
                 ? "Клик: вид книжной страницы. Правый клик: разворот из двух страниц"
                 : "Click: book page view. Right-click: two-page spread"
@@ -19767,12 +19767,12 @@ class AcViewModal extends Modal {
     const grid = sec2.createDiv({ cls: "acv-style-grid" });
     AC_STYLE_TILES.forEach((t) => {
       const b = grid.createEl("button", { cls: "acv-style" + (t.id === style ? " is-on" : "") });
-      const prev = b.createDiv({ cls: "acv-style-prev" + (t.ruled ? " is-ruled" : "") });
+      const prev = b.createDiv({ cls: "acv-style-prev acv-st-" + t.id + (t.ruled ? " is-ruled" : "") });
       prev.style.background = t.bg;
       prev.style.color = t.ink;
       prev.style.fontFamily = t.font;
       const h = prev.createDiv({ cls: "acv-style-h", text: L("Заголовок", "Heading") });
-      h.style.color = t.id === "magazine" || t.id === "notebook" ? t.accent : t.ink;
+      h.style.color = ["magazine", "notebook", "manuscript", "library"].includes(t.id) ? t.accent : t.ink;
       if (t.heavy) h.style.fontWeight = "900";
       prev.createDiv({ cls: "acv-style-p", text: L("Текст читается легко и спокойно.", "Text reads easily and calmly.") });
       const rule = prev.createDiv({ cls: "acv-style-rule" });
@@ -42144,14 +42144,16 @@ const AC_PENS = [
     // barbs, curving out from the shaft
     c.strokeStyle = pal.barb;
     c.lineWidth = 0.6;
+    const flut = (this._penMotion || 0) * h * 0.05;
     for (let i = 1; i < 16; i++) {
       const x = Lq * (0.33 + i * 0.043);
       const sn = Math.sin((i / 16) * Math.PI);
+      const fw = Math.sin(this.t * 0.35 + i * 0.9) * flut * sn;
       c.beginPath();
       c.moveTo(x, -0.5);
-      c.quadraticCurveTo(x + Lq * 0.03, -W * 0.5 * sn, x + Lq * 0.075, -W * 0.92 * sn);
+      c.quadraticCurveTo(x + Lq * 0.03 + fw, -W * 0.5 * sn, x + Lq * 0.075 + fw * 1.6, -W * 0.92 * sn + fw * 0.4);
       c.moveTo(x, 0.5);
-      c.quadraticCurveTo(x + Lq * 0.025, W * 0.3 * sn, x + Lq * 0.06, W * 0.5 * sn);
+      c.quadraticCurveTo(x + Lq * 0.025 - fw, W * 0.3 * sn, x + Lq * 0.06 - fw * 1.4, W * 0.5 * sn - fw * 0.3);
       c.stroke();
     }
     // the shaft (rachis), tapering to the tip
@@ -42183,11 +42185,28 @@ const AC_PENS = [
     const metal = kind === "antique";
     const Lq = h * (metal ? 4.2 : 4.4);
     const W = h * (kind === "peacock" ? 0.78 : 0.66);
-    const ang = -1.0 + Math.sin(this.t * 0.5) * 0.03 * p.wig - p.wig * 0.05;
-    const bob = Math.sin(this.t * 0.9) * p.wig * 1.2;
+    // 5.72: the hand writes. Every letter is a short stroke: the nib presses, moves a little, lifts
+    const su = p.sk ? Math.min(1, (performance.now() - p.sk) / 170) : 1;
+    const sx = su < 1 ? Math.sin(su * Math.PI * 2) * h * 0.07 : 0;
+    const sy = su < 1 ? -Math.sin(su * Math.PI) * h * 0.16 + (su < 0.35 ? h * 0.05 * Math.sin((su / 0.35) * Math.PI) : 0) : 0;
+    const ang = -1.0 + Math.sin(this.t * 0.5) * 0.03 * p.wig - p.wig * 0.05 + (su < 1 ? Math.sin(su * Math.PI) * 0.05 : 0);
+    const bob = Math.sin(this.t * 0.9) * p.wig * 1.2 + sy;
+    this._penMotion = Math.min(1, p.wig + (su < 1 ? 0.6 : 0));
     const front = b > 0 ? b * Lq * 1.06 : -1;
+    // wet ink left by the nib, sinking into the paper within a second
+    if (!b && p.vis > 0.5) {
+      const T = (p.trail = p.trail || []);
+      const nx = p.x + sx;
+      const ny = p.y + bob;
+      const last = T[T.length - 1];
+      if (su > 0.55 || su >= 1) {
+        if (!last || Math.hypot(nx - last.x, ny - last.y) > 1.2) T.push({ x: nx, y: ny, t: performance.now(), w: p.wet === undefined ? 1 : p.wet });
+      } else if (last && !last.gap) T.push({ gap: true, t: performance.now() });
+      if (T.length > 90) T.splice(0, T.length - 90);
+    }
+    this.drawInk(p, h, dk);
     c.save();
-    c.translate(p.x, p.y + bob);
+    c.translate(p.x + sx, p.y + bob);
     c.rotate(ang);
     c.globalCompositeOperation = "source-over";
     c.globalAlpha = p.vis;
@@ -42221,27 +42240,11 @@ const AC_PENS = [
       c.fillRect(front - 2, -W * 1.8, h * 1.1 + 2, W * 3.2);
     }
     c.restore();
-    // the burning front: a flame (gold light for the pen) and embers that rise where they are born
+    // 5.72: the fire has tongues that lick upward, a glowing red edge, and ash that drifts down
     if (front > 0 && front < Lq * 1.05) {
-      const cx = p.x + Math.cos(ang) * front;
+      const cx = p.x + sx + Math.cos(ang) * front;
       const cy = p.y + bob + Math.sin(ang) * front;
-      const fl = 0.85 + 0.15 * Math.sin(this.t * 0.6) * Math.sin(this.t * 0.23);
-      c.save();
-      c.globalCompositeOperation = dk ? "lighter" : "source-over";
-      if (metal) {
-        c.globalAlpha = 0.8 * fl;
-        c.drawImage(acGlowSprite([255, 214, 120], false), cx - h, cy - h, h * 2, h * 2);
-      } else {
-        c.globalAlpha = 0.85 * fl;
-        c.drawImage(acGlowSprite([255, 140, 40], false), cx - h * 1.1, cy - h * 1.8, h * 2.2, h * 2.4);
-        c.globalAlpha = 0.95 * fl;
-        c.drawImage(acGlowSprite([255, 225, 140], true), cx - h * 0.42, cy - h * 1.0, h * 0.84, h * 1.3);
-      }
-      c.restore();
-      const E = (this.embers = this.embers || []);
-      for (let i = 0; i < 2; i++)
-        if (E.length < 120 && Math.random() < 0.75 * k)
-          E.push({ x: cx + (Math.random() - 0.5) * h * 0.5, y: cy + (Math.random() - 0.5) * h * 0.4, vx: (Math.random() - 0.5) * 0.25, vy: -0.35 - Math.random() * 0.5, s: 1 + Math.random() * 1.6, age: 0, life: 26 + Math.random() * 28, ph: Math.random() * 6, gold: metal });
+      this.drawFire(p, cx, cy, h, W, ang, k, dk, metal);
     }
   };
   // Radiance: the halo plus a long thin streak through the line and two faint lens ghosts
@@ -42491,6 +42494,7 @@ const AC_PENS = [
     const u = (now - d.t0) / 1500;
     if (u >= 1) {
       p.dip = null;
+      p.wet = 1;
       return _fxStep.apply(this, arguments);
     }
     // the bottle fades in, the pen travels to it, dips, and comes back
@@ -43174,6 +43178,268 @@ const AC_AUTO_PALETTE = ["#C8893B", "#4C8BF5", "#8E6CEF", "#3FA37A", "#E26D5A", 
         );
       })
     );
+  };
+}
+
+// =========================================================================
+// 5.72: A LIVING PEN, AND BOOK PAGE INSIDE FLOW. The pen writes with a hand: a small stroke per letter, wet
+// ink that sinks into the paper and runs thinner before the inkwell, barbs that stir as it moves. Its fire
+// has tongues that lick upward, a red glowing edge and ash that drifts down. Book Page is now a sheet
+// inside Flow ("Card" or "Book sheet", plus a two-page spread), so every style and effect stays on.
+// =========================================================================
+{
+  const L7 = AcLight.prototype;
+  const INK = { royal: [26, 36, 74], peacock: [18, 70, 72], raven: [20, 20, 30], antique: [24, 30, 60] };
+  L7.drawInk = function (p, h, dk) {
+    const T = p.trail;
+    if (!T || !T.length) return;
+    const now = performance.now();
+    const life = 950;
+    while (T.length && now - T[0].t > life) T.shift();
+    const c = this.ctx;
+    const kind = this.penKindFn ? this.penKindFn() : "royal";
+    const col = dk ? [210, 220, 255] : INK[kind] || INK.royal;
+    c.save();
+    c.globalCompositeOperation = "source-over";
+    c.lineCap = "round";
+    for (let i = 1; i < T.length; i++) {
+      const a = T[i - 1];
+      const q = T[i];
+      if (a.gap || q.gap) continue;
+      const u = (now - q.t) / life;
+      c.globalAlpha = Math.max(0, (1 - u) * 0.6 * (q.w === undefined ? 1 : q.w));
+      c.strokeStyle = "rgb(" + col.join(",") + ")";
+      c.lineWidth = Math.max(0.3, 1.5 * (1 - u) * (0.5 + 0.5 * (q.w || 1)));
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(q.x, q.y);
+      c.stroke();
+    }
+    c.restore();
+  };
+  L7.drawFire = function (p, cx, cy, h, W, ang, k, dk, metal) {
+    const F = (this.flames = this.flames || []);
+    const A = (this.ash = this.ash || []);
+    const nx = Math.cos(ang + Math.PI / 2);
+    const ny = Math.sin(ang + Math.PI / 2);
+    // tongues along the burning edge
+    for (let i = 0; i < 3; i++) {
+      if (F.length > 90 || Math.random() > 0.8 * k) continue;
+      const t = (Math.random() - 0.62) * W * 1.6;
+      F.push({ x: cx + nx * t, y: cy + ny * t, vx: (Math.random() - 0.5) * 0.3, vy: -0.6 - Math.random() * 0.9, s: h * (0.22 + Math.random() * 0.3), age: 0, life: 16 + Math.random() * 16, ph: Math.random() * 6, gold: metal });
+    }
+    // ash from what has burned (not for the metal pen)
+    if (!metal && A.length < 70 && Math.random() < 0.28 * k) {
+      const t = (Math.random() - 0.5) * W * 1.4;
+      A.push({ x: cx + nx * t, y: cy + ny * t, vx: (Math.random() - 0.5) * 0.4, vy: 0.05 + Math.random() * 0.15, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.12, s: 1.4 + Math.random() * 2.2, age: 0, life: 90 + Math.random() * 70, ph: Math.random() * 6 });
+    }
+    // the glowing red edge where paper meets flame
+    const c = this.ctx;
+    c.save();
+    c.globalCompositeOperation = dk ? "lighter" : "source-over";
+    for (let i = 0; i <= 6; i++) {
+      const t = (i / 6 - 0.62) * W * 1.7;
+      const fl = 0.6 + 0.4 * Math.sin(this.t * 0.5 + i * 1.3);
+      c.globalAlpha = 0.75 * fl;
+      c.drawImage(acGlowSprite(metal ? [255, 220, 130] : [255, 90, 30], true), cx + nx * t - h * 0.18, cy + ny * t - h * 0.18, h * 0.36, h * 0.36);
+    }
+    c.globalAlpha = 0.5;
+    c.drawImage(acGlowSprite(metal ? [255, 214, 120] : [255, 150, 50], false), cx - h * 1.2, cy - h * 1.4, h * 2.4, h * 2.2);
+    c.restore();
+    // a few sparks still rise
+    const E = (this.embers = this.embers || []);
+    if (E.length < 80 && Math.random() < 0.35 * k)
+      E.push({ x: cx + (Math.random() - 0.5) * h * 0.4, y: cy, vx: (Math.random() - 0.5) * 0.25, vy: -0.5 - Math.random() * 0.6, s: 1 + Math.random() * 1.3, age: 0, life: 24 + Math.random() * 24, ph: Math.random() * 6, gold: metal });
+  };
+  // move and draw the flames and the ash every frame
+  const _fx = L7.fxStep;
+  L7.fxStep = function (now) {
+    const r = _fx.apply(this, arguments);
+    const c = this.ctx;
+    const k = 1;
+    const dk = this.dark;
+    if (this.flames && this.flames.length) {
+      c.save();
+      c.globalCompositeOperation = dk ? "lighter" : "source-over";
+      this.flames = this.flames.filter((f) => {
+        f.age += k;
+        if (f.age > f.life) return false;
+        const u = f.age / f.life;
+        f.vy -= 0.03 * k;
+        f.vx += Math.sin(f.age * 0.35 + f.ph) * 0.06;
+        f.x += f.vx * k;
+        f.y += f.vy * k;
+        const s = f.s * (1 - u * 0.6);
+        const col = f.gold ? (u < 0.4 ? [255, 246, 210] : [240, 196, 100]) : u < 0.25 ? [255, 248, 215] : u < 0.55 ? [255, 196, 80] : [236, 96, 36];
+        c.globalAlpha = (1 - u) * (dk ? 0.85 : 0.75);
+        c.drawImage(acGlowSprite(col, u < 0.4), f.x - s * 0.5, f.y - s * 1.5, s, s * 2);
+        return true;
+      });
+      c.restore();
+    }
+    if (this.ash && this.ash.length) {
+      c.save();
+      c.globalCompositeOperation = "source-over";
+      this.ash = this.ash.filter((a) => {
+        a.age += k;
+        if (a.age > a.life) return false;
+        const u = a.age / a.life;
+        a.vy = Math.min(0.55, a.vy + 0.006 * k);
+        a.vx += Math.sin(a.age * 0.07 + a.ph) * 0.02;
+        a.x += a.vx * k;
+        a.y += a.vy * k;
+        a.r += a.vr * k;
+        c.globalAlpha = (1 - u) * 0.7;
+        c.fillStyle = dk ? "rgb(170,165,160)" : "rgb(70,62,56)";
+        c.save();
+        c.translate(a.x, a.y);
+        c.rotate(a.r);
+        c.fillRect(-a.s / 2, -a.s * 0.3, a.s, a.s * 0.6);
+        c.restore();
+        return true;
+      });
+      c.restore();
+    }
+    return r;
+  };
+  const _busy = L7.fxBusy;
+  L7.fxBusy = function () {
+    const p = this.pen;
+    return _busy.apply(this, arguments) || !!((this.flames && this.flames.length) || (this.ash && this.ash.length) || (p && p.trail && p.trail.length));
+  };
+  // each letter starts a stroke; the ink runs thinner until the inkwell
+  const _type = L7.fxType;
+  L7.fxType = function () {
+    const r = _type.apply(this, arguments);
+    const p = this.pen;
+    if (p) {
+      p.sk = performance.now();
+      p.wet = Math.max(0.3, (p.wet === undefined ? 1 : p.wet) - 0.0028);
+    }
+    return r;
+  };
+}
+
+// ---------- Book Page lives inside Flow ----------
+{
+  const P2 = AlchemyFlowPlugin.prototype;
+  P2.acApplySheet = function () {
+    const on = this.settings.readingFlow === true && this.settings.flowSheet === "book";
+    if (document.body.classList.contains("ac-pg-sheet-book") !== on) document.body.toggleClass("ac-pg-sheet-book", on);
+    document.querySelectorAll('[data-act="spread"]').forEach((b) => b.toggleClass("is-active", on));
+  };
+  P2.acSetSheet = async function (kind) {
+    this.settings.flowSheet = kind;
+    if (kind === "book" && this.settings.readingFlow !== true && typeof this.setFlow === "function") await this.setFlow(true);
+    await this.saveSettings();
+    this.acApplySheet();
+  };
+  // two pages side by side, both in Flow
+  P2.acOpenSpread = async function () {
+    const { MarkdownView } = require("obsidian");
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view || !view.file) return new Notice(this.isRuUi() ? "Откройте заметку." : "Open a note first.");
+    await this.acSetSheet("book");
+    let right;
+    if (typeof this.app.workspace.duplicateLeaf === "function") right = await this.app.workspace.duplicateLeaf(view.leaf, "vertical");
+    else {
+      right = this.app.workspace.getLeaf("split", "vertical");
+      await right.openFile(view.file);
+    }
+    setTimeout(() => {
+      try {
+        const sc = right.view && right.view.containerEl.querySelector(".markdown-preview-view, .cm-scroller");
+        if (sc) sc.scrollTop = Math.max(0, sc.clientHeight * 0.9);
+      } catch (e) {}
+    }, 400);
+  };
+  const _apl = P2.applyPageLook;
+  P2.applyPageLook = function () {
+    const r = _apl.apply(this, arguments);
+    try {
+      this.acApplySheet();
+    } catch (e) {}
+    return r;
+  };
+  const _sf = P2.setFlow;
+  P2.setFlow = async function () {
+    const r = await _sf.apply(this, arguments);
+    this.acApplySheet();
+    return r;
+  };
+  const _ol = P2.onload;
+  P2.onload = async function () {
+    await _ol.apply(this, arguments);
+    // the old Book Page mode becomes the book sheet inside Flow (once)
+    if (this.settings.bookSpreadMode) {
+      this.settings.bookSpreadMode = false;
+      this.settings.flowSheet = "book";
+      if (this.settings.readingFlow !== true && typeof _sf === "function") await _sf.call(this, true);
+      await this.saveSettings();
+      if (typeof this.applyBodyClasses === "function") this.applyBodyClasses();
+    }
+    this.acApplySheet();
+    this.register(() => document.body.removeClass("ac-pg-sheet-book"));
+    // the Book Page button above the note: click switches the book sheet, right click opens the spread
+    this.registerDomEvent(
+      document,
+      "click",
+      (e) => {
+        const b = e.target && e.target.closest && e.target.closest('[data-act="spread"]');
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        this.acSetSheet(this.settings.flowSheet === "book" ? "card" : "book");
+      },
+      true
+    );
+    this.registerDomEvent(
+      document,
+      "contextmenu",
+      (e) => {
+        const b = e.target && e.target.closest && e.target.closest('[data-act="spread"]');
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        this.acOpenSpread();
+      },
+      true
+    );
+  };
+}
+// the View panel, Background: the sheet choice right under Flow
+{
+  const _render = AcViewModal.prototype.render;
+  AcViewModal.prototype.render = function () {
+    const r = _render.apply(this, arguments);
+    try {
+      const p = this.plugin;
+      const card = this.contentEl.querySelector(".acv-flow-card");
+      if (card && !card.querySelector(".acv-sheet")) {
+        const ru = p.isRuUi();
+        const row = card.createDiv({ cls: "acv-sheet" });
+        row.createDiv({ cls: "acv-sheet-l", text: ru ? "Лист" : "Sheet" });
+        const seg = row.createDiv({ cls: "acv-sheet-seg" });
+        const cur = p.settings.flowSheet === "book" ? "book" : "card";
+        [["card", ru ? "Карточка" : "Card"], ["book", ru ? "Книжный лист" : "Book sheet"]].forEach(([id, t]) => {
+          const b = seg.createEl("button", { cls: "acv-sheet-b" + (cur === id ? " is-on" : ""), text: t });
+          b.onclick = async () => {
+            await p.acSetSheet(id);
+            this.render();
+          };
+        });
+        const sp = row.createEl("button", { cls: "acv-sheet-spread", text: ru ? "Разворот на две страницы" : "Two-page spread" });
+        sp.onclick = async () => {
+          this.close();
+          await p.acOpenSpread();
+        };
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return r;
   };
 }
 

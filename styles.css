@@ -23675,3 +23675,49 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg[data-ac-pg-theme
 .acl-root.acl-drop-on > .acl-drop-hint { display: flex; }
 .acl-drop-t { font-family: "Iowan Old Style", Georgia, serif; font-size: 24px; font-weight: 700; }
 .acl-drop-s { font-size: 13px; color: #d9c6ad; }
+
+/* =========================================================================
+   5.72: the book sheet inside Flow, the sheet choice, and style tiles that show what each style really is
+   ========================================================================= */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-sheet-book:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-sizer, .cm-sizer):not(#ac-i):not(#ac-j) {
+  border-radius: 4px 12px 12px 4px;
+  box-shadow: var(--pg-shadow),
+    2px 2px 0 -1px var(--pg-paper), 2px 2px 0 0 var(--pg-edge),
+    4px 4px 0 -1px var(--pg-paper), 4px 4px 0 0 var(--pg-edge),
+    6px 6px 0 -1px var(--pg-paper), 6px 6px 0 0 var(--pg-edge),
+    8px 8px 0 -1px var(--pg-paper), 8px 8px 0 0 var(--pg-edge),
+    10px 10px 0 -1px var(--pg-paper), 10px 10px 0 0 var(--pg-edge);
+  background-image: linear-gradient(90deg, rgba(60, 40, 15, 0.16), rgba(60, 40, 15, 0.05) 14px, rgba(60, 40, 15, 0) 34px), var(--pg-tex);
+  background-size: auto, var(--pg-tex-size);
+  background-position: 0 0, 0 52px;
+  background-repeat: no-repeat, repeat;
+}
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-sheet-book[data-ac-pg-theme="dark"]:not(.ac-pg-cards) .workspace-leaf-content[data-type="markdown"] :is(.markdown-preview-sizer, .cm-sizer):not(#ac-i):not(#ac-j) {
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.12) 14px, rgba(0, 0, 0, 0) 34px), var(--pg-tex);
+}
+/* the sheet choice in the Flow card */
+.acv-sheet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid rgba(130, 95, 60, 0.12); }
+.acv-sheet-l { font-size: 13px; font-weight: 650; color: var(--text-normal); margin-right: 4px; }
+.acv-sheet-seg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: rgba(200, 137, 59, 0.08); }
+.modal.artcraft-view-modal.artcraft-view-modal button.acv-sheet-b { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #7a6450; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+.modal.artcraft-view-modal.artcraft-view-modal button.acv-sheet-b.is-on { background: #fff; color: #2E2219; box-shadow: 0 1px 3px rgba(46, 34, 25, 0.12); }
+.modal.artcraft-view-modal.artcraft-view-modal button.acv-sheet-spread { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(200, 137, 59, 0.35); background: transparent; box-shadow: none; color: #9a6326; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+.theme-dark .modal.artcraft-view-modal.artcraft-view-modal button.acv-sheet-b.is-on { background: rgba(255, 220, 170, 0.1); color: #f5e9d8; }
+/* style tiles that show the real thing */
+.modal.artcraft-view-modal .acv-style-prev:is(.acv-st-royal, .acv-st-manuscript, .acv-st-atelier, .acv-st-library, .acv-st-silk) { min-height: 104px; }
+.acv-style-prev.acv-st-royal .acv-style-h { font-variant: small-caps; letter-spacing: 0.08em; text-align: center; }
+.acv-style-prev.acv-st-royal .acv-style-p::first-letter,
+.acv-style-prev.acv-st-library .acv-style-p::first-letter { float: left; font-size: 2.5em; line-height: 0.86; padding: 0.02em 0.08em 0 0; color: #C49A45; font-weight: 600; }
+.acv-style-prev.acv-st-library .acv-style-p::first-letter { color: #D4AF6A; text-shadow: 0 0 10px rgba(212, 175, 106, 0.5); }
+.acv-style-prev:is(.acv-st-royal, .acv-st-library, .acv-st-manuscript, .acv-st-silk) .acv-style-rule { height: 0; left: 0; right: 0; width: auto; bottom: 10px; text-align: center; }
+.acv-style-prev.acv-st-royal .acv-style-rule::after { content: "✦  ❦  ✦"; white-space: pre; color: #A8792B; font-size: 9px; }
+.acv-style-prev.acv-st-library .acv-style-rule::after { content: "❧"; color: #D4AF6A; font-size: 11px; }
+.acv-style-prev.acv-st-library .acv-style-h { font-variant: small-caps; letter-spacing: 0.08em; text-align: center; }
+.acv-style-prev.acv-st-manuscript .acv-style-h::before { content: "¶ "; font-weight: 400; }
+.acv-style-prev.acv-st-manuscript .acv-style-p::first-letter { float: left; font-size: 1.9em; line-height: 1; padding: 0.06em 0.14em; margin: 0.04em 0.12em 0 0; color: #fff7e6; font-weight: 700; border-radius: 3px; background: radial-gradient(circle at 30% 25%, #c74a3c, #8c2219 70%); box-shadow: inset 0 0 0 1.5px #d9b25a; }
+.acv-style-prev.acv-st-manuscript .acv-style-rule::after { content: "⁂"; color: #9E2B25; font-size: 11px; }
+.acv-style-prev.acv-st-atelier .acv-style-h { font-size: 1.5em; font-weight: 400; line-height: 1.05; padding-bottom: 4px; border-bottom: 1px solid #141414; }
+.acv-style-prev.acv-st-atelier .acv-style-p { font-style: italic; }
+.acv-style-prev.acv-st-silk .acv-style-h::before { content: ""; display: inline-block; width: 0.55em; height: 0.55em; margin-right: 0.4em; border-radius: 2px; background: #C8372D; vertical-align: 0.05em; }
+.acv-style-prev.acv-st-silk .acv-style-rule::after { content: ""; display: block; width: 50%; height: 3px; margin: 0 auto; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(42, 40, 37, 0.45), transparent); }
+.acv-style-prev.acv-st-silk { line-height: 1.7; }

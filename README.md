@@ -39,6 +39,18 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.72.0
+
+**Book Page lives inside Flow.** It is no longer a separate mode that switched Flow and its effects off. In View → Background, under Flow, choose the sheet: **Card** or **Book sheet** (a stack of pages under the sheet and a soft shadow at the spine). "Two-page spread" opens the note as two pages side by side. The Book Page button above the note switches the book sheet; a right click opens the spread. If you used the old Book Page, it becomes the book sheet in Flow.
+
+**A living pen (Pro).**
+- **It writes with a hand:** each letter is a small stroke, the nib presses, moves and lifts.
+- **Wet ink** trails the nib and sinks into the paper within a second; it runs thinner on a long run until the quill visits the inkwell.
+- **The barbs stir** as the pen moves.
+- **Real fire:** tongues of flame lick upward, the burning edge glows red, ash flakes drift down while sparks rise.
+
+**Style tiles that show the real thing.** The Pro style tiles now carry each style's details: Royal's gold initial and fleurons, Manuscript's illuminated letter, Atelier's hairline, Library's glowing gold, Silk's red seal.
+
 ## What's new in 5.71.0
 
 **Folders dress themselves.** Every folder gets an icon from its name (inbox, books, projects, archive, daily, templates, maps, attachments, boards, algorithms, scripts, settings, resources, areas, ideas, practices) and a calm colour of its own. A colour you choose always wins. In the folder menu, "No colour" now means none, and "Folder colour: automatic" brings the automatic colour back.
