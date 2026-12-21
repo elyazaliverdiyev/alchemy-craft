@@ -23721,3 +23721,93 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg.ac-pg-sheet-book
 .acv-style-prev.acv-st-silk .acv-style-h::before { content: ""; display: inline-block; width: 0.55em; height: 0.55em; margin-right: 0.4em; border-radius: 2px; background: #C8372D; vertical-align: 0.05em; }
 .acv-style-prev.acv-st-silk .acv-style-rule::after { content: ""; display: block; width: 50%; height: 3px; margin: 0 auto; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(42, 40, 37, 0.45), transparent); }
 .acv-style-prev.acv-st-silk { line-height: 1.7; }
+
+/* ===== 5.73: the note toolbar shows every button at once, no hover reveal ===== */
+.artcraft-note-craft-actions.artcraft-note-craft-actions :is([data-act="bookmark"], [data-act="width-cycle"], [data-act="bookshelf"]) {
+  display: inline-flex;
+}
+.artcraft-note-craft-actions.artcraft-note-craft-actions::after {
+  content: none;
+  display: none;
+}
+.artcraft-note-craft-actions.artcraft-note-craft-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+/* ===== 5.73: the Listen player sits at the bottom, solid, and never covers the toolbar ===== */
+.view-content > .ac-ra-player.ac-ra-player {
+  top: auto;
+  bottom: 22px;
+  z-index: 60;
+  padding: 7px 10px 9px 16px;
+  background: #FFFDF8;
+  border: 1px solid rgba(120, 90, 55, 0.22);
+  box-shadow: 0 18px 40px -12px rgba(40, 28, 16, 0.35), 0 3px 10px rgba(40, 28, 16, 0.12);
+  color: #2A2118;
+  animation-name: acRaInUp;
+}
+@keyframes acRaInUp { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+.view-content > .ac-ra-player.ac-ra-player :is(.ac-ra-btn, .ac-ra-speed) { color: #2A2118; }
+.view-content > .ac-ra-player.ac-ra-player .ac-ra-label { color: #7A6450; }
+.theme-dark .view-content > .ac-ra-player.ac-ra-player {
+  background: #262320;
+  border-color: rgba(255, 235, 205, 0.14);
+  color: #F2EADF;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+}
+.theme-dark .view-content > .ac-ra-player.ac-ra-player :is(.ac-ra-btn, .ac-ra-speed) { color: #F2EADF; }
+.theme-dark .view-content > .ac-ra-player.ac-ra-player .ac-ra-label { color: #B8A994; }
+
+/* ===== 5.73: a carried fox is not "under the cursor", so the dock stays still ===== */
+body.ac-fox-flying svg.ac-fox.is-phys:not(#ac-i) { pointer-events: none; }
+body.ac-fox-flying .artcraft-floating-dock .ac-fox-host { pointer-events: none; }
+
+/* ===== 5.73: a livelier fox ===== */
+/* physics drives the tail while she is carried or flying; the idle sway would hide it */
+svg.ac-fox.is-phys:not(#ac-i) :is(.fox-tail, .fox-tail-tip) { animation: none; }
+svg.ac-fox .fox-tail-tip { transform-box: fill-box; }
+/* a scared face in a fast flight */
+svg.ac-fox.is-fly-fast .fox-mouth { display: none; }
+svg.ac-fox.is-fly-fast .fox-mouth-open { display: inline; }
+svg.ac-fox.is-fly-fast .fox-eye ellipse:first-child { transform-box: fill-box; transform-origin: center; scale: 1.12; }
+svg.ac-fox.is-fly-fast .fox-ear.l { rotate: -14deg; }
+svg.ac-fox.is-fly-fast .fox-ear.r { rotate: 14deg; }
+/* dizzy after a hard landing: eyes closed, head wobbles */
+svg.ac-fox.is-dizzy .fox-eyes { display: none; }
+svg.ac-fox.is-dizzy .fox-eyes-sleep { display: inline; }
+svg.ac-fox.is-dizzy .fox-head { animation: acFoxDizzy 0.55s ease-in-out 3; }
+@keyframes acFoxDizzy { 0%, 100% { rotate: 0deg; } 25% { rotate: -7deg; } 75% { rotate: 7deg; } }
+/* soft eye sparkle */
+svg.ac-fox .fox-pupil-shine circle:first-child { transform-box: fill-box; transform-origin: center; animation: acFoxTwinkle 4.6s ease-in-out infinite; }
+svg.ac-fox .fox-eye.r .fox-pupil-shine circle:first-child { animation-delay: 0.18s; }
+@keyframes acFoxTwinkle { 0%, 86%, 100% { scale: 1; opacity: 1; } 91% { scale: 1.35; opacity: 1; } 95% { scale: 0.9; opacity: 0.85; } }
+svg.ac-fox .fox-tuft { transform-box: fill-box; transform-origin: 50% 0%; animation: acFoxChest 3.8s ease-in-out infinite; }
+/* landing dust and dizzy stars */
+.ac-fox-dust {
+  position: fixed;
+  z-index: 10001;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(214, 190, 160, 0.9), rgba(214, 190, 160, 0));
+}
+.ac-fox-dizzy { position: fixed; z-index: 10001; width: 0; height: 0; pointer-events: none; }
+.ac-fox-dizzy i {
+  position: absolute;
+  left: -5px;
+  top: -6px;
+  font-style: normal;
+  font-size: 10px;
+  color: #F6B93B;
+  text-shadow: 0 0 6px rgba(246, 185, 59, 0.7);
+  animation: acFoxOrbit 0.8s linear infinite;
+}
+@keyframes acFoxOrbit {
+  0% { transform: translate(16px, 0) scale(1); }
+  25% { transform: translate(0, 5px) scale(1.25); }
+  50% { transform: translate(-16px, 0) scale(1); }
+  75% { transform: translate(0, -5px) scale(0.7); opacity: 0.6; }
+  100% { transform: translate(16px, 0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  svg.ac-fox .fox-pupil-shine circle:first-child, svg.ac-fox .fox-tuft, svg.ac-fox.is-dizzy .fox-head { animation: none; }
+}
+/* the light blade waits in the dock while she flies, and lights up again when she is home */
+body.ac-fox-moving .ac-fox-blade { opacity: 0; transition: opacity 0.15s; }

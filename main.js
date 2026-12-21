@@ -7621,19 +7621,6 @@ class AlchemyFlowPlugin extends Plugin {
               ${sicraftIcon('shelf')}
               <span>${i18n({ en: "Shelf", ru: "Полка", zh: "书架", ja: "本棚", es: "Estante", de: "Regal" }, this)}</span>
             </button>
-            <button class="artcraft-craft-mini-btn is-quest-chain-btn" data-act="quest-chain" title="${
-              i18n({
-                en: "Path: your goals, today's cards, the week's review, XP",
-                ru: "Путь: твои цели, карточки на сегодня, итог недели, XP",
-                zh: "Life RPG 与 SHA-256 任务区块链 (365天热力图与智能合约)",
-                ja: "Life RPG & SHA-256 クエストチェーン (365日ヒートマップ＆スマートコントラクト)",
-                es: "Life RPG y Cadena SHA-256 (Mapa de 365 días y Contrato Inteligente)",
-                de: "Life RPG & SHA-256 Quest-Chain (365-Tage-Heatmap & Smart Contract)"
-              }, this)
-            }">
-              ${sicraftIcon('chain')}
-              <span>${i18n({ en: "Path", ru: "Путь", zh: "Path", ja: "Path", es: "Camino", de: "Weg" }, this)} · L${safeNum(this.questLevel ? this.questLevel() : 1, 1)}</span>
-            </button>
             <button class="artcraft-craft-mini-btn is-kanban-quick-btn" data-act="kanban-board" title="${
               i18n({
                 en: "Open the task board of this note",
@@ -7650,19 +7637,6 @@ class AlchemyFlowPlugin extends Plugin {
             <button class="artcraft-craft-mini-btn is-algorithms-btn" data-act="algorithms" title="${this.isRuUi() ? "Алгоритмы: схемы действий, конструктор и прохождение" : "Algorithms: action charts, a builder and walk-through"}">
               ${sicraftIcon('chain')}
               <span>${this.isRuUi() ? "Алгоритмы" : "Algorithms"}</span>
-            </button>
-            <button class="artcraft-craft-mini-btn ${(this.settings.paperGrain || 0) > 0 ? "is-active" : ""}" data-act="grain-cycle" title="${
-              i18n({
-                en: "Paper grain: off → 35% → 65% → 100%",
-                ru: "Зерно бумаги: выкл → 35% → 65% → 100%",
-                zh: "纸张颗粒质感：点击切换 0% → 35% → 65% → 100%",
-                ja: "紙の粒子テクスチャ：0% → 35% → 65% → 100% 切り替え",
-                es: "Textura de grano de papel: alternar 0% → 35% → 65% → 100%",
-                de: "Papierkorn-Textur: umschalten 0% → 35% → 65% → 100%"
-              }, this)
-            }">
-              ${sicraftIcon('sparkle')}
-              <span>${i18n({ en: "Grain", ru: "Зерно", zh: "纸纹", ja: "紙粒", es: "Grano", de: "Korn" }, this)} ${safeNum(this.settings.paperGrain, 0)}%</span>
             </button>
           </div>
         </div>
@@ -20447,10 +20421,14 @@ const FOX_SVG = `
       <stop offset="0" stop-color="#FFF4E6" stop-opacity="0.55"/>
       <stop offset="1" stop-color="#FFF4E6" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="acFoxTex" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)">
-      <path d="M0.4 2.8 Q1 1.4 1.9 0.8" fill="none" stroke="#A4491A" stroke-width="0.32" stroke-linecap="round" opacity="0.5"/>
-      <path d="M2 3.1 Q2.5 2.2 3 1.9" fill="none" stroke="#FFE4C8" stroke-width="0.3" stroke-linecap="round" opacity="0.6"/>
+    <pattern id="acFoxTex" width="5.6" height="4.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+      <path d="M0.6 4 Q1.1 2.6 1.6 1.9 M3.4 2.3 Q3.8 1.2 4.3 0.7" fill="none" stroke="#B4561F" stroke-width="0.22" stroke-linecap="round" opacity="0.28"/>
+      <path d="M2.2 4.3 Q2.6 3.4 3 3 M4.8 3.9 Q5.1 3.2 5.4 2.9" fill="none" stroke="#FFE9D2" stroke-width="0.24" stroke-linecap="round" opacity="0.34"/>
     </pattern>
+    <radialGradient id="acFoxRim" cx="50%" cy="100%" r="100%">
+      <stop offset="0.78" stop-color="#FFF3E0" stop-opacity="0"/>
+      <stop offset="1" stop-color="#FFF3E0" stop-opacity="0.55"/>
+    </radialGradient>
   </defs>
   <ellipse class="fox-ground" cx="33" cy="62.6" rx="17" ry="2.8" fill="url(#acFoxGround)"/>
   <g class="fox-all">
@@ -20471,6 +20449,8 @@ const FOX_SVG = `
       <path d="M21.6 52 C20 54 20.2 57.6 22 59.6" fill="none" stroke="#D67542" stroke-width="0.6" opacity="0.6"/>
       <path d="M42.4 52 C44 54 43.8 57.6 42 59.6" fill="none" stroke="#D67542" stroke-width="0.6" opacity="0.6"/>
       <path class="fox-chest" d="M24.2 44 C25.4 46.8 24.6 49 26.4 51.2 C26.8 53.6 25.8 56.2 27.8 58.8 L36.2 58.8 C38.2 56.2 37.2 53.6 37.6 51.2 C39.4 49 38.6 46.8 39.8 44 Z" fill="url(#acFoxCream)"/>
+      <path class="fox-tuft" d="M25.6 43.6 C26.4 46.6 27.6 47.8 28.8 46.4 C29.4 49 31 49.6 32 47.6 C33 49.6 34.6 49 35.2 46.4 C36.4 47.8 37.6 46.6 38.4 43.6 Z" fill="url(#acFoxCream)"/>
+      <path d="M28.6 46 C28.9 46.8 29.2 47.2 29.6 47.4 M32 47 L32 48.2 M35.4 46 C35.1 46.8 34.8 47.2 34.4 47.4" fill="none" stroke="#EBD3BB" stroke-width="0.4" stroke-linecap="round"/>
       <path d="M28.2 49.6 L29.4 51.2 L30.4 49.8 M33.6 49.8 L34.6 51.2 L35.8 49.6 M30.8 54 L32 55.6 L33.2 54" fill="none" stroke="#F1D7BF" stroke-width="0.55" stroke-linecap="round"/>
       <ellipse cx="32" cy="45.2" rx="12.5" ry="3.2" fill="url(#acFoxAO)"/>
       <rect class="fox-leg l" x="25" y="52.4" width="5" height="9.2" rx="2.4" fill="url(#acFoxSock)"/>
@@ -20505,7 +20485,7 @@ const FOX_SVG = `
       </g>
       <path d="M13.6 30.6 L9.4 33.2 L12.9 34.1 L10.2 37.2 L14.4 36.8 L13.6 39.4 L17.6 37.6 Z" fill="#F2A068"/>
       <path d="M50.4 30.6 L54.6 33.2 L51.1 34.1 L53.8 37.2 L49.6 36.8 L50.4 39.4 L46.4 37.6 Z" fill="#F2A068"/>
-      <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxTex)" opacity="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShine)"/>
+      <path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxFur)"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxTex)" opacity="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShade)" stroke="#C25E28" stroke-width="0.55"/><path d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxShine)"/><path class="fox-rim" d="M32 13 C44.5 13 52.5 20 52.5 30 C52.5 39.5 43.5 44.5 32 44.5 C20.5 44.5 11.5 39.5 11.5 30 C11.5 20 19.5 13 32 13 Z" fill="url(#acFoxRim)"/>
       <ellipse cx="27" cy="19.6" rx="7.4" ry="3.1" fill="#FFFFFF" opacity="0.2" transform="rotate(-12 27 19.6)"/>
       <path d="M15.4 23.6 C18.4 17 24.6 13.8 32 13.6" fill="none" stroke="#FFF0DE" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
       <path d="M32 26.5 C36 30.5 44 30 50.6 32.4 C48.6 39.4 41.6 44 32 44 C22.4 44 15.4 39.4 13.4 32.4 C20 30 28 30.5 32 26.5 Z" fill="url(#acFoxCream)"/>
@@ -21095,8 +21075,21 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     // Start from the first block on screen, so you can scroll to where you want to listen from
     const top = ctx.scroller ? ctx.scroller.getBoundingClientRect().top : 0;
     const first = blocks.find((b) => b.getBoundingClientRect().bottom > top + 40) || blocks[0];
-    this._ra = { ctx, voices, block: first, paused: false, rate: this.settings.readAloudRate || 1, gen: 0 };
+    // 5.73: one voice for the whole note, so the reader does not jump between voices paragraph by paragraph
+    const all = blocks.map((b) => b.textContent).join(" ");
+    const noteLang = (all.match(/[а-яё]/gi) || []).length >= (all.match(/[a-z]/gi) || []).length ? "ru" : "en";
+    this._ra = { ctx, voices, block: first, paused: false, rate: this.settings.readAloudRate || 1, gen: 0, lang: noteLang };
     this.raPlayer();
+    if (!this.settings.raRobotHintShown && voices.length && !voices.some((v) => acVoiceScore(v) >= 10)) {
+      this.settings.raRobotHintShown = true;
+      this.saveSettings();
+      new Notice(
+        isRu
+          ? "Сейчас доступны только старые голоса Windows, поэтому звучит как робот. Живые голоса Microsoft можно добавить бесплатно: Вид → Ещё → «Голос для чтения вслух»."
+          : "Only the old Windows voices are available, so it sounds robotic. Microsoft's natural voices can be added for free: View → More → Read aloud voice.",
+        12000
+      );
+    }
     this.raSpeak(first);
     this.foxRefresh && this.foxRefresh();
   },
@@ -21105,7 +21098,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const voices = (this._ra && this._ra.voices) || [];
     const cyr = (text.match(/[а-яё]/gi) || []).length;
     const lat = (text.match(/[a-z]/gi) || []).length;
-    const want = cyr > lat ? "ru" : "en";
+    const base = (this._ra && this._ra.lang) || (cyr > lat ? "ru" : "en");
+    // switch only for a paragraph that is clearly in the other language
+    const want = base === "ru" ? (lat > 20 && lat > cyr * 4 ? "en" : "ru") : (cyr > 20 && cyr > lat * 4 ? "ru" : "en");
     const saved = this.settings.readAloudVoice && this.settings.readAloudVoice[want];
     return voices.find((v) => v.name === saved) || acBestVoice(voices, want) || null;
   },
@@ -21230,6 +21225,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     }
     if (this._raPlayer) this._raPlayer.remove();
     this._raPlayer = null;
+    try {
+      this.updateTaskProgressBar && this.updateTaskProgressBar();
+    } catch (e) {}
     this.foxRefresh && this.foxRefresh();
     if (finished && ra) {
       const isRu = (this.settings.uiLanguage || "en") === "ru";
@@ -27180,9 +27178,19 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       if (!el || !el.isConnected) return;
       el.style.translate = `${P.x.toFixed(1)}px ${P.y.toFixed(1)}px`;
       el.style.rotate = `${P.rot.toFixed(2)}deg`;
-      el.style.scale = `${(2 - P.sq).toFixed(3)} ${P.sq.toFixed(3)}`;
+      // 5.73: she stretches along a fast flight and the tail tip whips after the tail
+      const sp = P.mode === "fly" ? Math.min(0.16, Math.hypot(P.vx, P.vy) * 0.006) : 0;
+      P.str = (P.str || 0) + (sp - (P.str || 0)) * 0.3;
+      el.style.scale = `${((2 - P.sq) * (1 - P.str * 0.55)).toFixed(3)} ${(P.sq * (1 + P.str)).toFixed(3)}`;
+      el.classList.toggle("is-fly-fast", P.mode === "fly" && Math.hypot(P.vx, P.vy) > 14);
       const tail = el.querySelector(".fox-tail");
       if (tail) tail.style.rotate = `${Math.max(-40, Math.min(40, P.tail)).toFixed(2)}deg`;
+      const tip = el.querySelector(".fox-tail-tip");
+      if (tip) {
+        P.vtip = ((P.vtip || 0) + (P.tail * 0.9 - (P.tip || 0)) * 0.09) * 0.84;
+        P.tip = (P.tip || 0) + P.vtip;
+        tip.style.rotate = `${Math.max(-50, Math.min(50, P.tip)).toFixed(2)}deg`;
+      }
       el.querySelectorAll(".fox-ear").forEach((e, i) => (e.style.rotate = `${Math.max(-30, Math.min(30, P.ear * (i ? 1 : 0.8))).toFixed(2)}deg`));
     };
     const home = () => {
@@ -27196,22 +27204,29 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       P.raf = 0;
       const el = P.el;
       if (el) {
-        el.classList.remove("is-phys");
+        el.classList.remove("is-phys", "is-fly-fast");
         ["translate", "rotate", "scale"].forEach((k) => (el.style[k] = ""));
         const tail = el.querySelector(".fox-tail");
         if (tail) tail.style.rotate = "";
+        const tip = el.querySelector(".fox-tail-tip");
+        if (tip) tip.style.rotate = "";
+        P.tip = P.vtip = P.str = 0;
         el.querySelectorAll(".fox-ear").forEach((e) => (e.style.rotate = ""));
       }
       P.mode = "home";
+      P.lastT = 0;
+      P.acc = 0;
+      P.home0 = null;
+      document.body.classList.remove("ac-fox-flying", "ac-fox-moving");
       P.x = P.y = P.vx = P.vy = P.rot = P.vr = P.tail = P.vtail = P.ear = P.vear = 0;
       P.sq = 1;
       P.vsq = 0;
     };
-    const loop = () => {
-      P.raf = 0;
-      if (!P.el || !P.el.isConnected) return stopLoop();
-      const h = home();
-      if (!h) return stopLoop();
+    // 5.73: one physics step is 1/60 s whatever the screen's refresh rate (on 120-144 Hz screens it ran twice as fast)
+    const step = () => {
+      if (!P.el || !P.el.isConnected) return stopLoop(), false;
+      const h = P.home0 || home();
+      if (!h) return stopLoop(), false;
       const W = window.innerWidth;
       const H = window.innerHeight;
       const fw = P.el.getBoundingClientRect().width || 60;
@@ -27257,6 +27272,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         if (P.y > floor) {
           P.y = floor;
           if (Math.abs(P.vy) > 3) {
+            if (Math.abs(P.vy) > 9 && this.foxDust) this.foxDust(P.el, Math.abs(P.vy));
+            if (Math.abs(P.vy) > 22) P.dizzy = true;
             P.sq = Math.max(0.68, 1 - Math.abs(P.vy) * 0.018);
             P.vy = -P.vy * 0.42;
             P.vx *= 0.8;
@@ -27271,8 +27288,14 @@ Object.assign(AlchemyFlowPlugin.prototype, {
             P.rot = 0;
             P.mode = "rest";
             P.restAt = Date.now();
-            if (this.foxHappy) this.foxHappy(1400);
-            if (this.foxHearts) this.foxHearts(2);
+            if (P.dizzy && this.foxDizzy) {
+              P.dizzy = false;
+              P.restAt += 900;
+              this.foxDizzy(P.el);
+            } else {
+              if (this.foxHappy) this.foxHappy(1400);
+              if (this.foxHearts) this.foxHearts(2);
+            }
           }
         }
       } else if (P.mode === "rest") {
@@ -27280,6 +27303,16 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         if (Date.now() - P.restAt > 900) {
           // hop home: a few arcs toward the dock
           P.mode = "hop";
+          // the dock may have changed while she flew: hop to where home is now
+          if (P.home0) {
+            const nh = home();
+            if (nh) {
+              P.x += P.home0.left + P.home0.width / 2 - (nh.left + nh.width / 2);
+              P.y += P.home0.top + P.home0.height / 2 - (nh.top + nh.height / 2);
+            }
+            P.home0 = null;
+            document.body.classList.remove("ac-fox-flying");
+          }
           P.hop0 = { x: P.x, y: P.y };
           P.hopT = 0;
           P.hopN = Math.max(1, Math.min(4, Math.round(Math.hypot(P.x, P.y) / 260)));
@@ -27306,17 +27339,32 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       } else if (P.mode === "settle") {
         P.vx *= 0.8;
         P.rot *= 0.8;
-        if (Date.now() - P.settleAt > 700) return stopLoop();
+        if (Date.now() - P.settleAt > 700) return stopLoop(), false;
       } else if (P.mode === "jiggle") {
         P.vx *= 0.85;
-        if (Math.abs(P.vtail) + Math.abs(P.vear) + Math.abs(P.tail) + Math.abs(P.ear) < 0.3) return stopLoop();
+        if (Math.abs(P.vtail) + Math.abs(P.vear) + Math.abs(P.tail) + Math.abs(P.ear) < 0.3) return stopLoop(), false;
       }
       springStep(0.12, 0.86);
+      return true;
+    };
+    const loop = (now) => {
+      P.raf = 0;
+      const t = now || performance.now();
+      let acc = Math.min(100, (P.acc || 0) + (P.lastT ? t - P.lastT : 16.7));
+      P.lastT = t;
+      let alive = true;
+      while (acc >= 16.67 && alive) {
+        alive = step();
+        acc -= 16.67;
+      }
+      P.acc = acc;
+      if (!alive) return;
       apply();
       P.raf = requestAnimationFrame(loop);
     };
     const start = () => {
       if (P.el) P.el.classList.add("is-phys");
+      if (P.mode !== "jiggle") document.body.classList.add("ac-fox-moving");
       if (!P.raf) P.raf = requestAnimationFrame(loop);
     };
 
@@ -27342,7 +27390,12 @@ Object.assign(AlchemyFlowPlugin.prototype, {
             if (P.el !== svg) stopLoop();
             P.el = svg;
             P.mode = "held";
-            document.body.classList.add("ac-fox-carrying");
+            // the dock must not open or close under a flying fox: freeze home and stop hover from reaching it
+            {
+              const hr = svg.parentElement.getBoundingClientRect();
+              P.home0 = { left: hr.left, top: hr.top, width: hr.width, height: hr.height };
+            }
+            document.body.classList.add("ac-fox-carrying", "ac-fox-flying");
             this.foxPetEnd && this.foxPetEnd();
             this.foxWake && this.foxWake();
             this.foxPlay && this.foxPlay("ears");
@@ -43436,9 +43489,220 @@ const AC_AUTO_PALETTE = ["#C8893B", "#4C8BF5", "#8E6CEF", "#3FA37A", "#E26D5A", 
           await p.acOpenSpread();
         };
       }
+      // 5.73: paper grain lives here now instead of a button above the note
+      if (card && !card.querySelector(".acv-grain")) {
+        const ru = p.isRuUi();
+        const row = card.createDiv({ cls: "acv-sheet acv-grain" });
+        row.createDiv({ cls: "acv-sheet-l", text: ru ? "Зерно бумаги" : "Paper grain" });
+        const seg = row.createDiv({ cls: "acv-sheet-seg" });
+        const g = Number(p.settings.paperGrain || 0);
+        const cur = g <= 0 ? 0 : g <= 35 ? 35 : g <= 65 ? 65 : 100;
+        [[0, ru ? "Выкл" : "Off"], [35, "35%"], [65, "65%"], [100, "100%"]].forEach(([v, t]) => {
+          const b = seg.createEl("button", { cls: "acv-sheet-b" + (cur === v ? " is-on" : ""), text: t });
+          b.onclick = async () => {
+            p.settings.paperGrain = v;
+            if (v > 0 && p.settings.surfaceMode === "white") p.settings.surfaceMode = "grain";
+            await p.saveSettings();
+            p.applyBodyClasses();
+            const av = p.app.workspace.getActiveViewOfType(require("obsidian").MarkdownView);
+            p.ensureTactilePaperGrainOverlay(av);
+            this.render();
+          };
+        });
+      }
     } catch (e) {
       console.error(e);
     }
+    return r;
+  };
+}
+
+// 5.73: no petting while she is carried or flying (the cursor sliding over her used to flip the mood every frame)
+{
+  const proto = AlchemyFlowPlugin.prototype;
+  const _pet = proto.foxPetStart;
+  proto.foxPetStart = function () {
+    if (this._foxPhys && this._foxPhys.mode !== "home" && this._foxPhys.mode !== "jiggle") return;
+    return _pet.apply(this, arguments);
+  };
+}
+
+// =========================================================================
+// 5.73: A LIVELIER FOX. Small life between the bigger idle beats (an ear flick, a curious head tilt when
+// the cursor rests near her), dust and dizzy stars after a hard landing, and two Pro skills tied to the
+// text: her eyes follow the caret while you write, and she nods along while Listen reads to you.
+// =========================================================================
+Object.assign(AlchemyFlowPlugin.prototype, {
+  foxCalm() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  },
+  foxAtHome() {
+    const el = this.foxEl;
+    if (!el || !el.isConnected || this._foxScene) return null;
+    if (this.foxCurled && this.foxCurled()) return null;
+    const P = this._foxPhys;
+    if (P && P.mode !== "home" && P.mode !== "jiggle") return null;
+    const r = el.getBoundingClientRect();
+    return r.width ? el : null;
+  },
+  foxDust(el, v) {
+    if (!el || this.foxCalm()) return;
+    const r = el.getBoundingClientRect();
+    const n = Math.min(9, 4 + Math.round(v / 6));
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement("span");
+      d.className = "ac-fox-dust";
+      const size = 3 + Math.random() * 4;
+      d.style.width = d.style.height = size + "px";
+      d.style.left = r.left + r.width / 2 + "px";
+      d.style.top = r.bottom - 4 + "px";
+      document.body.appendChild(d);
+      const dir = i % 2 ? 1 : -1;
+      const dx = dir * (10 + Math.random() * (14 + v));
+      d.animate(
+        [
+          { transform: "translate(-50%, -50%) scale(0.6)", opacity: 0.75 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% - ${4 + Math.random() * 10}px)) scale(1.5)`, opacity: 0 },
+        ],
+        { duration: 520 + Math.random() * 260, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }
+      ).onfinish = () => d.remove();
+    }
+  },
+  foxDizzy(el) {
+    if (!el) return;
+    el.classList.add("is-dizzy");
+    setTimeout(() => el.classList.remove("is-dizzy"), 1700);
+    if (this.foxCalm()) return;
+    const r = el.getBoundingClientRect();
+    const ring = document.createElement("span");
+    ring.className = "ac-fox-dizzy";
+    ring.style.left = r.left + r.width / 2 + "px";
+    ring.style.top = r.top + r.height * 0.12 + "px";
+    for (let i = 0; i < 3; i++) {
+      const st = document.createElement("i");
+      st.textContent = "✦";
+      st.style.animationDelay = `${-i * 0.27}s`;
+      ring.appendChild(st);
+    }
+    document.body.appendChild(ring);
+    setTimeout(() => ring.remove(), 1700);
+  },
+  foxEarFlick() {
+    const el = this.foxAtHome();
+    if (!el || this.foxCalm()) return;
+    const ears = el.querySelectorAll(".fox-ear");
+    const ear = ears[Math.random() < 0.5 ? 0 : 1];
+    if (!ear) return;
+    const a = ear.classList.contains("l") ? -16 : 16;
+    const twice = Math.random() < 0.35;
+    ear.animate(
+      twice
+        ? [{ rotate: "0deg" }, { rotate: a + "deg" }, { rotate: "0deg" }, { rotate: a * 0.7 + "deg" }, { rotate: "0deg" }]
+        : [{ rotate: "0deg" }, { rotate: a + "deg" }, { rotate: "0deg" }],
+      { duration: twice ? 460 : 240, easing: "ease-out", composite: "add" }
+    );
+  },
+  foxTilt() {
+    const el = this.foxAtHome();
+    if (!el || this.foxCalm() || this._foxTiltAt > Date.now() - 4000) return;
+    this._foxTiltAt = Date.now();
+    const head = el.querySelector(".fox-head");
+    if (!head) return;
+    const a = Math.random() < 0.5 ? -11 : 11;
+    head.animate([{ rotate: "0deg" }, { rotate: a + "deg", offset: 0.25 }, { rotate: a + "deg", offset: 0.75 }, { rotate: "0deg" }], {
+      duration: 1500,
+      easing: "cubic-bezier(0.34, 1.4, 0.64, 1)",
+      composite: "add",
+    });
+    this.foxPlay && this.foxPlay("ears");
+  },
+  foxNod() {
+    if (!this.settings.isPro || this.settings.foxSkills === false) return;
+    const now = Date.now();
+    if (now - (this._foxNodAt || 0) < 420) return;
+    this._foxNodAt = now;
+    const el = this.foxAtHome();
+    if (!el || this.foxCalm()) return;
+    const head = el.querySelector(".fox-head");
+    if (head) head.animate([{ translate: "0 0", rotate: "0deg" }, { translate: "0 1.4px", rotate: "-3deg" }, { translate: "0 0", rotate: "0deg" }], { duration: 300, easing: "ease-out", composite: "add" });
+  },
+  // Pro: while you write, her eyes follow the caret instead of the mouse
+  foxWatchCaret() {
+    if (!this.settings.isPro || this.settings.foxSkills === false) return;
+    const el = this.foxAtHome();
+    if (!el) return;
+    const sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const node = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+    if (!node || !node.closest || !node.closest(".cm-content")) return;
+    let cr = sel.getRangeAt(0).getBoundingClientRect();
+    if (!cr || (!cr.width && !cr.height)) {
+      const cur = document.querySelector(".workspace-leaf.mod-active .cm-cursor");
+      cr = cur && cur.getBoundingClientRect();
+    }
+    if (!cr || (!cr.width && !cr.height)) return;
+    const r = el.getBoundingClientRect();
+    const dx = cr.left - (r.left + r.width / 2);
+    const dy = cr.top - (r.top + r.height * 0.45);
+    const d = Math.hypot(dx, dy) || 1;
+    const ex = ((dx / d) * 1.5).toFixed(2);
+    const ey = ((dy / d) * 1.2).toFixed(2);
+    el.querySelectorAll(".fox-pupil-shine, .fox-eye ellipse").forEach((n) => n.setAttribute("transform", `translate(${ex} ${ey})`));
+    const head = el.querySelector(".fox-head");
+    if (head) head.style.translate = `${((dx / d) * 1.2).toFixed(2)}px 0px`;
+  },
+  setupFoxSoul() {
+    // an ear flick now and then
+    const flick = () => {
+      if (this._unloaded) return;
+      if (!document.hidden && Date.now() - (this._foxLastInput || 0) < 300000) this.foxEarFlick();
+      this._foxFlickT = setTimeout(flick, 3500 + Math.random() * 6000);
+    };
+    this._foxFlickT = setTimeout(flick, 3000);
+    this.register(() => clearTimeout(this._foxFlickT));
+    // a cursor that rests near her makes her tilt her head
+    let restT = 0;
+    this.registerDomEvent(window, "pointermove", (e) => {
+      clearTimeout(restT);
+      const el = this.foxEl;
+      if (!el || !el.isConnected) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      if (d > 40 && d < 190) restT = setTimeout(() => this.foxTilt(), 700);
+    });
+    this.register(() => clearTimeout(restT));
+    // the caret, once per frame at most
+    let raf = 0;
+    this.registerDomEvent(document, "keydown", () => {
+      if (raf || !this.settings.isPro) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        try {
+          this.foxWatchCaret();
+        } catch (e) {}
+      });
+    });
+  },
+});
+{
+  const proto = AlchemyFlowPlugin.prototype;
+  const _setupFox = proto.setupFox;
+  proto.setupFox = function () {
+    _setupFox.apply(this, arguments);
+    try {
+      this.setupFoxSoul();
+    } catch (e) {
+      console.error("Alchemy Craft: fox soul", e);
+    }
+  };
+  // nod along with each word Listen reads
+  const _prog = proto.raProgress;
+  proto.raProgress = function () {
+    const r = _prog.apply(this, arguments);
+    try {
+      this.foxNod();
+    } catch (e) {}
     return r;
   };
 }
