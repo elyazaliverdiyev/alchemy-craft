@@ -23979,3 +23979,79 @@ body.ac-fox-moving .ac-fox-blade { opacity: 0; transition: opacity 0.15s; }
 .acg-title:has(.ac-ws-back) { align-items: center; }
 /* the workshop: cards hang level, one even row */
 .acg-calm .acg-card { margin-top: 18px !important; }
+
+/* ==================== 5.76: the flow light ==================== */
+.ac-flow-aura {
+  --ac-flow: 0;
+  --ac-flow-c: 255, 172, 92;
+  position: fixed; left: 0; top: 0; width: 100vw; height: 100vh;
+  pointer-events: none; z-index: 39; border-radius: 10px; overflow: hidden;
+  opacity: 0; transition: opacity 1.6s ease;
+  box-shadow: inset 0 0 calc(60px + 120px * var(--ac-flow)) calc(-10px + 18px * var(--ac-flow)) rgba(var(--ac-flow-c), calc(0.34 * var(--ac-flow)));
+}
+.ac-flow-aura.is-on { opacity: 1; }
+.ac-flow-aura::before {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 46% at 50% 108%, rgba(var(--ac-flow-c), calc(0.30 * var(--ac-flow))), transparent 70%),
+    radial-gradient(60% 30% at 0% 0%, rgba(var(--ac-flow-c), calc(0.10 * var(--ac-flow))), transparent 70%),
+    radial-gradient(60% 30% at 100% 0%, rgba(var(--ac-flow-c), calc(0.10 * var(--ac-flow))), transparent 70%);
+  transition: background 1.2s ease;
+}
+/* a slow breath, like a flame, once the light is up */
+.ac-flow-aura-low {
+  position: absolute; left: 10%; right: 10%; bottom: -40px; height: 120px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--ac-flow-c), calc(0.28 * var(--ac-flow))), transparent);
+  filter: blur(14px); animation: ac-flow-breathe 5.5s ease-in-out infinite;
+}
+@keyframes ac-flow-breathe { 0%, 100% { opacity: 0.65; transform: scaleX(0.94); } 50% { opacity: 1; transform: scaleX(1.04); } }
+body.theme-dark .ac-flow-aura, body[data-ac-ink="dark"] .ac-flow-aura { --ac-flow-c: 255, 190, 110; }
+@media (prefers-reduced-motion: reduce) { .ac-flow-aura-low { animation: none; } }
+
+.ac-flow-card {
+  position: fixed; left: 50%; bottom: 96px; z-index: 60; width: min(420px, calc(100vw - 40px));
+  transform: translate(-50%, 18px) scale(0.98); opacity: 0;
+  padding: 18px 20px 16px; border-radius: 16px; overflow: hidden;
+  background: color-mix(in srgb, var(--background-primary) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, #f0a050 26%, var(--background-modifier-border));
+  box-shadow: 0 18px 50px rgba(40, 20, 0, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+.ac-flow-card.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.ac-flow-card-glow {
+  --ac-flow-k: 0.6; position: absolute; left: -10%; right: -10%; top: -70px; height: 150px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 170, 80, calc(0.42 * var(--ac-flow-k))), transparent);
+  animation: ac-flow-breathe 5s ease-in-out infinite;
+}
+.ac-flow-card-head { position: relative; display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.ac-flow-card-ic {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px;
+  background: rgba(240, 150, 60, 0.16); color: #d9822b;
+}
+.ac-flow-card-ic svg { width: 16px; height: 16px; }
+.ac-flow-card-kicker { flex: 1; font-size: 13px; font-weight: 600; color: var(--text-normal); }
+.ac-flow-card .ac-flow-card-x, .ac-flow-card .ac-flow-card-x:hover {
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: transparent; box-shadow: none;
+  color: var(--text-faint); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.ac-flow-card .ac-flow-card-x:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.ac-flow-card-x svg { width: 15px; height: 15px; }
+.ac-flow-card-nums { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ac-flow-num { position: relative; text-align: center; padding: 10px 4px 9px; border-radius: 12px; background: var(--background-modifier-hover); }
+.ac-flow-num-v { font-family: var(--font-text-theme, Georgia), Georgia, serif; font-size: 28px; line-height: 1.1; color: var(--text-normal); font-variant-numeric: tabular-nums; }
+.ac-flow-num-l { margin-top: 3px; font-size: 11.5px; color: var(--text-muted); }
+.ac-flow-num.is-rec { background: rgba(240, 150, 60, 0.12); box-shadow: 0 0 0 1px rgba(240, 150, 60, 0.3) inset; }
+.ac-flow-num.is-rec .ac-flow-num-v { color: #d9822b; }
+.ac-flow-num-rec {
+  position: absolute; top: -7px; left: 50%; transform: translateX(-50%); padding: 1px 7px; border-radius: 99px;
+  font-size: 10px; font-weight: 600; background: #e0913d; color: #fff;
+}
+.ac-flow-card-foot { position: relative; margin-top: 12px; text-align: center; font-size: 12px; color: var(--text-faint); }
+
+/* the Sieve: a visible way out, and a soft exit */
+.modal.acr-modal .acr-sieve > .acr-detail-x { color: rgba(255, 246, 232, 0.85); top: 12px; right: 14px; width: 32px; height: 32px; font-size: 22px; }
+.modal.acr-modal .acr-sieve > .acr-detail-x:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.acr-sieve { cursor: default; }
+.acr-sieve.is-leaving { animation: acr-sieve-out 0.18s ease both; }
+@keyframes acr-sieve-out { to { opacity: 0; } }

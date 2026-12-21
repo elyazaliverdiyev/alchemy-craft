@@ -44114,6 +44114,342 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   }
 }
 
+
+// ==================== 5.76: THE FLOW LIGHT, AND A SIEVE THAT LETS GO ====================
+// While you write without breaking off, a warm light gathers round the page, like a lamp turned up
+// slowly. Stop, look away, leave the window: it sinks back. After a long pause the session closes with a
+// small card: minutes in flow, words written, the longest unbroken run. Pro, setting `flowLight`.
+{
+  const tr = (p, ru, en) => (p.isRuUi && p.isRuUi() ? ru : en);
+  const FLOW_GAP = 7000; // a pause shorter than this still counts as writing
+  const FLOW_RUN_BREAK = 25000; // a pause longer than this ends an unbroken run
+  const FLOW_END = 180000; // three quiet minutes close the session
+  const FLOW_FULL = 240; // seconds of writing to reach full light
+  const FLOW_MIN_SHOW = { ms: 4 * 60000, words: 120 }; // a session worth a card
+
+  const P = AlchemyFlowPlugin.prototype;
+  Object.assign(P, {
+    flowOn() {
+      return this.settings.flowLight !== false && this.pgPro();
+    },
+    flowLog() {
+      const s = this.settings.flowStats && typeof this.settings.flowStats === "object" ? this.settings.flowStats : {};
+      s.days = s.days || {};
+      s.best = s.best || { ms: 0, words: 0, run: 0 };
+      s.recent = Array.isArray(s.recent) ? s.recent : [];
+      this.settings.flowStats = s;
+      return s;
+    },
+    flowNew() {
+      return { start: 0, lastKey: 0, ms: 0, run: 0, bestRun: 0, words: 0, depth: 0, shown: 0 };
+    },
+    flowType(words) {
+      if (!this.flowOn()) return;
+      const f = this._flow;
+      const now = Date.now();
+      if (!f.s.start) f.s.start = now;
+      f.s.lastKey = now;
+      f.s.words += words;
+      if (!f.tick) f.tick = window.setInterval(() => this.flowTick(), 1000);
+    },
+    flowTick() {
+      const f = this._flow;
+      const s = f.s;
+      const now = Date.now();
+      const idle = now - s.lastKey;
+      const away = document.visibilityState === "hidden" || !document.hasFocus();
+      if (idle < FLOW_GAP && !away) {
+        s.ms += 1000;
+        s.run += 1000;
+        if (s.run > s.bestRun) s.bestRun = s.run;
+        s.depth = Math.min(1, s.depth + 1 / FLOW_FULL);
+      } else {
+        if (idle > FLOW_RUN_BREAK || away) s.run = 0;
+        // the light sinks slowly after a pause, faster when you leave the window
+        s.depth = Math.max(0, s.depth * (away ? 0.9 : idle < 20000 ? 0.985 : 0.95));
+      }
+      this.flowPaint(s.depth);
+      if (idle > FLOW_END) this.flowEnd(true);
+    },
+    // the warm light round the writing pane
+    flowAura() {
+      const f = this._flow;
+      if (f.el && f.el.isConnected) return f.el;
+      f.el = document.body.createDiv({ cls: "ac-flow-aura" });
+      f.el.createDiv({ cls: "ac-flow-aura-low" });
+      return f.el;
+    },
+    flowPaint(d) {
+      const f = this._flow;
+      if (d < 0.01 && !f.el) return;
+      const el = this.flowAura();
+      // follow the editor the person is writing in, not the whole window
+      const leaf = this.app.workspace.getActiveViewOfType(require("obsidian").MarkdownView);
+      const box = leaf && leaf.containerEl && leaf.containerEl.getBoundingClientRect();
+      if (box && box.width > 0) {
+        el.style.left = box.left + "px";
+        el.style.top = box.top + "px";
+        el.style.width = box.width + "px";
+        el.style.height = box.height + "px";
+      }
+      // ease in: the first minutes are a faint warmth, the light only fills once the run is long
+      const k = d * d * (3 - 2 * d);
+      el.style.setProperty("--ac-flow", k.toFixed(3));
+      el.toggleClass("is-on", k > 0.01);
+      if (k <= 0.01 && d === 0) {
+        el.remove();
+        f.el = null;
+      }
+    },
+    flowEnd(auto) {
+      const f = this._flow;
+      const s = f.s;
+      clearInterval(f.tick);
+      f.tick = 0;
+      this.flowPaint(0);
+      if (f.el) {
+        f.el.remove();
+        f.el = null;
+      }
+      f.s = this.flowNew();
+      if (!s.start) return null;
+      const worth = s.ms >= FLOW_MIN_SHOW.ms || s.words >= FLOW_MIN_SHOW.words;
+      if (!worth && auto) return null;
+      const log = this.flowLog();
+      const day = acDayKey(new Date(s.start));
+      const d = (log.days[day] = log.days[day] || { ms: 0, words: 0 });
+      d.ms += s.ms;
+      d.words += s.words;
+      const rec = { ms: s.ms > log.best.ms, words: s.words > log.best.words, run: s.bestRun > log.best.run };
+      const hadBest = log.best.ms > 0;
+      if (rec.ms) log.best.ms = s.ms;
+      if (rec.words) log.best.words = s.words;
+      if (rec.run) log.best.run = s.bestRun;
+      log.recent.unshift({ at: s.start, ms: s.ms, words: s.words, run: s.bestRun });
+      log.recent = log.recent.slice(0, 60);
+      // keep a year of days
+      const keys = Object.keys(log.days).sort();
+      while (keys.length > 370) delete log.days[keys.shift()];
+      this.saveSettings();
+      const card = { ...s, today: d, rec: hadBest ? rec : {} };
+      if (document.visibilityState === "visible" && document.hasFocus()) this.flowCard(card);
+      else f.pending = card; // shown when the person comes back
+      return card;
+    },
+    flowCard(c) {
+      const f = this._flow;
+      if (f.card) f.card.remove();
+      const ru = this.isRuUi();
+      const L = (a, b) => (ru ? a : b);
+      const min = (ms) => Math.max(1, Math.round(ms / 60000));
+      const el = (f.card = document.body.createDiv({ cls: "ac-flow-card" }));
+      const glow = el.createDiv({ cls: "ac-flow-card-glow" });
+      glow.style.setProperty("--ac-flow-k", String(Math.min(1, c.ms / (FLOW_FULL * 1000 * 4)) * 0.6 + 0.4));
+      const head = el.createDiv({ cls: "ac-flow-card-head" });
+      const ic = head.createSpan({ cls: "ac-flow-card-ic" });
+      require("obsidian").setIcon(ic, "flame");
+      head.createSpan({ cls: "ac-flow-card-kicker", text: L("Сессия потока", "Flow session") });
+      const x = head.createEl("button", { cls: "ac-flow-card-x", attr: { "aria-label": L("Закрыть", "Close") } });
+      require("obsidian").setIcon(x, "x");
+      const nums = el.createDiv({ cls: "ac-flow-card-nums" });
+      const num = (v, label, isRec) => {
+        const b = nums.createDiv({ cls: "ac-flow-num" + (isRec ? " is-rec" : "") });
+        b.createDiv({ cls: "ac-flow-num-v", text: v });
+        b.createDiv({ cls: "ac-flow-num-l", text: label });
+        if (isRec) b.createDiv({ cls: "ac-flow-num-rec", text: L("рекорд", "record") });
+      };
+      num(String(min(c.ms)), L("мин в потоке", "min in flow"), c.rec.ms);
+      num(acFmt(c.words, ru), L(c.words % 10 === 1 && c.words % 100 !== 11 ? "слово" : c.words % 10 >= 2 && c.words % 10 <= 4 && (c.words % 100 < 10 || c.words % 100 >= 20) ? "слова" : "слов", c.words === 1 ? "word" : "words"), c.rec.words);
+      num(String(min(c.bestRun)), L("мин без отрыва", "min unbroken"), c.rec.run);
+      el.createDiv({
+        cls: "ac-flow-card-foot",
+        text: L("Сегодня в потоке: " + min(c.today.ms) + " мин · " + acFmt(c.today.words, ru) + " сл.", "Today in flow: " + min(c.today.ms) + " min · " + acFmt(c.today.words, ru) + " words"),
+      });
+      requestAnimationFrame(() => el.addClass("is-on"));
+      const close = () => {
+        el.removeClass("is-on");
+        setTimeout(() => el.remove(), 700);
+        if (f.card === el) f.card = null;
+      };
+      x.onclick = close;
+      let t = setTimeout(close, 16000);
+      el.onmouseenter = () => clearTimeout(t);
+      el.onmouseleave = () => (t = setTimeout(close, 5000));
+    },
+    // count words finished by this change: a letter followed by a space, a line break or punctuation end
+    flowWordsIn(u) {
+      let n = 0;
+      u.transactions.forEach((t) => {
+        if (!t.isUserEvent("input.type") || t.isUserEvent("input.type.compose")) return;
+        t.changes.iterChanges((fA, tA, fB, tB, ins) => {
+          if (ins.length > 120) return;
+          const txt = u.state.doc.sliceString(Math.max(0, fB - 1), tB);
+          const m = txt.match(/[\p{L}\p{N}][\s]/gu);
+          if (m) n += m.length;
+        });
+      });
+      return n;
+    },
+    setupFlowLight() {
+      this._flow = { s: this.flowNew(), tick: 0, el: null, card: null, pending: null };
+      this.register(() => {
+        clearInterval(this._flow.tick);
+        if (this._flow.el) this._flow.el.remove();
+        if (this._flow.card) this._flow.card.remove();
+      });
+      const back = () => {
+        const f = this._flow;
+        if (f.pending && document.visibilityState === "visible") {
+          const c = f.pending;
+          f.pending = null;
+          setTimeout(() => this.flowCard(c), 600);
+        }
+      };
+      this.registerDomEvent(window, "focus", back);
+      this.registerDomEvent(document, "visibilitychange", back);
+      try {
+        const { EditorView } = require("@codemirror/view");
+        this.registerEditorExtension(
+          EditorView.updateListener.of((u) => {
+            if (!u.docChanged || !this.flowOn()) return;
+            let typed = false;
+            u.transactions.forEach((t) => {
+              if (t.isUserEvent("input.type") && !t.isUserEvent("input.type.compose")) typed = true;
+            });
+            if (typed) this.flowType(this.flowWordsIn(u));
+          })
+        );
+      } catch (e) {
+        console.error(e);
+      }
+      this.addCommand({
+        id: "flow-light-end",
+        name: tr(this, "Свет потока: закончить сессию и показать итог", "Flow light: end the session and show the summary"),
+        callback: () => {
+          if (!this.flowOn()) {
+            if (!this.settings.isPro) this.pgNeedPro(tr(this, "Свет потока", "Flow light"));
+            return;
+          }
+          if (!this.flowEnd(false)) new Notice(tr(this, "Сессия ещё не началась: начни писать", "No session yet: start writing"));
+        },
+      });
+      this.addCommand({
+        id: "flow-light-toggle",
+        name: tr(this, "Свет потока: вкл / выкл", "Flow light: on / off"),
+        callback: () => this.setWritingOption("flowLight", !this.flowOn(), true),
+      });
+    },
+  });
+
+  const _setOpt = P.setWritingOption;
+  P.setWritingOption = async function (key, value, notify) {
+    if (key === "flowLight") {
+      if (value && !this.settings.isPro && this.pgNeedPro(tr(this, "Свет потока", "Flow light"))) return;
+      this.settings.flowLight = value;
+      if (!value && this._flow) this.flowEnd(false);
+      await this.saveSettings();
+      if (notify) new Notice(tr(this, "Свет потока", "Flow light") + (value ? tr(this, ": вкл", ": on") : tr(this, ": выкл", ": off")));
+      return;
+    }
+    return _setOpt.call(this, key, value, notify);
+  };
+
+  // the View panel: one row next to the typing meter
+  const _rws = P.renderWritingSection;
+  P.renderWritingSection = function (modal) {
+    _rws.call(this, modal);
+    const sec = modal.contentEl.querySelector(".acv-section-writing");
+    if (!sec) return;
+    const rows = sec.querySelectorAll(".acv-page-row");
+    const after = Array.from(rows).find((r) => /Счётчик печати|Typing meter/.test(r.textContent));
+    const row = createDiv({ cls: "acv-page-row" });
+    const on = this.flowOn();
+    [
+      [on, tr(this, "Свет потока: вкл · Pro", "Flow light: on · Pro"), true],
+      [!on, tr(this, "Выкл", "Off"), false],
+    ].forEach(([isOn, text, v]) => {
+      const b = row.createEl("button", { cls: "acv-chip" + (isOn ? " is-on" : "") });
+      b.createSpan({ text });
+      b.onclick = async () => {
+        await this.setWritingOption("flowLight", v);
+        modal.render();
+      };
+    });
+    if (after) after.after(row);
+    else sec.appendChild(row);
+  };
+
+  const _onload = P.onload;
+  P.onload = async function () {
+    await _onload.apply(this, arguments);
+    try {
+      this.setupFlowLight();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // ---------- the Sieve: a click on the dim space round the paper, or Escape, puts it away ----------
+  // what was typed is kept, so a stray click never costs the list
+  const B = AcrBoardModal.prototype;
+  const _sieve = B.openSieve;
+  B.openSieve = function () {
+    const prev = this.sieveEl;
+    if (prev && prev.isConnected) prev.remove();
+    _sieve.call(this);
+    const ov = this.sieveEl;
+    if (!ov) return;
+    const ta = ov.querySelector("textarea.acr-sieve-dump");
+    if (ta && this._sieveDraft) ta.value = this._sieveDraft;
+    const close = () => {
+      const t = ov.querySelector("textarea.acr-sieve-dump");
+      if (t) this._sieveDraft = t.value;
+      ov.addClass("is-leaving");
+      setTimeout(() => ov.remove(), 180);
+    };
+    ov.__acClose = close;
+    let downOnBack = false;
+    ov.addEventListener("pointerdown", (e) => (downOnBack = e.target === ov));
+    ov.addEventListener("click", (e) => {
+      if (e.target === ov && downOnBack) close();
+      downOnBack = false;
+    });
+    // a finished sift clears the draft
+    const go = ov.querySelector(".acr-sieve-go");
+    if (go) go.addEventListener("click", () => (this._sieveDraft = ""), true);
+  };
+  const _bOpen = B.onOpen;
+  B.onOpen = async function () {
+    const r = await _bOpen.apply(this, arguments);
+    // Escape puts the Sieve away first, and only then the board
+    // Obsidian closes the modal from its own Escape handler, so the close itself checks for an open Sieve
+    this._sieveEsc = (e) => {
+      if (e.key === "Escape") this._escAt = Date.now();
+    };
+    window.addEventListener("keydown", this._sieveEsc, true);
+    const _close = this.close;
+    this.close = function () {
+      const ov = this.sieveEl;
+      const ev = window.event;
+      const esc = (ev && ev.type === "keydown" && ev.key === "Escape") || Date.now() - (this._escAt || 0) < 300;
+      if (ov && ov.isConnected && esc) {
+        this._escAt = 0;
+        if (ov.__acClose) ov.__acClose();
+        else ov.remove();
+        return;
+      }
+      return _close.apply(this, arguments);
+    };
+    return r;
+  };
+  const _bClose = B.onClose;
+  B.onClose = function () {
+    if (this._sieveEsc) window.removeEventListener("keydown", this._sieveEsc, true);
+    return _bClose.apply(this, arguments);
+  };
+}
+
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */
