@@ -43707,6 +43707,159 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+// ===== 5.74: A CALM LIBRARY =====
+// Tidy shelves (books together, at most two objects at the end of a section), one quiet spine style,
+// line icons instead of emoji, no zero counters, rare actions in a "⋯" menu, a short centred quote.
+{
+  const P = AcLibModal.prototype;
+  const ACL_IC = {
+    "🖼": "image", "❝": "quote", "🪴": "armchair", "💡": "lamp", "🌙": "moon", "🎧": "headphones",
+    "📷": "camera", "🔎": "search", "📋": "clipboard-paste", "🎯": "target", "🔥": "flame", "🌧": "cloud-rain",
+    "✍": "pen-line", "📕": "book", "📱": "tablet-smartphone", "💭": "message-circle", "☐": "square", "📖": "book-open",
+    "🗑": "trash-2", "📚": "library", "✓": "check",
+  };
+  const ACL_IC_RE = new RegExp("^\\s*(" + Object.keys(ACL_IC).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\uFE0F?\\s*");
+  const ACL_IC_SEL = ".acl-btn,.acl-chip,.acl-fmt,.acl-rainbtn,.acl-hl-btn,.acl-nav-b,.acl-goal-n,.acl-stat-n,.acl-fmt-tag,.acl-spine-fmt,.acl-file-ic,.acl-switch,.acl-modal button";
+  function aclIconize(root) {
+    const { setIcon } = require("obsidian");
+    root.querySelectorAll(ACL_IC_SEL).forEach((el) => {
+      const tn = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!tn) return;
+      const m = tn.textContent.match(ACL_IC_RE);
+      if (!m) return;
+      tn.textContent = tn.textContent.slice(m[0].length);
+      const ic = createSpan({ cls: "acl-ic" });
+      setIcon(ic, ACL_IC[m[1]]);
+      el.insertBefore(ic, el.firstChild);
+      el.addClass("has-ic");
+      if (!el.textContent.trim()) el.addClass("is-ic-only");
+    });
+  }
+  // the quote of the day: a short one, two lines at most, the book's short title under it
+  function aclShortTitle(t) {
+    const s = String(t || "").split(/\s*[.:(]\s+|\s+[—–-]\s+/)[0];
+    return s.length > 48 ? s.slice(0, 46).trim() + "…" : s;
+  }
+  async function aclCalmQuote(modal) {
+    const line = modal.shelfView && modal.shelfView.parentElement && modal.contentEl.querySelector(".acl-qod:not(.is-calm)");
+    if (!line) return;
+    line.addClass("is-calm");
+    let qs = [];
+    try { qs = await modal.plugin.aclQuotes(); } catch (e) { qs = []; }
+    const short = qs.filter((q) => q.text.length >= 30 && q.text.length <= 220);
+    const pool = short.length ? short : qs;
+    if (!pool.length || !line.isConnected) return;
+    const d = new Date();
+    const q = pool[(d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) % pool.length];
+    line.empty();
+    line.createDiv({ cls: "acl-qod-t", text: "“" + q.text.replace(/^["“«]+|["”»]+$/g, "") + "”" });
+    line.createDiv({ cls: "acl-qod-s", text: aclShortTitle(q.b.title) + (q.b.author ? ", " + q.b.author.split(",")[0].trim() : "") });
+    line.setAttr("aria-label", modal.L("Все цитаты", "All quotes"));
+  }
+  const _open = P.onOpen;
+  P.onOpen = function () {
+    const r = _open.apply(this, arguments);
+    this.modalEl.addClass("acl-calm");
+    let raf = 0;
+    const run = () => {
+      raf = 0;
+      if (!this.modalEl.isConnected) return;
+      aclIconize(this.modalEl);
+      aclCalmQuote(this);
+    };
+    this._aclCalmObs = new MutationObserver(() => {
+      if (!raf) raf = requestAnimationFrame(run);
+    });
+    this._aclCalmObs.observe(this.modalEl, { childList: true, subtree: true });
+    run();
+    return r;
+  };
+  const _close = P.onClose;
+  P.onClose = function () {
+    if (this._aclCalmObs) this._aclCalmObs.disconnect();
+    this._aclCalmObs = null;
+    return _close.apply(this, arguments);
+  };
+  // shelves: a section the person has not arranged by hand keeps its books together;
+  // at most two objects stand at the end of it
+  const _ord = P.arrangeOrdered;
+  P.arrangeOrdered = function (list, gid, gi) {
+    const out = _ord.apply(this, arguments);
+    if (this.plugin.settings.libraryTidy === false) return out;
+    const sec = this.plugin.aclLayout()[gid];
+    if (sec && sec.v === 2) return out;
+    const books = out.filter((it) => it.kind !== "decor");
+    const decor = out.filter((it) => it.kind === "decor");
+    const seen = new Set();
+    const keep = [];
+    decor.forEach((it) => {
+      if (keep.length >= 2 || seen.has(it.d) || it.d === "frame" || it.d === "globe") return;
+      seen.add(it.d);
+      keep.push(it);
+    });
+    if (gid !== "reading" && books.length < 4) keep.length = 0;
+    return books.concat(keep);
+  };
+  // once the person moves something by hand, that section is theirs and stays as they left it
+  const _save = P.saveSection;
+  P.saveSection = async function (sectionEl) {
+    const r = await _save.apply(this, arguments);
+    const gid = sectionEl && sectionEl.dataset.gid;
+    const lay = this.plugin.aclLayout();
+    if (gid && lay[gid] && this.arranging) {
+      lay[gid].v = 2;
+      await this.plugin.saveSettings();
+    }
+    return r;
+  };
+  // one even row of spines: close heights, no leaning books (a book set aside still leans)
+  const _spine = P.spine;
+  P.spine = function (row, b, i, wid) {
+    const r = _spine.apply(this, arguments);
+    const el = row.lastElementChild;
+    if (el && el.classList.contains("acl-spine") && this.plugin.settings.libraryTidy !== false) {
+      if (b.format !== "audio") el.style.setProperty("--hgt", 162 + ((b.h >> 3) % 14) + "px");
+      if (b.status !== "dnf") el.removeClass("is-lean");
+    }
+    return r;
+  };
+  // the head: no zero counters, rare actions behind "⋯"
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    const r = _render.apply(this, arguments);
+    const v = this.shelfView;
+    if (!v) return r;
+    v.querySelectorAll(".acl-stats .acl-stat").forEach((s, i, all) => {
+      const n = s.querySelector(".acl-stat-n");
+      if (n && n.textContent.trim() === "0" && i !== all.length - 1) s.addClass("is-zero");
+    });
+    const st = v.querySelector(".acl-streak");
+    if (st && !st.classList.contains("is-hot")) st.addClass("is-zero");
+    const acts = v.querySelector(".acl-acts");
+    if (acts && !acts.querySelector(".acl-more")) {
+      const rare = [...acts.querySelectorAll(":scope > button")].filter((b) => /🖼|Обложки|Covers|Собрать книгу|Make a book/.test(b.textContent));
+      if (rare.length) {
+        rare.forEach((b) => b.addClass("acl-rare"));
+        const more = createEl("button", { cls: "acl-btn acl-more", attr: { "aria-label": this.L("Ещё", "More") } });
+        require("obsidian").setIcon(more, "more-horizontal");
+        more.onclick = (e) => {
+          const m = new Menu();
+          rare.forEach((b) => {
+            const label = b.textContent.replace(ACL_IC_RE, "").trim();
+            const ic = /🖼|Обложки|Covers/.test(b.textContent) || b.dataset.calmIc === "image" ? "image" : "book-plus";
+            m.addItem((it) => it.setTitle(label).setIcon(ic).onClick(() => b.click()));
+          });
+          m.showAtMouseEvent(e);
+        };
+        const main = acts.querySelector(".is-main");
+        if (main) main.before(more);
+        else acts.append(more);
+      }
+    }
+    return r;
+  };
+}
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */

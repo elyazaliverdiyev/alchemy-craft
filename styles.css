@@ -23821,3 +23821,59 @@ svg.ac-fox .fox-tuft { transform-box: fill-box; transform-origin: 50% 0%; animat
 }
 /* the light blade waits in the dock while she flies, and lights up again when she is home */
 body.ac-fox-moving .ac-fox-blade { opacity: 0; transition: opacity 0.15s; }
+
+/* ===== 5.74: a calm library ===== */
+.acl-calm .acl-ic { display: inline-flex; align-items: center; justify-content: center; vertical-align: -0.18em; margin-right: 6px; opacity: 0.85; }
+.acl-calm .acl-ic svg { width: 15px; height: 15px; stroke-width: 1.75; }
+.acl-calm .is-ic-only .acl-ic { margin-right: 0; }
+.acl-calm .acl-fmt-tag .acl-ic svg, .acl-calm .acl-spine-fmt .acl-ic svg { width: 11px; height: 11px; }
+.acl-calm .acl-goal-n .acl-ic { margin: 0; }
+.acl-calm .acl-goal-n .acl-ic svg { width: 18px; height: 18px; }
+.acl-calm .acl-stat-n .acl-ic svg { width: 14px; height: 14px; color: #f0a85a; }
+.acl-calm .acl-acts > .acl-rare { display: none; }
+.acl-calm .acl-more { padding-left: 10px; padding-right: 10px; display: inline-flex; align-items: center; }
+.acl-calm .acl-more svg { width: 16px; height: 16px; }
+.acl-calm .acl-stat.is-zero, .acl-calm .acl-streak.is-zero { display: none; }
+.acl-calm .acl-btn { display: inline-flex; align-items: center; }
+/* the quote of the day: a short centred passage, two lines at most */
+.acl-calm .acl-qod.is-calm {
+  max-width: 760px;
+  margin: -4px auto 18px;
+  padding: 0 24px;
+  text-align: center;
+  white-space: normal;
+  overflow: visible;
+  opacity: 0.8;
+  transition: opacity 0.2s ease;
+}
+.acl-calm .acl-qod.is-calm:hover { opacity: 1; }
+.acl-calm .acl-qod.is-calm .acl-qod-t {
+  font-size: 15px;
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.acl-calm .acl-qod.is-calm .acl-qod-s { margin-top: 6px; font-size: 12px; font-style: normal; letter-spacing: 0.02em; opacity: 0.85; }
+.acl-calm .acl-qod.is-calm .acl-qod-s::before { content: ""; display: block; width: 28px; height: 1px; margin: 0 auto 6px; background: currentColor; opacity: 0.4; }
+/* spines: one typeface, a title that ends with an ellipsis instead of being cut at both ends, softer colours */
+.acl-calm .acl-spine { filter: saturate(0.8) brightness(0.97); }
+.acl-calm .acl-spine:hover { filter: none; }
+.acl-calm .acl-cover:not(.has-img) { filter: saturate(0.82); }
+.acl-calm .acl-spine-author { display: none; }
+.acl-calm .acl-spine-title {
+  display: block;
+  inset: 22px 0 16px;
+  font-family: "Iowan Old Style", Georgia, "Times New Roman", serif !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: var(--wid);
+  text-align: start;
+}
+.acl-calm .acl-spine.fmt-audio .acl-spine-title, .acl-calm .acl-spine.fmt-ebook .acl-spine-title { inset: 22px 0 30px; }
+.acl-calm .acl-gen-title { font-family: "Iowan Old Style", Georgia, "Times New Roman", serif !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+/* the big book's own cover picture fills the whole front, not only its natural size */
+.acl-f.has-img > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.acl-calm .acl-face .acl-gen-title { font-size: 15px !important; line-height: 1.25 !important; word-break: normal !important; overflow-wrap: break-word; }
