@@ -43860,6 +43860,260 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   };
 }
 
+// ===== 5.75: A CALM BOARD, A WAY BACK, A CLOCK THAT TELLS THE TIME =====
+{
+  const acTr = (p, ru, en) => (p.isRuUi && p.isRuUi() ? ru : en);
+  const AC_IC = {
+    "🖼": "image", "🧺": "filter", "🏷": "tag", "📌": "square-kanban", "🗂": "folder", "🧭": "workflow", "🟨": "sticky-note",
+    "✓": "check", "❝": "quote", "🎧": "headphones", "🔎": "search", "📋": "clipboard-paste",
+  };
+  const AC_IC_RE = new RegExp("^\\s*(" + Object.keys(AC_IC).join("|") + ")\\uFE0F?\\s*");
+  const acSetIcon = (el, name, fallback) => {
+    const { setIcon } = require("obsidian");
+    setIcon(el, name);
+    if (!el.querySelector("svg") && fallback) setIcon(el, fallback);
+  };
+  function acIconize(root, sel) {
+    root.querySelectorAll(sel).forEach((el) => {
+      if (el.classList.contains("has-ic")) return;
+      const tn = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!tn) return;
+      const m = tn.textContent.match(AC_IC_RE);
+      if (!m) return;
+      tn.textContent = tn.textContent.slice(m[0].length);
+      const ic = createSpan({ cls: "ac-ic" });
+      acSetIcon(ic, AC_IC[m[1]], "layout-grid");
+      el.insertBefore(ic, el.firstChild);
+      el.addClass("has-ic");
+    });
+  }
+  // every list gets a small tinted tile with an icon that fits its name, like folders in the file list
+  const LANE_IC = [
+    [/входящ|inbox|разобрать|incoming/i, "inbox"],
+    [/сегодня|today|now|сейчас/i, "sun"],
+    [/заплан|plan|календар|schedule|week|недел/i, "calendar"],
+    [/позже|later|someday|когда-нибудь|backlog/i, "clock"],
+    [/в работе|делаю|doing|progress|процесс/i, "loader"],
+    [/жд|wait|blocked|пауз/i, "hourglass"],
+    [/выполн|done|готов|сделано|finished|complete/i, "circle-check"],
+    [/иде|idea/i, "lightbulb"],
+    [/мои|my|задач|to ?do|сделать|tasks/i, "list-todo"],
+  ];
+  const laneIcon = (name) => (LANE_IC.find(([re]) => re.test(name)) || [0, "folder"])[1];
+  function calmBoard(m) {
+    const root = m.modalEl;
+    root.querySelectorAll(".acr-lane-head:not(.is-calm)").forEach((h) => {
+      const pin = h.querySelector(".acr-lane-pin");
+      const name = (h.querySelector(".acr-lane-name") || {}).textContent || "";
+      if (!pin) return;
+      h.addClass("is-calm");
+      pin.empty();
+      acSetIcon(pin, laneIcon(name), "folder");
+    });
+    acIconize(root, ".acr-board-chip,.acr-bg-btn,.acr-sieve-btn,.acr-fchip,.acr-tagbtn,.acr-note,button");
+    const hint = root.querySelector(".acr-hint");
+    const right = root.querySelector(".acr-filter-right");
+    if (hint) hint.addClass("is-calm");
+    if (hint && right) {
+      if (!right.querySelector(".acr-help")) {
+        const q = createEl("button", { cls: "acr-help", attr: { "aria-label": hint.textContent.trim() } });
+        acSetIcon(q, "circle-help", "help-circle");
+        right.prepend(q);
+      }
+    }
+  }
+  const watch = (m, fn) => {
+    let raf = 0;
+    const run = () => {
+      raf = 0;
+      if (m.modalEl.isConnected) fn(m);
+    };
+    m._acCalmObs = new MutationObserver(() => {
+      if (!raf) raf = requestAnimationFrame(run);
+    });
+    m._acCalmObs.observe(m.modalEl, { childList: true, subtree: true });
+    run();
+  };
+  const unwatch = (m) => {
+    if (m._acCalmObs) m._acCalmObs.disconnect();
+    m._acCalmObs = null;
+  };
+  {
+    const K = AcrBoardModal.prototype;
+    const _o = K.onOpen;
+    K.onOpen = async function () {
+      const r = await _o.apply(this, arguments);
+      if (this.plugin.settings.boardCalm !== false) {
+        this.modalEl.addClass("acr-calm");
+        watch(this, calmBoard);
+      }
+      return r;
+    };
+    const _c = K.onClose;
+    K.onClose = function () {
+      unwatch(this);
+      return _c.apply(this, arguments);
+    };
+  }
+  // one background for every board at once (Pro)
+  {
+    const K = AcrBoardModal.prototype;
+    const _pop = K.openBgPop;
+    K.openBgPop = async function () {
+      const r = await _pop.apply(this, arguments);
+      const pop = this.labelPop;
+      if (!pop || pop.querySelector(".acr-bg-all")) return r;
+      const p = this.plugin;
+      const b = createEl("button", { cls: "acr-pop-rm acr-bg-all" });
+      const ic = b.createSpan({ cls: "ac-ic" });
+      acSetIcon(ic, "layers", "copy");
+      b.createSpan({ text: acTr(p, "Этот фон для всех досок", "Use this background on every board") + (p.pgPro() ? "" : " · Pro") });
+      b.onclick = async () => {
+        if (!p.pgPro()) {
+          new AlchemyCraftProModal(this.app, p).open();
+          return;
+        }
+        p.settings.boardBgDefault = this.bgOf();
+        p.settings.boardBgs = {};
+        await p.saveSettings();
+        this.applyBg();
+        new Notice(acTr(p, "Фон стоит на всех досках", "Every board now has this background"));
+        this.closeLabelPop();
+      };
+      const def = pop.querySelector(".acr-bg-def");
+      if (def) def.before(b);
+      else pop.append(b);
+      return r;
+    };
+  }
+  // the workshop: tabs with icons; an algorithm or a whiteboard opened from it returns to it when closed
+  {
+    const S = AcgShelfModal.prototype;
+    const _o = S.onOpen;
+    S.onOpen = async function () {
+      const r = await _o.apply(this, arguments);
+      this.modalEl.addClass("acg-calm");
+      watch(this, (m) => {
+        acIconize(m.modalEl, ".acw-tabs button,.acg-new,button");
+        // many charts share one heading ("A living algorithm…"): then the note's name leads, the heading goes under it
+        const cards = [...m.modalEl.querySelectorAll(".acg-card")];
+        const orig = (c) => {
+          const t = c.querySelector(".acg-card-t");
+          if (t && !t.dataset.orig) t.dataset.orig = t.textContent;
+          return t ? t.dataset.orig : "";
+        };
+        const count = {};
+        cards.forEach((c) => (count[orig(c)] = (count[orig(c)] || 0) + 1));
+        cards.forEach((c) => {
+          const t = c.querySelector(".acg-card-t");
+          const meta = c.querySelector(".acg-card-m");
+          if (!t || !meta || c.dataset.named || count[t.dataset.orig] < 2) return;
+          const parts = meta.textContent.split(" · ");
+          const note = parts.pop();
+          if (!note) return;
+          c.dataset.named = "1";
+          t.textContent = note.replace(/^[^\p{L}\p{N}]+/u, "");
+          meta.textContent = parts.concat(t.dataset.orig).join(" · ");
+        });
+      });
+      return r;
+    };
+    const _c = S.onClose;
+    S.onClose = function () {
+      unwatch(this);
+      this.plugin._wsClosedAt = Date.now();
+      return _c.apply(this, arguments);
+    };
+  }
+  // one workshop at a time: a second call right after the first is ignored
+  {
+    const _oa = AlchemyFlowPlugin.prototype.openAlgorithms;
+    AlchemyFlowPlugin.prototype.openAlgorithms = function () {
+      const now = Date.now();
+      if (this._wsOpenedAt && now - this._wsOpenedAt < 400) return;
+      this._wsOpenedAt = now;
+      return _oa.apply(this, arguments);
+    };
+  }
+  const backable = (Cls, tab, withButton) => {
+    const B = Cls.prototype;
+    const _o = B.onOpen;
+    B.onOpen = function () {
+      const r = _o.apply(this, arguments);
+      const p = this.plugin;
+      if (p && p._wsClosedAt && Date.now() - p._wsClosedAt < 1500) {
+        p._wsClosedAt = 0;
+        this._wsBack = tab;
+        if (!withButton) return r;
+        const b = createEl("button", { cls: "ac-ws-back" });
+        const ic = b.createSpan({ cls: "ac-ic" });
+        acSetIcon(ic, "arrow-left", "chevron-left");
+        b.createSpan({ text: tab === "boards" ? acTr(p, "Холсты", "Whiteboards") : acTr(p, "Алгоритмы", "Algorithms") });
+        b.onclick = () => this.close();
+        this.modalEl.addClass("has-ws-back");
+        let tries = 0;
+        const place = () => {
+          const host = this.modalEl.querySelector(".acg-title, .acw-head, .acw-top, .acw-bar, .acw-toolbar");
+          if (host) {
+            b.addClass("is-inline");
+            host.prepend(b);
+          } else if (++tries < 12) setTimeout(place, 80);
+          else this.modalEl.append(b);
+        };
+        place();
+      }
+      return r;
+    };
+    const _c = B.onClose;
+    B.onClose = function () {
+      const r = _c.apply(this, arguments);
+      if (this._wsBack && !this.plugin._wsNoReturn) {
+        const p = this.plugin;
+        p._wsTab = this._wsBack;
+        setTimeout(() => p.openAlgorithms(), 60);
+      }
+      return r;
+    };
+  };
+  backable(AcgBuilderModal, "algorithms", true);
+  backable(AcwBoardModal, "boards", false);
+  // the clock on the shelf shows the time of this computer
+  {
+    const L = AcLibModal.prototype;
+    const tick = (m) => {
+      const d = new Date();
+      const mi = d.getMinutes() * 6 + d.getSeconds() * 0.1;
+      const hr = (d.getHours() % 12) * 30 + d.getMinutes() * 0.5;
+      m.modalEl.querySelectorAll(".acl-decor.d-clock svg").forEach((svg) => {
+        const ps = svg.querySelectorAll("path");
+        if (ps.length < 2) return;
+        if (!svg.dataset.live) {
+          svg.dataset.live = "1";
+          ps[0].setAttribute("d", "M35 54V39");
+          ps[1].setAttribute("d", "M35 54V44.5");
+          ps[1].setAttribute("stroke-width", "2.6");
+          svg.setAttr("aria-label", d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+        }
+        ps[0].setAttribute("transform", "rotate(" + mi.toFixed(1) + " 35 54)");
+        ps[1].setAttribute("transform", "rotate(" + hr.toFixed(1) + " 35 54)");
+      });
+    };
+    const _r = L.renderShelves;
+    L.renderShelves = function () {
+      const r = _r.apply(this, arguments);
+      tick(this);
+      if (!this._acClock) this._acClock = window.setInterval(() => (this.modalEl.isConnected ? tick(this) : null), 10000);
+      return r;
+    };
+    const _c = L.onClose;
+    L.onClose = function () {
+      if (this._acClock) window.clearInterval(this._acClock);
+      this._acClock = null;
+      return _c.apply(this, arguments);
+    };
+  }
+}
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */
