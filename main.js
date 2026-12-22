@@ -5155,6 +5155,7 @@ class AlchemyFlowPlugin extends Plugin {
       clearTimeout(this.progressRefreshTimer);
       this.progressRefreshTimer = null;
     }
+    if (this._trialNotice) this._trialNotice.hide();
     // A running Pro test-drive must not outlive the plugin: its timer would rebuild the dock after unload.
     if (this.proTestDriveTimer) {
       clearInterval(this.proTestDriveTimer);
@@ -8949,7 +8950,7 @@ class AlchemyFlowPlugin extends Plugin {
         { act: "insert-board", icon: "columns", title: isRu ? "Доска в заметку · Pro" : "Whiteboard into the note · Pro" },
         { act: "show-tour", icon: "spark", title: isRu ? "Показать, что умеет плагин" : "Show me around" },
         { act: "autopilot-bell", icon: "timer", title: isRu ? "Напоминание о фокусе" : "Mindful Check-In" },
-        { act: "pro-test-drive", icon: "diamond", title: isRu ? "Тест-Драйв Pro (60 сек)" : "Pro Test-Drive (60s)" }
+        { act: "pro-test-drive", icon: "diamond", title: isRu ? "Попробовать Pro, 60 секунд" : "Try Pro for 60 seconds" }
       ];
 
       let tabBodyHtml = "";
@@ -14044,89 +14045,78 @@ class AlchemyFlowPlugin extends Plugin {
     });
   }
 
-  // 60-Second Free Pro Test-Drive
+  // A free minute of Pro. The clock stands still while the Pro window is open, so looking at the price
+  // costs nothing, and when the minute ends (or is closed by accident) one click brings it back.
   async startProTestDrive60s() {
     const isRu = (this.settings.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
     if (this.proTestDriveActive) {
-      new Notice(isRu ? "Тест-драйв Pro уже идёт." : "The Pro test drive is already running.");
+      new Notice(L("Проба Pro уже идёт.", "The Pro trial is already running."));
       return;
     }
     if (this.settings.isPro) {
-      new Notice(isRu ? "У вас уже активирован полный статус Alchemy Craft Pro!" : "You already have full Alchemy Craft Pro unlocked!");
+      new Notice(L("Pro у вас уже включён.", "You already have Pro."));
       return;
     }
-    if (this.proTestDriveTimer) {
-      clearInterval(this.proTestDriveTimer);
-      this.proTestDriveTimer = null;
-    }
+    if (this.proTestDriveTimer) clearInterval(this.proTestDriveTimer);
+    if (this._trialNotice) this._trialNotice.hide();
     this.proTestDriveActive = true;
-    const prevPro = this.settings.isPro;
-    this.proTestDrivePrev = { isPro: prevPro };
+    this.proTestDrivePrev = { isPro: false };
     this.settings.isPro = true;
     this.applyBodyClasses();
     this.createFloatingDock();
     this.playTactileMicroFeedback("anchor");
 
+    document.querySelectorAll(".artcraft-testdrive-banner").forEach((el) => el.remove());
     let remaining = 60;
-    let banner = document.querySelector(".artcraft-testdrive-banner");
-    if (!banner) {
-      banner = document.createElement("div");
-      banner.className = "artcraft-testdrive-banner";
-      document.body.appendChild(banner);
-    }
+    const banner = document.body.createDiv({ cls: "artcraft-testdrive-banner" });
+    const ring = banner.createDiv({ cls: "td-ring" });
+    const num = ring.createSpan({ text: "60" });
+    const text = banner.createDiv({ cls: "td-text" });
+    text.createEl("b", { text: L("Pro открыт", "Pro is open") });
+    const sub = text.createSpan({ text: L("Нажимайте на всё подряд", "Click on everything") });
+    const buy = banner.createEl("button", { cls: "td-buy-btn", text: L("Оставить себе", "Keep it") });
+    const stop = banner.createEl("button", { cls: "td-stop-btn", text: "×" });
+    stop.setAttribute("aria-label", L("Закончить пробу", "End the trial"));
 
-    const updateBanner = () => {
-      if (!banner) return;
-      banner.innerHTML = `
-        <div class="td-left">
-          <span class="td-pulse-dot"></span>
-          <strong>${isRu ? `ТЕСТ-ДРАЙВ PRO АКТИВЕН (${remaining} сек)` : `PRO TEST-DRIVE LIVE (${remaining}s)`}</strong>
-          <span>${isRu ? "Открыты все стили, перо, жар букв и живая библиотека" : "Every style, the quill, the heat and the living library are open"}</span>
-        </div>
-        <div class="td-actions">
-          <button class="td-buy-btn">${isRu ? "Открыть Pro навсегда ($9.99)" : "Unlock Pro Forever ($9.99)"}</button>
-          <button class="td-stop-btn">×</button>
-        </div>
-      `;
-      banner.querySelector(".td-buy-btn")?.addEventListener("click", () => {
-        endTestDrive(false);
-        new AlchemyCraftProModal(this.app, this, "gumroad").open();
-      });
-      banner.querySelector(".td-stop-btn")?.addEventListener("click", () => endTestDrive(true));
-    };
-
-    const endTestDrive = (showEndNotice = true) => {
-      if (this.proTestDriveTimer) {
-        clearInterval(this.proTestDriveTimer);
-        this.proTestDriveTimer = null;
-      }
+    const end = () => {
+      clearInterval(this.proTestDriveTimer);
+      this.proTestDriveTimer = null;
       this.proTestDriveActive = false;
-      if (banner) {
-        banner.remove();
-        banner = null;
-      }
-      if (!this.settings.proTxHash) {
-        this.settings.isPro = prevPro;
-        this.applyBodyClasses();
-        this.createFloatingDock();
-        if (showEndNotice) {
-          new Notice(
-            isRu
-              ? "60-секундный тест-драйв завершён. Понравились звуки и расширенная палитра? Откройте Pro навсегда!"
-              : "60-second Pro Test-Drive finished. Loved the soundscapes & palette? Unlock Pro anytime!"
-          );
-        }
-      }
+      banner.remove();
+      if (this.settings.proTxHash) return; // bought meanwhile
+      this.settings.isPro = false;
+      this.applyBodyClasses();
+      this.createFloatingDock();
+      const frag = document.createDocumentFragment();
+      frag.createDiv({ text: L("Проба Pro закончилась. Ничего не потеряно: можно продолжить.", "The Pro trial has ended. Nothing is lost: you can go on.") });
+      const row = frag.createDiv({ cls: "td-end-row" });
+      const again = row.createEl("button", { text: L("Ещё минуту", "One more minute") });
+      const keep = row.createEl("button", { cls: "mod-cta", text: L("Оставить Pro", "Keep Pro") });
+      const n = (this._trialNotice = new Notice(frag, 20000));
+      again.onclick = () => {
+        n.hide();
+        this.startProTestDrive60s();
+      };
+      keep.onclick = () => {
+        n.hide();
+        new AlchemyCraftProModal(this.app, this).open();
+      };
     };
-
-    updateBanner();
+    buy.onclick = () => {
+      if (!this.activeProModal) new AlchemyCraftProModal(this.app, this).open();
+    };
+    stop.onclick = end;
     this.proTestDriveTimer = window.setInterval(() => {
+      if (this.settings.proTxHash) return end();
+      const paused = !!this.activeProModal;
+      banner.toggleClass("is-paused", paused);
+      sub.setText(paused ? L("Время на паузе", "The clock is paused") : L("Нажимайте на всё подряд", "Click on everything"));
+      if (paused) return;
       remaining -= 1;
-      if (remaining <= 0) {
-        endTestDrive(true);
-      } else {
-        updateBanner();
-      }
+      if (remaining <= 0) return end();
+      num.setText(String(remaining));
+      ring.style.setProperty("--left", String(remaining / 60));
     }, 1000);
   }
 
@@ -14708,6 +14698,9 @@ class AlchemyFlowPlugin extends Plugin {
   }
 }
 
+// The key Gumroad sends after a purchase
+const AC_GUMROAD_KEY = /^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/i;
+
 class AlchemyCraftProModal extends Modal {
   constructor(app, plugin, initialMethod = "gumroad") {
     super(app);
@@ -14718,565 +14711,244 @@ class AlchemyCraftProModal extends Modal {
     this.customAmount = "5";
   }
 
+  // One screen: what Pro is, one choice, one button. The key finds its own way back.
   onOpen() {
     this.plugin.activeProModal = this;
-    if (this.modalEl) this.modalEl.addClass("artcraft-wide-craft-modal", "artcraft-pro-wide-modal");
+    this.modalEl.addClass("acy-modal");
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("artcraft-pro-modal-root");
-    const isRu = (this.plugin.settings.uiLanguage || "en") === "ru";
+    const s = this.plugin.settings;
+    const isRu = (s.uiLanguage || "en") === "ru";
+    const L = (ru, en) => (isRu ? ru : en);
+    const wrap = contentEl.createDiv({ cls: "acy" });
 
-    // Soft, Warm Ko-fi / Zsolt-Inspired Header with Cappuccino Craft Vibe
-    const header = contentEl.createDiv({ cls: "artcraft-soft-pro-header" });
-    header.innerHTML = `
-      <div class="artcraft-soft-pro-badge"><span class="svg-inline-icon">${SICRAFT_SVGS.coffee}</span> ${
-      isRu ? "ALCHEMIST ROASTERY • ПОДДЕРЖКА И PRO ДОСТУП" : "ALCHEMIST ROASTERY • SUPPORT & PRO PASS"
-    }</div>
-      <h2 class="artcraft-soft-pro-title">${isRu ? "Угостить Капучино и открыть Alchemy Craft Pro" : "Treat a Cappuccino & Unlock Alchemy Craft Pro"} ${PRO_VERIFIED_BADGE_SVG}</h2>
-      <p class="artcraft-soft-pro-sub">${
-        isRu
-          ? "Этот плагин создаётся с любовью за чашкой тёплого капучино. Выберите комфортный кофейный уровень поддержки или активируйте промокод в один клик."
-          : "Crafted with care over a warm cup of cappuccino. Choose a comfortable coffee support tier or redeem your promo key in one click."
-      }</p>
-    `;
-
-    // Segmented Mode Switcher with Vector SVG Icons (Zero Emojis)
-    const tabBar = contentEl.createDiv({ cls: "artcraft-ko-tabs" });
-    const tabSupport = tabBar.createEl("button", {
-      cls: "artcraft-ko-tab" + (this.activeTab === "support" ? " is-active" : ""),
-    });
-    tabSupport.innerHTML = `<span class="svg-inline-icon">${SICRAFT_SVGS.coffee}</span><span>${
-      isRu ? "Выбрать кофейный уровень" : "Choose Cappuccino Tier"
-    }</span>`;
-
-    const tabPromo = tabBar.createEl("button", {
-      cls: "artcraft-ko-tab" + (this.activeTab === "promo" ? " is-active" : ""),
-    });
-    tabPromo.innerHTML = `<span class="svg-inline-icon">${SICRAFT_SVGS.ticket}</span><span>${
-      isRu ? "У меня есть промокод / ключ" : "Redeem Promo / VIP Key"
-    }</span>`;
-
-    const tabHub = tabBar.createEl("button", {
-      cls: "artcraft-ko-tab" + (this.activeTab === "hub" ? " is-active" : ""),
-    });
-    tabHub.innerHTML = `<span class="svg-inline-icon">${SICRAFT_SVGS.sliders}</span><span>${
-      isRu ? "★ Все функции Pro (Вкл / Выкл)" : "★ Pro Features Hub (On / Off)"
-    }</span>`;
-
-    const bodyContainer = contentEl.createDiv({ cls: "artcraft-soft-pro-body" });
-
-    const tiers = {
-      bronze: {
-        id: "bronze",
-        name: isRu ? "Тёплый Капучино" : "Warm Cappuccino",
-        amount: "4.99",
-        period: isRu ? "$4.99 • на 1 год" : "$4.99 • 1 Year Pass",
-        svg: TIER_BRONZE_SVG,
-        planKey: "1_year",
-        desc: isRu
-          ? "Угостить автора чашкой свежего капучино и получить полный Pro-доступ на 1 год (пять королевских стилей страницы и шесть видов бумаги, перо и жар букв, живая 3D-библиотека, полка закреплённых заметок, схемы и доски прямо в заметке)."
-          : "Treat the creator to a warm cappuccino and unlock all Pro features for 1 year (five royal page styles and six papers, the quill and the heat of the letters, the living 3D library, the shelf of pinned notes, flowcharts and whiteboards right in a note).",
-      },
-      silver: {
-        id: "silver",
-        name: isRu ? "Двойной Капучино и Кемекс" : "Double Cappuccino & Chemex",
-        amount: "9.99",
-        period: isRu ? "$9.99 • Навсегда (Lifetime)" : "$9.99 • Lifetime Pass",
-        badge: isRu ? "ЛЮБИМЫЙ БЛЕНД • PRO" : "FAVORITE BLEND • PRO",
-        svg: TIER_SILVER_SVG,
-        planKey: "lifetime",
-        desc: isRu
-          ? "Двойной капучино для глубокой работы: вечная лицензия без повторных платежей и все текущие и будущие Pro-обновления навсегда."
-          : "Double cappuccino for deep focus: Lifetime license with zero recurring payments and all current and future Pro studio upgrades forever.",
-      },
-      gold: {
-        id: "gold",
-        name: isRu ? "Кофейня Алхимика" : "Alchemist Coffee Roastery",
-        amount: "19.00",
-        period: isRu ? "$19 • Меценат + 3 ключа" : "$19 • Patron + 3 Keys",
-        svg: TIER_GOLD_SVG,
-        planKey: "patron_lifetime",
-        desc: isRu
-          ? "Вечная Pro-лицензия, 3 ключа для друзей (автор пришлёт их в Telegram) и приоритет ваших пожеланий."
-          : "Lifetime Pro licence, 3 keys for friends (the author sends them on Telegram) and priority for your feature requests.",
-      },
-      custom: {
-        id: "custom",
-        name: isRu ? "Свободная поддержка" : "Pay what you want",
-        amount: "5.00",
-        period: "",
-        svg: "",
-        planKey: "1_year",
-        desc: "",
-      },
-    };
-
-    // Free-form support amount (any sum from $1 to $500) — keeps tier + plan in sync with the typed value
-    const parseCustomAmount = () => {
-      const n = parseFloat(String(this.customAmount || "").replace(",", ".").replace(/[^0-9.]/g, ""));
-      if (!isFinite(n) || n < 1) return null;
-      return Math.min(500, Math.round(n * 100) / 100);
-    };
-    const syncCustomTier = () => {
-      const n = parseCustomAmount();
-      tiers.custom.amount = n === null ? "0.00" : n.toFixed(2);
-      tiers.custom.planKey = n !== null && n >= 19 ? "patron_lifetime" : n !== null && n >= 9.99 ? "lifetime" : "1_year";
-    };
-    syncCustomTier();
-
-    const renderVerificationBlock = (parentEl, isPromoView) => {
-      const verifyBox = parentEl.createDiv({ cls: "artcraft-soft-verify-box" + (isPromoView ? " is-promo-hero" : "") });
-      verifyBox.innerHTML = `
-        <div class="soft-verify-title"><span class="svg-inline-icon">${isPromoView ? SICRAFT_SVGS.ticket : SICRAFT_SVGS.check}</span> <span>${
-        isPromoView
-          ? isRu
-            ? "Мгновенная активация по промокоду или VIP-ключу"
-            : "Instant Activation via Promo Code or VIP License Key"
-          : isRu
-          ? "Шаг 2 • Вставьте TXID перевода, ID чека @CryptoBot или ключ:"
-          : "Step 2 • Paste Transfer TXID, @CryptoBot Invoice ID, or Key:"
-      }</span></div>
-        ${
-          isPromoView
-            ? `<p class="soft-verify-sub">${
-                isRu
-                  ? "Введите ваш промокод (выданный автором или полученный в сообществе) либо лицензионный ключ формата ACPRO-XXXX. Никаких платежей не требуется."
-                  : "Enter your community promo code or cryptographic license key (ACPRO-XXXX). Instant activation with zero payment required."
-              }</p>`
-            : ""
-        }
-      `;
-
-      const inputRow = verifyBox.createDiv({ cls: "soft-verify-row" });
-      const txInput = inputRow.createEl("input", {
-        type: "text",
-        placeholder: isPromoView
-          ? isRu
-            ? "Введите промокод или ключ (например, ACPRO-...)"
-            : "Enter Promo Code or VIP Key (e.g. ACPRO-...)"
-          : isRu
-          ? "Вставьте номер счёта @CryptoBot"
-          : "Paste your @CryptoBot invoice number",
-        cls: "verify-tx-input soft-input",
-      });
-
-      const actBtn = inputRow.createEl("button", {
-        text: isPromoView
-          ? isRu
-            ? "Активировать промокод"
-            : "Redeem Code"
-          : isRu
-          ? "Проверить и активировать"
-          : "Verify & Activate Pro",
-        cls: "verify-activate-button soft-btn",
-      });
-
-      const statusMsg = verifyBox.createDiv({ cls: "verify-status-msg" });
-
-      actBtn.onclick = async () => {
-        const val = txInput.value.trim();
-        if (!val || val.length < 4) {
-          statusMsg.setText(t("errorEmpty", this.plugin));
-          statusMsg.style.color = "#DC2626";
-          return;
-        }
-
-        actBtn.disabled = true;
-        actBtn.setText(t("checkingBtn", this.plugin));
-        statusMsg.setText(t("checkingBtn", this.plugin));
-        statusMsg.style.color = "#2563EB";
-
-        const expectedAmount = isPromoView ? 0 : parseFloat(tiers[this.selectedTier] && tiers[this.selectedTier].amount) || 0;
-        const verified = await this.verifyOnChain(val, isPromoView ? "promo" : this.selectedNetwork, expectedAmount);
-        if (verified) {
-          const uniqueLicenseKey = val.trim();
-          const chosenPlan = this.verifiedPlan || tiers[this.selectedTier]?.planKey || "1_year";
-          this.plugin.settings.isPro = true;
-          this.plugin.settings.proTxHash = uniqueLicenseKey;
-          this.plugin.settings.proActivatedAt = Date.now();
-          this.plugin.settings.proPlan = chosenPlan;
-          // Gift keys for friends are issued by the author (promo codes on the server), not minted locally:
-          // a key the plugin can generate is a key anyone can generate.
-          await this.plugin.saveSettings();
-          this.plugin.applyBodyClasses();
-          this.plugin.createFloatingDock();
-          this.triggerProKeyMintingForge(verifyBox, uniqueLicenseKey, []);
-          this.plugin.burstParticles(window.innerWidth / 2, window.innerHeight / 2, 75);
-
-          statusMsg.setText(t("successMsg", this.plugin));
-          statusMsg.style.color = "#16A34A";
-          new Notice(t("successMsg", this.plugin));
-
-          setTimeout(() => this.close(), chosenPlan === "patron_lifetime" ? 3200 : 1850);
-        } else {
-          actBtn.disabled = false;
-          actBtn.setText(
-            isPromoView
-              ? isRu
-                ? "Активировать промокод"
-                : "Redeem Code"
-              : isRu
-              ? "Проверить и активировать"
-              : "Verify & Activate Pro"
-          );
-          statusMsg.setText(t("errorPending", this.plugin));
-          statusMsg.style.color = "#DC2626";
-        }
+    if (s.isPro && !this.plugin.proTestDriveActive) {
+      const tabs = wrap.createDiv({ cls: "acy-tabs" });
+      const pane = wrap.createDiv();
+      const show = (hub) => {
+        this.stopWaiting();
+        a.toggleClass("is-active", hub);
+        b.toggleClass("is-active", !hub);
+        pane.empty();
+        if (hub) this.plugin.renderProFeaturesControlHub(pane);
+        else this.renderCheckout(pane, L);
       };
+      const a = tabs.createEl("button", { text: L("Мои функции Pro", "My Pro features") });
+      const b = tabs.createEl("button", { text: L("Поддержать или ввести ключ", "Support or enter a key") });
+      a.onclick = () => show(true);
+      b.onclick = () => show(false);
+      show(this.activeTab === "hub");
+      return;
+    }
+    this.renderCheckout(wrap, L);
+  }
+
+  renderCheckout(root, L) {
+    const p = this.plugin;
+    const plans = [
+      { id: "silver", plan: "lifetime", amount: "9.99", name: L("Навсегда", "Forever"), per: L("один платёж", "one payment"), note: L("Все будущие обновления Pro", "Every future Pro update") },
+      { id: "bronze", plan: "1_year", amount: "4.99", name: L("На год", "One year"), per: L("в год", "a year"), note: L("Отменить можно в любой момент", "Cancel any time") },
+      { id: "gold", plan: "patron_lifetime", amount: "19.00", name: L("Меценат", "Patron"), per: L("один платёж", "one payment"), note: L("Навсегда и 3 ключа друзьям", "Forever, plus 3 keys for friends") },
+    ];
+    const price = (x) => "$" + (x.amount === "19.00" ? "19" : x.amount);
+    if (!plans.some((x) => x.id === this.selectedTier)) this.selectedTier = "silver";
+    const chosen = () => plans.find((x) => x.id === this.selectedTier);
+
+    root.createEl("h2", { text: "Alchemy Craft Pro" });
+    root.createEl("p", { cls: "acy-lead", text: L("Красота поверх бесплатной части: как выглядит страница и как ощущается письмо.", "The beauty on top of the free part: how the page looks and how writing feels.") });
+    const perks = root.createEl("ul", { cls: "acy-perks" });
+    [
+      L("Пять королевских стилей и шесть видов бумаги", "Five royal styles and six fine papers"),
+      L("Перо у курсора, жар и свет букв", "A quill at the caret, letters that glow and cool"),
+      L("Живая библиотека с 3D-книгами", "A living library with 3D books"),
+      L("Полка закреплённых заметок с группами", "A side shelf with colour groups"),
+      L("Схемы и доски прямо в заметке", "Flowcharts and whiteboards inside a note"),
+      L("Разметка заметки одной кнопкой", "One-click note structure"),
+    ].forEach((x) => perks.createEl("li", { text: x }));
+
+    const row = root.createDiv({ cls: "acy-plans" });
+    row.setAttribute("role", "radiogroup");
+    plans.forEach((x) => {
+      const b = row.createEl("button", { cls: "acy-plan" });
+      b.setAttribute("role", "radio");
+      b.dataset.plan = x.id;
+      b.createSpan({ cls: "acy-plan-n", text: x.name });
+      const pr = b.createSpan({ cls: "acy-plan-p" });
+      pr.createEl("b", { text: price(x) });
+      pr.createSpan({ text: x.per });
+      b.createEl("small", { text: x.note });
+      b.onclick = () => {
+        this.selectedTier = x.id;
+        paint();
+      };
+    });
+
+    const buy = root.createEl("button", { cls: "acy-buy" });
+    const buyText = buy.createSpan();
+    const under = root.createDiv({ cls: "acy-under", text: L("Карта, PayPal, Apple Pay. Откроется страница оплаты Gumroad.", "Card, PayPal, Apple Pay. The Gumroad checkout opens in your browser.") });
+    const alt = root.createDiv({ cls: "acy-alt" });
+    const crypto = alt.createEl("button", { text: L("Оплатить криптой в Telegram", "Pay with crypto in Telegram") });
+    if (!p.settings.isPro) {
+      const tryB = alt.createEl("button", { text: L("Сначала попробовать, 60 секунд", "Try it first, 60 seconds") });
+      tryB.onclick = () => {
+        this.close();
+        p.startProTestDrive60s();
+      };
+    }
+
+    const box = root.createDiv({ cls: "acy-key" });
+    box.createEl("label", { text: L("Уже есть ключ или промокод?", "Already have a key or a promo code?") });
+    const line = box.createDiv({ cls: "acy-key-row" });
+    const input = line.createEl("input", { type: "text", cls: "verify-tx-input", placeholder: L("Вставьте его сюда", "Paste it here") });
+    input.setAttribute("aria-label", L("Ключ или промокод", "Key or promo code"));
+    const act = line.createEl("button", { text: L("Включить Pro", "Turn on Pro") });
+    const status = box.createDiv({ cls: "acy-status" });
+    status.setAttribute("role", "status");
+    const say = (text, kind) => {
+      status.setText(text);
+      status.dataset.kind = kind || "";
+    };
+    const activate = async () => {
+      const val = input.value.trim();
+      if (this.checking) return;
+      if (val.length < 4) return say(L("Вставьте ключ из письма или промокод.", "Paste the key from the email or a promo code."), "bad");
+      this.checking = true;
+      act.disabled = true;
+      say(L("Проверяю…", "Checking…"));
+      try {
+        // the kind of code is read from the code itself, so nobody has to choose it
+        const digits = /^#?(IV)?\d{5,12}$/i.test(val);
+        const ok = await this.verifyOnChain(val, digits ? "cryptobot" : AC_GUMROAD_KEY.test(val) ? "gumroad" : "promo", digits ? parseFloat(chosen().amount) : 0);
+        if (!ok) return say(L("Не получилось подтвердить. Проверьте код и попробуйте ещё раз.", "This could not be confirmed. Check the code and try again."), "bad");
+        Object.assign(p.settings, { isPro: true, proTxHash: val, proActivatedAt: Date.now(), proPlan: this.verifiedPlan || (digits ? chosen().plan : "1_year") });
+        await p.saveSettings();
+        this.stopWaiting();
+        p.applyBodyClasses();
+        p.createFloatingDock();
+        this.playKeyMintingAcousticSound();
+        p.burstParticles(window.innerWidth / 2, window.innerHeight / 2, 75);
+        say(L("Pro включён. Спасибо, что поддержали проект!", "Pro is on. Thank you for supporting the project!"), "good");
+        new Notice(L("Pro включён. Спасибо!", "Pro is on. Thank you!"));
+        setTimeout(() => this.close(), 2200);
+      } catch (e) {
+        console.error(e);
+        say(L("Нет связи. Попробуйте ещё раз.", "No connection. Please try again."), "bad");
+      } finally {
+        this.checking = false;
+        act.disabled = false;
+      }
+    };
+    act.onclick = activate;
+    input.addEventListener("keydown", (e) => e.key === "Enter" && activate());
+
+    buy.onclick = () => {
+      const prod = GUMROAD_PRODUCTS.find((g) => g.plan === chosen().plan);
+      openExternalUrl(prod.url + "?wanted=true");
+      say(L("После оплаты скопируйте ключ из письма и вернитесь сюда: он подставится сам.", "After paying, copy the key from the email and come back here: it fills in by itself."));
+      this.waitForKey(input, activate);
+    };
+    crypto.onclick = async () => {
+      if (this.invoicePending) return;
+      this.invoicePending = true;
+      crypto.disabled = true;
+      say(L("Создаю счёт…", "Creating the invoice…"));
+      try {
+        const x = chosen();
+        const d = await this.cryptoBot({ action: "create_invoice", amount: x.amount, tier: x.id, description: `Alchemy Craft Pro (${x.amount})` });
+        const url = d && (d.pay_url || (d.result && (d.result.bot_invoice_url || d.result.pay_url || d.result.mini_app_invoice_url)));
+        const id = d && (d.invoice_id || (d.result && d.result.invoice_id));
+        if (!d || !d.ok || !url || new URL(url).protocol !== "https:") throw new Error("no invoice");
+        openExternalUrl(url);
+        if (id) {
+          input.value = String(id);
+          say(L("Оплатите счёт в Telegram. Pro включится сам, это окно можно не закрывать.", "Pay the invoice in Telegram. Pro turns on by itself, just keep this window open."));
+          this.waitForInvoice(String(id), activate);
+        }
+      } catch (e) {
+        console.error(e);
+        say(L("Счёт не создался. Попробуйте ещё раз или оплатите картой.", "The invoice was not created. Try again or pay by card."), "bad");
+      } finally {
+        this.invoicePending = false;
+        crypto.disabled = false;
+      }
     };
 
-    const renderView = () => {
-      bodyContainer.empty();
-      bodyContainer.removeClass("artcraft-pro-tab-pane");
-      void bodyContainer.offsetWidth;
-      bodyContainer.addClass("artcraft-pro-tab-pane");
-      tabSupport.toggleClass("is-active", this.activeTab === "support");
-      tabPromo.toggleClass("is-active", this.activeTab === "promo");
-      tabHub.toggleClass("is-active", this.activeTab === "hub");
+    const foot = root.createDiv({ cls: "acy-foot" });
+    const link = (text, url) => (foot.createEl("button", { text }).onclick = () => openExternalUrl(url));
+    link(L("Просто угостить лису кофе", "Just buy the fox a coffee"), "https://elyaz.gumroad.com/l/coffee");
+    link(L("Вопрос автору в Telegram", "Ask the author on Telegram"), "https://t.me/StratAlchemy");
 
-      // TAB 3: INTERACTIVE PRO FEATURES CONTROL HUB
-      if (this.activeTab === "hub") {
-        this.plugin.renderProFeaturesControlHub(bodyContainer);
+    const paint = () => {
+      row.querySelectorAll(".acy-plan").forEach((b) => {
+        const on = b.dataset.plan === this.selectedTier;
+        b.toggleClass("is-active", on);
+        b.setAttribute("aria-checked", String(on));
+      });
+      buyText.setText(L("Купить за ", "Buy for ") + price(chosen()));
+    };
+    paint();
+    if (this.activeTab === "promo") setTimeout(() => input.focus(), 60);
+  }
+
+  // After "Buy" the clipboard is looked at only when the user returns to Obsidian, and only a string
+  // shaped like a Gumroad key is used; anything else is ignored.
+  waitForKey(input, activate) {
+    this.stopWaiting();
+    const tried = new Set();
+    const look = async () => {
+      if (this.checking || input.value.trim()) return;
+      let text = "";
+      try {
+        text = (await navigator.clipboard.readText()).trim();
+      } catch (e) {
         return;
       }
-
-      // TAB 2: DEDICATED ZERO-CLUTTER PROMO CODE & VIP KEY VIEW
-      if (this.activeTab === "promo") {
-        renderVerificationBlock(bodyContainer, true);
-
-        const promoFooter = bodyContainer.createDiv({ cls: "artcraft-soft-support-row" });
-        promoFooter.innerHTML = `
-          <div class="soft-support-left">
-            <span class="svg-inline-icon">${SICRAFT_SVGS.chat}</span>
-            <span>${isRu ? "Хотите получить промокод или оплатить картой напрямую?" : "Need a promo key or direct card link?"}</span>
-            <strong class="pro-tg-author-link" style="cursor: pointer; text-decoration: underline;" title="${isRu ? "Написать в Telegram" : "Contact in Telegram"}">@StratAlchemy</strong>
-          </div>
-          <button class="soft-tg-link-btn" id="pro-promo-tg-btn">
-            <span>${isRu ? "Написать в Telegram" : "Open Telegram"}</span>
-            <span class="svg-inline-icon">${SICRAFT_SVGS.external}</span>
-          </button>
-        `;
-        promoFooter.querySelector("#pro-promo-tg-btn")?.addEventListener("click", () => {
-          openExternalUrl("https://t.me/StratAlchemy");
-        });
-        return;
-      }
-
-      // TAB 1: KO-FI / ZSOLT-INSPIRED 3 CAPPUCCINO TIER CARDS + CLEAN PAYMENT BAR
-      const tierGrid = bodyContainer.createDiv({ cls: "artcraft-ko-tier-grid" });
-      let renderMethodDetail = null;
-      const syncTierSelectionUi = () => {
-        tierGrid.querySelectorAll(".artcraft-ko-tier-card").forEach((c) => {
-          c.toggleClass("is-selected", c.dataset.tierId === this.selectedTier);
-        });
-        if (customRow) {
-          customRow.toggleClass("is-selected", this.selectedTier === "custom");
-          customRow.querySelectorAll(".ko-custom-chip").forEach((ch) => {
-            ch.toggleClass("is-active-chip", this.selectedTier === "custom" && ch.dataset.amount === String(this.customAmount).trim());
-          });
-        }
-        if (typeof renderMethodDetail === "function") {
-          renderMethodDetail(this.selectedNetwork);
-        }
-      };
-
-      Object.values(tiers)
-        .filter((tObj) => tObj.id !== "custom")
-        .forEach((tObj) => {
-          const card = tierGrid.createDiv({
-            cls: "artcraft-ko-tier-card" + (this.selectedTier === tObj.id ? " is-selected" : ""),
-          });
-          card.innerHTML = `
-          ${tObj.badge ? `<div class="ko-tier-popular">${PRO_VERIFIED_BADGE_SVG} <span>${tObj.badge}</span></div>` : ""}
-          <div class="ko-tier-art">${tObj.svg}</div>
-          <div class="ko-tier-name">${tObj.name}</div>
-          <div class="ko-tier-price">${tObj.period}</div>
-          <p class="ko-tier-desc">${tObj.desc}</p>
-        `;
-          card.dataset.tierId = tObj.id;
-          card.onclick = () => {
-            this.selectedTier = tObj.id;
-            this.plugin.playTactileMicroFeedback("tap");
-            syncTierSelectionUi();
-            this.triggerTierPourAnimation(tObj.id);
-          };
-        });
-      this.mountRoasteryInteractiveSteam(tierGrid);
-
-      // Free-form amount row: pay what you want (chips + custom input)
-      const customRow = bodyContainer.createDiv({
-        cls: "artcraft-ko-custom-row" + (this.selectedTier === "custom" ? " is-selected" : ""),
-      });
-      customRow.innerHTML = `
-        <div class="ko-custom-left">
-          <span class="svg-inline-icon">${SICRAFT_SVGS.coffee}</span>
-          <div class="ko-custom-txt">
-            <strong>${isRu ? "Своя сумма" : "Your own amount"}</strong>
-            <small>${isRu ? "Любая сумма от $1 — от всего сердца" : "Any amount from $1 — straight from the heart"}</small>
-          </div>
-        </div>
-        <div class="ko-custom-right">
-          <div class="ko-custom-chips"></div>
-          <label class="ko-custom-input-wrap">
-            <span>$</span>
-            <input type="text" inputmode="decimal" class="ko-custom-input" placeholder="5.00" value="${escHtml(this.customAmount)}" />
-          </label>
-        </div>
-      `;
-      const customInput = customRow.querySelector(".ko-custom-input");
-      const chipsWrap = customRow.querySelector(".ko-custom-chips");
-      ["3", "5", "10", "25"].forEach((v) => {
-        const chip = document.createElement("button");
-        chip.className = "ko-custom-chip" + (this.selectedTier === "custom" && String(this.customAmount).trim() === v ? " is-active-chip" : "");
-        chip.dataset.amount = v;
-        chip.textContent = `$${v}`;
-        chip.onclick = (ev) => {
-          ev.stopPropagation();
-          this.customAmount = v;
-          this.selectedTier = "custom";
-          if (customInput) customInput.value = v;
-          this.plugin.playTactileMicroFeedback("tap");
-          syncCustomTier(); // the invoice and the summary must use the amount on the chip
-          syncTierSelectionUi();
-        };
-        chipsWrap.appendChild(chip);
-      });
-      customInput.addEventListener("focus", () => {
-        if (this.selectedTier !== "custom") {
-          this.selectedTier = "custom";
-          syncCustomTier();
-          syncTierSelectionUi();
-        }
-      });
-      customInput.addEventListener("input", () => {
-        this.customAmount = customInput.value;
-        this.selectedTier = "custom";
-        syncCustomTier();
-        syncTierSelectionUi();
-      });
-      customRow.onclick = () => {
-        if (this.selectedTier !== "custom") customInput.focus();
-      };
-
-      const getActiveTier = () => tiers[this.selectedTier] || tiers.silver;
-
-      // Clean Horizontal Payment Method Pills with Vector SVG Icons
-      const methodsLabel = bodyContainer.createDiv({ cls: "artcraft-soft-section-lbl" });
-      methodsLabel.setText(isRu ? "Способ оплаты:" : "Select Payment Method:");
-
-      const methodPills = bodyContainer.createDiv({ cls: "artcraft-soft-method-pills" });
-      const methods = [
-        { id: "gumroad", icon: SICRAFT_SVGS.globe, label: isRu ? "Карта / PayPal (Gumroad)" : "Card / PayPal (Gumroad)" },
-        { id: "cryptobot", icon: SICRAFT_SVGS.send, label: "@CryptoBot (Telegram)" },
-      ];
-
-      const paymentDetailBox = bodyContainer.createDiv({ cls: "artcraft-soft-pay-detail" });
-
-      renderMethodDetail = (netId) => {
-        this.selectedNetwork = netId;
-        paymentDetailBox.empty();
-        methodPills.querySelectorAll(".artcraft-soft-method-pill").forEach((el) => {
-          el.toggleClass("is-active", el.dataset.net === netId);
-        });
-
-        const activeTierObj = getActiveTier();
-        const curAmount = activeTierObj.amount;
-        const amountValid = parseFloat(curAmount) >= 1;
-
-        if (netId === "gumroad") {
-          paymentDetailBox.innerHTML = `
-            <div class="soft-pay-summary-row">
-              <span class="soft-pay-tier-tag">${escHtml(activeTierObj.name)}</span>
-              <span class="soft-pay-direct-badge">${isRu ? "Карта, Apple Pay, PayPal" : "Card, Apple Pay, PayPal"}</span>
-            </div>
-            <div class="artcraft-pay-cta-row">
-              <button class="artcraft-pay-action-btn is-green" id="pro-open-gumroad">
-                <span>${isRu ? "Купить на Gumroad" : "Buy on Gumroad"}</span>
-                <span class="svg-inline-icon">${SICRAFT_SVGS.external}</span>
-              </button>
-            </div>
-            <div class="soft-pay-muted-hint">${
-              isRu
-                ? "После оплаты Gumroad пришлёт на почту ключ вида XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX. Вставьте его в поле ниже."
-                : "After payment Gumroad emails you a key like XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX. Paste it below."
-            }</div>
-          `;
-          const gBtn = paymentDetailBox.querySelector("#pro-open-gumroad");
-          if (gBtn) {
-            gBtn.onclick = () => {
-              // $4.99 tier -> yearly membership, every other tier -> lifetime product
-              const wantPlan = activeTierObj.planKey === "1_year" ? "1_year" : "lifetime";
-              const prod = GUMROAD_PRODUCTS.find((g) => g.plan === wantPlan) || GUMROAD_PRODUCTS[0];
-              openExternalUrl(prod.url);
-            };
-          }
-          return;
-        }
-
-        if (netId === "cryptobot") {
-          paymentDetailBox.innerHTML = `
-            <div class="soft-pay-summary-row">
-              <span class="soft-pay-tier-tag">${activeTierObj.name} — <strong>$${curAmount} USDT / TON</strong></span>
-              <span class="soft-pay-direct-badge">${isRu ? "В 1 клик через Telegram" : "Instant Telegram Checkout"}</span>
-            </div>
-            <div class="artcraft-pay-cta-row">
-              <button class="artcraft-pay-action-btn is-sapphire" id="pro-create-api-invoice">
-                <span class="svg-inline-icon">${SICRAFT_SVGS.send}</span>
-                <span>${isRu ? `Оплатить $${curAmount} в @CryptoBot` : `Pay $${curAmount} via @CryptoBot`}</span>
-                <span class="svg-inline-icon">${SICRAFT_SVGS.external}</span>
-              </button>
-              <button class="artcraft-pay-action-btn is-soft" id="pro-open-cb-tg">
-                <span class="svg-inline-icon">${SICRAFT_SVGS.chat}</span>
-                <span>${isRu ? "Оплата картой / @StratAlchemy" : "Card Link / @StratAlchemy"}</span>
-                <span class="svg-inline-icon">${SICRAFT_SVGS.external}</span>
-              </button>
-            </div>
-            <div class="soft-pay-muted-hint">${
-              isRu
-                ? "Ссылка откроется в вашем браузере по умолчанию или напрямую в приложении Telegram Desktop."
-                : "Opens directly in your default OS browser or Telegram Desktop app."
-            }</div>
-          `;
-
-          const btnApiCb = paymentDetailBox.querySelector("#pro-create-api-invoice");
-          if (btnApiCb) {
-            btnApiCb.onclick = async () => {
-              const origHtml = btnApiCb.innerHTML;
-              if (!amountValid) {
-                new Notice(isRu ? "Введите сумму от $1 для оплаты через @CryptoBot." : "Enter an amount of $1 or more to pay via @CryptoBot.");
-                return;
-              }
-              if (this.invoicePending) return;
-              this.invoicePending = true;
-              setTimeout(() => (this.invoicePending = false), 15000);
-              btnApiCb.disabled = true;
-              btnApiCb.textContent = isRu ? "Создаём счёт в @CryptoBot..." : "Creating @CryptoBot invoice...";
-              try {
-                const obsidianApi = require("obsidian");
-                const cleanAmount = (parseFloat(curAmount) || 4.99).toFixed(2);
-                const tierName = activeTierObj ? activeTierObj.name : "Pro";
-                const customDesc = `Alchemy Craft — ${tierName} (${cleanAmount})`;
-                const sbKey = "sb_publishable_bmw71GhgQ24MoXaWq4fhSg_WU7YBmlG";
-                const supabaseEndpoint = "https://tsnnckbvxokjmbgfeqdj.supabase.co/functions/v1/cryptobot-pay";
-                const res = await obsidianApi.requestUrl({
-                  url: supabaseEndpoint,
-                  method: "POST",
-                  contentType: "application/json",
-                  headers: {
-                    "Content-Type": "application/json",
-                    "apikey": sbKey,
-                    "Authorization": `Bearer ${sbKey}`,
-                  },
-                  body: JSON.stringify({
-                    action: "create_invoice",
-                    amount: cleanAmount,
-                    tier: activeTierObj ? activeTierObj.id : "silver",
-                    description: customDesc,
-                  }),
-                  throw: false,
-                });
-                const d = res && res.json ? res.json : null;
-                const payUrl = d?.pay_url || d?.result?.bot_invoice_url || d?.result?.pay_url || d?.result?.mini_app_invoice_url;
-                const invId = d?.invoice_id || d?.result?.invoice_id;
-                if (d && d.ok && payUrl) {
-                  if (invId) {
-                    const txField = this.contentEl.querySelector(".verify-tx-input");
-                    if (txField) txField.value = String(invId);
-                  }
-                  new Notice(
-                    isRu
-                      ? `Счёт #${invId || ""} на $${cleanAmount} создан! Переходим в @CryptoBot...`
-                      : `Invoice #${invId || ""} for $${cleanAmount} created! Opening @CryptoBot...`,
-                    5000
-                  );
-                  this.invoicePending = false;
-                  let safePayUrl = false;
-                  try {
-                    safePayUrl = new URL(payUrl).protocol === "https:";
-                  } catch (e) {
-                    safePayUrl = false;
-                  }
-                  if (safePayUrl) openExternalUrl(payUrl);
-                  else new Notice(isRu ? "Сервер вернул некорректную ссылку на оплату." : "The server returned an invalid payment link.");
-                  return;
-                }
-                const errDetail = d && (d.error?.name || d.error || d.message)
-                  ? (typeof d.error === "object" ? JSON.stringify(d.error) : (d.error || d.message))
-                  : (res?.status ? `HTTP ${res.status}` : "Network Error");
-                new Notice(
-                  isRu
-                    ? `Ошибка @CryptoBot: ${errDetail}. Попробуйте ещё раз или свяжитесь с поддержкой.`
-                    : `@CryptoBot error: ${errDetail}. Please try again or contact support.`,
-                  8000
-                );
-              } catch (e) {
-                console.error("CryptoBot API error:", e);
-                new Notice(
-                  isRu
-                    ? "Не удалось связаться с API @CryptoBot. Проверьте интернет-соединение."
-                    : "Can't reach @CryptoBot API. Please check your internet connection.",
-                  8000
-                );
-              } finally {
-                btnApiCb.disabled = false;
-                btnApiCb.innerHTML = origHtml;
-              }
-            };
-          }
-          paymentDetailBox.querySelector("#pro-open-cb-tg")?.addEventListener("click", () => {
-            openExternalUrl("https://t.me/StratAlchemy");
-          });
-          return;
-        }
-
-        // an old saved choice (a direct crypto transfer, no longer offered) opens the card checkout
-        renderMethodDetail("gumroad");
-      };
-
-      methods.forEach((m) => {
-        const pill = methodPills.createEl("button", {
-          cls: "artcraft-soft-method-pill" + (this.selectedNetwork === m.id ? " is-active" : ""),
-        });
-        pill.innerHTML = `<span class="svg-inline-icon">${m.icon}</span><span>${m.label}</span>`;
-        pill.dataset.net = m.id;
-        pill.onclick = () => renderMethodDetail(m.id);
-      });
-
-      renderMethodDetail(this.selectedNetwork);
-      renderVerificationBlock(bodyContainer, false);
-
-      // Soft Footer Link to Telegram (opens in default OS browser)
-      const supportRow = bodyContainer.createDiv({ cls: "artcraft-soft-support-row" });
-      supportRow.innerHTML = `
-        <div class="soft-support-left">
-          <span class="svg-inline-icon">${SICRAFT_SVGS.chat}</span>
-          <span>${isRu ? "Вопросы по оплате или ручная выдача ключа:" : "Questions or instant manual key activation:"}</span>
-          <strong>@StratAlchemy</strong>
-        </div>
-        <button class="soft-tg-link-btn" id="pro-support-open">
-          <span>${isRu ? "Открыть в браузере / Telegram" : "Open in Browser / Telegram"}</span>
-          <span class="svg-inline-icon">${SICRAFT_SVGS.external}</span>
-        </button>
-      `;
-      supportRow.querySelector("#pro-support-open")?.addEventListener("click", () => {
-        openExternalUrl("https://t.me/StratAlchemy");
-      });
+      if (!AC_GUMROAD_KEY.test(text) || tried.has(text) || !input.isConnected) return;
+      tried.add(text);
+      input.value = text;
+      activate();
     };
+    window.addEventListener("focus", look);
+    this._stopWait = () => window.removeEventListener("focus", look);
+  }
 
-    tabSupport.onclick = () => {
-      this.activeTab = "support";
-      renderView();
-    };
-    tabPromo.onclick = () => {
-      this.activeTab = "promo";
-      renderView();
-    };
-    tabHub.onclick = () => {
-      this.activeTab = "hub";
-      renderView();
-    };
+  // asks quietly every five seconds, for fifteen minutes at most
+  waitForInvoice(id, activate) {
+    this.stopWaiting();
+    let left = 180;
+    const t = window.setInterval(async () => {
+      if (--left < 0) return this.stopWaiting();
+      if (this.checking) return;
+      try {
+        const d = await this.cryptoBot({ action: "check_invoice", invoice_id: id });
+        const items = (d && d.result && d.result.items) || [];
+        const paid = (d && d.ok && d.paid) || items.some((x) => String(x.invoice_id) === id && x.status === "paid");
+        if (paid && this._stopWait) {
+          this.stopWaiting();
+          activate();
+        }
+      } catch (e) {}
+    }, 5000);
+    this._stopWait = () => window.clearInterval(t);
+  }
 
-    renderView();
+  stopWaiting() {
+    if (this._stopWait) this._stopWait();
+    this._stopWait = null;
+  }
+
+  async cryptoBot(body) {
+    const key = "sb_publishable_bmw71GhgQ24MoXaWq4fhSg_WU7YBmlG";
+    const res = await require("obsidian").requestUrl({
+      url: "https://tsnnckbvxokjmbgfeqdj.supabase.co/functions/v1/cryptobot-pay",
+      method: "POST",
+      contentType: "application/json",
+      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+      body: JSON.stringify(body),
+      throw: false,
+    });
+    return res && res.json;
   }
 
   // Checks a payment or a code. It returns true only when something was actually verified:
@@ -15429,241 +15101,6 @@ class AlchemyCraftProModal extends Modal {
   // ARGON BRIEF #6: INTERACTIVE CAPPUCCINO STEAM, COFFEE POUR / CRYPTO COIN
   // DROP & HOT-METAL PRO KEY MINTING FORGE
   // =========================================================================
-  mountRoasteryInteractiveSteam(tierGrid) {
-    if (this._roasteryRaf) {
-      cancelAnimationFrame(this._roasteryRaf);
-      this._roasteryRaf = null;
-    }
-    if (!tierGrid) return;
-    tierGrid.style.position = "relative";
-
-    let cv = tierGrid.querySelector(".artcraft-roastery-fx-canvas");
-    if (!cv) {
-      cv = document.createElement("canvas");
-      cv.className = "artcraft-roastery-fx-canvas";
-      cv.width = 640;
-      cv.height = 175;
-      tierGrid.appendChild(cv);
-    }
-    this._roasteryCanvas = cv;
-
-    if (!this._roasteryState) {
-      this._roasteryState = {
-        vx: 0,
-        vy: 0,
-        mx: -999,
-        my: -999,
-        steam: Array.from({ length: 27 }, (_, i) => ({
-          tierIdx: i % 3,
-          xOff: ((i * 7) % 26) - 13,
-          y: 22 + ((i * 13) % 52),
-          r: 3.5 + (i % 4) * 1.8,
-          vy: 0.36 + (i % 3) * 0.14,
-          vx: 0,
-          phase: i * 0.8,
-          alpha: 0.18 + (i % 3) * 0.12,
-        })),
-        drops: [],
-        coins: [],
-        ripples: [],
-      };
-    }
-
-    let lastMx = 0;
-    let lastMy = 0;
-    tierGrid.addEventListener("pointermove", (e) => {
-      const r = cv.getBoundingClientRect();
-      const x = ((e.clientX - r.left) / Math.max(1, r.width)) * cv.width;
-      const y = ((e.clientY - r.top) / Math.max(1, r.height)) * cv.height;
-      const st = this._roasteryState;
-      if (st) {
-        st.vx = Math.max(-18, Math.min(18, x - lastMx));
-        st.vy = Math.max(-18, Math.min(18, y - lastMy));
-        st.mx = x;
-        st.my = y;
-      }
-      lastMx = x;
-      lastMy = y;
-    });
-
-    const stepRoastery = () => {
-      this._roasteryRaf = null;
-      if (!cv.isConnected || document.hidden) return;
-      const gw = tierGrid.clientWidth || 640;
-      const gh = tierGrid.clientHeight || 175;
-      if (Math.abs(cv.width - gw) > 2 || Math.abs(cv.height - gh) > 2) {
-        cv.width = Math.max(1, Math.round(gw));
-        cv.height = Math.max(1, Math.round(gh));
-      }
-      const ctx = cv.getContext("2d");
-      const W = cv.width;
-      const H = cv.height;
-      ctx.clearRect(0, 0, W, H);
-
-      const st = this._roasteryState;
-      st.vx *= 0.9;
-      st.vy *= 0.9;
-      const cards = tierGrid.querySelectorAll(".artcraft-ko-tier-card");
-      const anchors = [];
-      for (let i = 0; i < 3; i++) {
-        const card = cards[i];
-        const art = card && card.querySelector(".ko-tier-art");
-        if (card && art) {
-          anchors.push({
-            cx: card.offsetLeft + card.offsetWidth * 0.5,
-            rimY: card.offsetTop + art.offsetTop + art.offsetHeight * 0.62,
-          });
-        } else {
-          anchors.push({ cx: W * [0.166, 0.5, 0.833][i], rimY: 56 });
-        }
-      }
-      st.anchors = anchors;
-
-      // 1. Procedural Cappuccino & Chemex Steam reacting to cursor wind
-      st.steam.forEach((p) => {
-        p.phase += 0.05;
-        p.y -= p.vy;
-        const anch = anchors[p.tierIdx] || anchors[0];
-        const baseCx = anch.cx + p.xOff;
-        const dx = baseCx + p.vx - st.mx;
-        const dy = (anch.rimY - 52 + p.y) - st.my;
-        const distSq = dx * dx + dy * dy;
-        if (distSq < 3600) {
-          const push = (1 - Math.sqrt(distSq) / 60) * 0.42;
-          p.vx += st.vx * push;
-        }
-        p.vx *= 0.94;
-        if (p.y < 4) {
-          p.y = 48;
-          p.vx = 0;
-        }
-        const prog = 1 - (p.y - 4) / 44;
-        const drawY = Math.max(4, anch.rimY - 50 + p.y);
-        const curX = baseCx + Math.sin(p.phase) * 4.5 + p.vx;
-        const curR = p.r + prog * 6.5;
-        const curA = Math.sin(prog * Math.PI) * (this.selectedTier === ["bronze", "silver", "gold"][p.tierIdx] ? 0.44 : 0.24);
-
-        const g = ctx.createRadialGradient(curX, drawY, 0.5, curX, drawY, curR);
-        g.addColorStop(0, `rgba(196, 148, 102, ${curA.toFixed(3)})`);
-        g.addColorStop(1, "rgba(196, 148, 102, 0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(curX, drawY, curR, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // 2. Coffee Pour Stream & Foam Droplets on Tier Selection
-      for (let i = st.drops.length - 1; i >= 0; i--) {
-        const d = st.drops[i];
-        d.x += d.vx;
-        d.y += d.vy;
-        d.vy += 0.28;
-        d.life++;
-        const rimTarget = d.rimY || 62;
-        if (d.y >= rimTarget || d.life >= d.maxLife) {
-          if (d.y >= rimTarget) {
-            st.ripples.push({ x: d.x, y: rimTarget, r: 2, maxR: 16, alpha: 0.75, color: d.color });
-          }
-          st.drops.splice(i, 1);
-          continue;
-        }
-        ctx.fillStyle = d.color;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 3. Golden Crypto Coin Drop into Cup/Flask
-      for (let i = st.coins.length - 1; i >= 0; i--) {
-        const c = st.coins[i];
-        c.y += c.vy;
-        c.vy += 0.36;
-        c.rot += 0.22;
-        const rimTarget = c.rimY || 60;
-        if (c.y >= rimTarget) {
-          st.ripples.push({ x: c.x, y: rimTarget, r: 3, maxR: 22, alpha: 0.9, color: "#F59E0B" });
-          for (let s = 0; s < 8; s++) {
-            const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
-            st.drops.push({
-              x: c.x,
-              y: rimTarget - 2,
-              rimY: rimTarget + 2,
-              vx: Math.cos(ang) * (1.2 + Math.random() * 2.2),
-              vy: Math.sin(ang) * (1.8 + Math.random() * 2.2),
-              r: 1.8,
-              color: "#FBBF24",
-              life: 0,
-              maxLife: 24,
-            });
-          }
-          st.coins.splice(i, 1);
-          continue;
-        }
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.scale(Math.cos(c.rot), 1);
-        ctx.fillStyle = "#F59E0B";
-        ctx.strokeStyle = "#FEF08A";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 4. Cup Surface Ripples
-      for (let i = st.ripples.length - 1; i >= 0; i--) {
-        const rp = st.ripples[i];
-        rp.r += 0.85;
-        rp.alpha -= 0.045;
-        if (rp.alpha <= 0) {
-          st.ripples.splice(i, 1);
-          continue;
-        }
-        ctx.save();
-        ctx.strokeStyle = rp.color;
-        ctx.globalAlpha = Math.max(0, rp.alpha);
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.35, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      this._roasteryRaf = requestAnimationFrame(stepRoastery);
-    };
-    this._roasteryRaf = requestAnimationFrame(stepRoastery);
-  }
-
-  triggerTierPourAnimation(tierId) {
-    const st = this._roasteryState;
-    const cv = this._roasteryCanvas;
-    if (!st || !cv) return;
-    const idx = tierId === "bronze" ? 0 : tierId === "silver" ? 1 : 2;
-    const anch = (st.anchors && st.anchors[idx]) || { cx: cv.width * [0.166, 0.5, 0.833][idx], rimY: 60 };
-    const cx = anch.cx;
-    const rimY = anch.rimY;
-    const startY = Math.max(4, rimY - 52);
-
-    // Pour warm espresso & crema droplets
-    for (let i = 0; i < 18; i++) {
-      st.drops.push({
-        x: cx + (Math.random() - 0.5) * 6,
-        y: startY + i * 1.5,
-        rimY: rimY + 2,
-        vx: (Math.random() - 0.5) * 0.6,
-        vy: 1.5 + Math.random() * 1.6,
-        r: i % 3 === 0 ? 2.4 : 1.9,
-        color: i % 3 === 0 ? "#FDE68A" : "#A45A2A",
-        life: 0,
-        maxLife: 36,
-      });
-    }
-    // Drop a spinning golden alchemical coin
-    st.coins.push({ x: cx, y: Math.max(4, startY), rimY, vy: 1.4, rot: 0 });
-  }
-
   playKeyMintingAcousticSound() {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -15703,42 +15140,8 @@ class AlchemyCraftProModal extends Modal {
     } catch (e) {}
   }
 
-  triggerProKeyMintingForge(verifyBox, mintedKey, giftKeys) {
-    this.playKeyMintingAcousticSound();
-    if (!verifyBox) return;
-    verifyBox.classList.add("is-minting-gold");
-    const isRu = (this.plugin.settings.uiLanguage || "en") === "ru";
-
-    const stampOverlay = document.createElement("div");
-    stampOverlay.className = "artcraft-minted-key-seal";
-    const giftHtml =
-      Array.isArray(giftKeys) && giftKeys.length > 0
-        ? `<div class="minted-gift-keys">${isRu ? "Ваши 3 подарочных ключа для друзей:" : "Your 3 Patron Gift Keys for friends:"} <code>${giftKeys.join("</code> · <code>")}</code></div>`
-        : "";
-    stampOverlay.innerHTML = `
-      <div class="minted-seal-badge">★ ${isRu ? "ВЫЧЕКАНЕНО В ЗОЛОТЕ АЛХИМИКА" : "MINTED IN ALCHEMICAL GOLD"} ★</div>
-      <div class="minted-seal-code">${escHtml(mintedKey)}</div>
-      ${giftHtml}
-    `;
-    verifyBox.appendChild(stampOverlay);
-
-    if (stampOverlay.animate) {
-      stampOverlay.animate(
-        [
-          { opacity: 0, transform: "scale(1.65) rotate(-6deg)", filter: "brightness(2.2) blur(4px)" },
-          { opacity: 1, transform: "scale(0.95) rotate(1deg)", filter: "brightness(1.3) blur(0px)", offset: 0.45 },
-          { opacity: 1, transform: "scale(1) rotate(0deg)", filter: "brightness(1) blur(0px)" }
-        ],
-        { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" }
-      );
-    }
-  }
-
   onClose() {
-    if (this._roasteryRaf) {
-      cancelAnimationFrame(this._roasteryRaf);
-      this._roasteryRaf = null;
-    }
+    this.stopWaiting();
     if (this.plugin.activeProModal === this) {
       this.plugin.activeProModal = null;
     }
@@ -31688,7 +31091,7 @@ class AcBeam {
   draw() {
     const c = this.ctx;
     c.clearRect(0, 0, this.W, this.H);
-    const dark = acDark();
+    const dark = (this.dark || acDark());
     const st = acCaretStyle();
     const en = Math.min(1, this.energy);
     this.t++;
@@ -38240,11 +37643,13 @@ function acGlowType(input, phrases) {
   if (!host) return;
   input._acGlow = true;
   if (getComputedStyle(host).position === "static") host.style.position = "relative";
-  const ov = host.createDiv({ cls: "ac-gt" + (input.tagName === "TEXTAREA" ? " is-area" : "") });
+  input.addClass("ac-lit");
+  const ov = host.createDiv({ cls: "ac-gt is-lit" + (input.tagName === "TEXTAREA" ? " is-area" : "") });
   const typed = ov.createSpan({ cls: "ac-gt-typed" });
   const caret = ov.createSpan({ cls: "ac-gt-caret" });
   const ghost = ov.createSpan({ cls: "ac-gt-ghost" });
   const beam = new AcBeam(caret, false);
+  beam.dark = true; // the field is a dark screen in any theme
   const ph = input.getAttribute("placeholder") || "";
   input.setAttribute("placeholder", "");
   const fit = () => {
@@ -39047,7 +38452,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   pgNeedPro(what) {
     if (this.pgPro()) return false;
     const ru = (this.settings.uiLanguage || "en") === "ru";
-    new Notice(ru ? `«${what}» входит в Pro. Можно попробовать в тест-драйве Pro.` : `"${what}" is part of Pro. You can try it in the Pro test drive.`);
+    new Notice(ru ? `«${what}» входит в Pro. Можно сначала попробовать, 60 секунд.` : `"${what}" is part of Pro. You can try it first, for 60 seconds.`);
     try {
       new AlchemyCraftProModal(this.app, this).open();
     } catch (e) {}
@@ -41220,8 +40625,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
 
 const AC_I18N_DICT = {"zh":{" and a key ":" 和一个密钥 "," — board":" — 看板","$19 • Patron + 3 Keys":"$19 • 赞助者 + 3 个密钥","$4.99 • 1 Year Pass":"$4.99 • 一年通行证","$9.99 • Lifetime Pass":"$9.99 • 终身通行证","+ Add":"+ 添加","+ Attach 5-Nutrient Bookmark":"+ 附加五要素书签","01 // Archival Initiate":"01 // 档案入门者","Craft Ink Seismograph":"手作墨迹地震仪","Craft Seismograph":"手作地震仪","01 · Key points":"01 · 要点","Harmonic Wave":"谐波","Quantum Matrix":"量子矩阵","02 // Swiss Craft Architect":"02 // 瑞士工艺建筑师","02 · Figures and dates":"02 · 数字与日期","Craft Risograph Stamps":"手作孔版印章","03 // Dual-Cognition Alchemist":"03 // 双重认知炼金师","Risograph Bars":"孔版条纹","03 · Structure and tasks":"03 · 结构与任务","Botanical Ink Ribbon":"植物墨迹丝带","Silk Ribbon":"丝带","04 // Sovereign Proof-of-Work Monolith":"04 // 主权工作量证明巨石","Origami":"折纸","Origami Topography":"折纸地形","Harmonic Strings":"和声弦","Strings":"琴弦","Aurora":"极光","Ember Fountain":"余烬喷泉","Neon Mirror":"霓虹镜像","1. Human Executive Brief":"1. 人类执行摘要","Spectrogram":"频谱图","1080px (Studio Wide)":"1080px（工作室宽幅）","1220px (Expanded Desk)":"1220px（扩展桌面）","15 min — Long Break":"15 min — 长休息","15 min — Sprint Focus":"15 min — 冲刺专注","2-Page Side-by-Side":"双页并排","2. AI Agent Capsule (llms.txt / MCP)":"2. AI 智能体胶囊（llms.txt / MCP）","25 min — Standard Pomodoro":"25 min — 标准番茄钟","3. Similar notes":"3. 相似笔记","3D Mind-Palace with depth halos":"带景深光晕的 3D 记忆宫殿","4. Vector SVG Ex-Libris Seals":"4. 矢量 SVG 藏书印章","40Hz Gamma • Strings • 2700K • 60m":"40Hz Gamma • 琴弦 • 2700K • 60m","45 min — Deep Work":"45 min — 深度工作","6 CRAFT EQUALIZER VISUAL STYLES":"6 种手作均衡器视觉样式","60 min — Flow State":"60 min — 心流状态","760px (Classic Book)":"760px（经典书本）","90 min — Ultradian Rhythm":"90 min — 超昼夜节律","90-Minute Deep Work Sprint":"90 分钟深度工作冲刺",": off":"：关",": on":"：开","A flowchart right in the note":"笔记中的流程图","A folder…":"一个文件夹…","A line you once highlighted":"你曾经高亮的一句话","A number, e.g. 3. 0 means no limit":"一个数字，例如 3。0 表示不限制","A picture from the vault…":"库中的一张图片…","A quote reads like a note in the margin.":"引文读起来像页边的批注。","A section":"一个章节","A whiteboard right in the note":"笔记中的白板","ACTIVITY":"活动","AI TOKEN SAVINGS":"AI 令牌节省","APPROVED":"已批准","AUDIENCE & PAIN":"受众与痛点","Achievements":"成就","Action":"操作","Active":"进行中","Add":"添加","Add Task":"添加任务","Add a card":"添加卡片","Add a label":"添加标签","Add a list":"添加列表","Add a note":"添加笔记","Advance":"推进","Alchemical Constellation: hub bridges":"炼金星座：枢纽桥接","Alchemist Coffee Roastery":"炼金师咖啡烘焙坊","Algorithm":"算法","Algorithm name":"算法名称","Algorithms":"算法","All":"全部","All steps":"所有步骤","Amber":"琥珀","Ambient Audio":"环境音频","Ambient Soundscape":"环境音景","Ambient: Off":"环境音：关","Amethyst":"紫水晶","Anchor in Bitcoin":"锚定到 Bitcoin","Anchor in Bitcoin (OpenTimestamps)":"锚定到 Bitcoin（OpenTimestamps）","Another colour":"其他颜色","Another one":"再来一个","Answer":"回答","Answers and where they lead":"回答及其去向","Apply":"应用","Archive":"归档","Archive done cards":"归档已完成的卡片","Arrow label":"箭头标签","As one note / PDF":"合并为一篇笔记 / PDF","Audience":"受众","Audio input":"音频输入","Audio input / loopback:":"音频输入 / 回环：","Audio muted":"音频已静音","Audio: Paused ⏸":"音频：已暂停 ⏸","Author":"作者","Auto (desktop audio, then mic)":"自动（先桌面音频，后麦克风）","Auto-Fade Audio on Break":"休息时自动淡出音频","BACKGROUND SOUNDSCAPES":"背景音景","BACKLOG":"待办池","Back":"返回","Background":"背景","Background ambient sound for focus.":"专注用的背景环境音。","Background behind the cards":"卡片后面的背景","Background: dots":"背景：点阵","Background: none":"背景：无","Background: paper":"背景：纸张","Backlog":"待办池","Band":"频段","Beam Size & Thickness":"光束大小与粗细","Beam · 14px":"光束 · 14px","Bionic Reading Word Anchors":"仿生阅读词锚","Bionic Word-Root Anchors":"仿生词根锚点","Bitcoin seals":"Bitcoin 印章","Blur":"模糊","Board":"看板","Board background":"看板背景","Board name":"看板名称","Bold the leading terms":"加粗开头词语","Bold · 10px":"粗 · 10px","Book Folio & Page Spread":"书本对开与跨页","Book Folio Mode Enabled":"书本对开模式已启用","Book Nutrient Digest & Planner":"书籍要点摘要与计划","Book Page":"书页","Book Page Folio Mode":"书页对开模式","Book Page Width":"书页宽度","Book title":"书名","Bookshelf":"书架","Bottom":"底部","Break":"休息","Bring back the hidden panel":"找回隐藏的面板","Bring to front":"置于顶层","Brush Mode":"画笔模式","Buy on Gumroad":"在 Gumroad 购买","By status":"按状态","CANVAS WIDTH":"画布宽度","CORE OFFER":"核心价值","CUSTOM MUSIC PLAYER & MASTER VOLUME":"自定义音乐播放器与主音量","Cancel":"取消","Canvas":"白板","Card":"卡片","Card / PayPal (Gumroad)":"银行卡 / PayPal（Gumroad）","Card Link / @StratAlchemy":"卡片链接 / @StratAlchemy","Card limit":"卡片上限","Card limit: ":"卡片上限：","Card, Apple Pay, PayPal":"银行卡、Apple Pay、PayPal","Cards":"卡片","Caret trail":"光标拖尾","Change the colour":"更改颜色","Chapter ":"章节 ","Chart direction":"图表方向","Choose Cappuccino Tier":"选择卡布奇诺档","Choose IDE Color Palette":"选择 IDE 配色","Classics Bookshelf":"经典书架","Clear":"清除","Clear All":"全部清除","Clear the date":"清除日期","Click to open":"点击打开","Close":"关闭","Close 1.9×":"近 1.9×","Closed: ":"已关闭：","Colour":"颜色","Comet":"彗星","Comet Trail Length":"彗星拖尾长度","Community & Contact":"社区与联系","Companion in the corner":"角落里的伙伴","Compression:":"压缩：","Connector (L)":"连接线 (L)","Constellation auto-tour":"星座自动巡览","Contact in Telegram":"在 Telegram 联系","Contents":"目录","Copied!":"已复制！","Copy":"复制","Copy AI Semantic Capsule to Clipboard":"复制 AI 语义胶囊到剪贴板","Copy image":"复制图片","Core Offer":"核心价值","Could not access the microphone.":"无法访问麦克风。","Could not connect system audio.":"无法连接系统音频。","Could not copy: ":"无法复制：","Could not download: ":"无法下载：","Could not find this task in the file":"在文件中找不到此任务","Could not save the drawing":"无法保存绘图","Cover":"封面","Cover…":"封面…","Creamy POM":"奶油 POM","Create a label":"创建标签","Creating @CryptoBot invoice...":"正在创建 @CryptoBot 账单...","Creators and researchers":"创作者与研究者","Creators, researchers, and thinkers...":"创作者、研究者和思考者...","Crimson":"深红","Current Focus":"当前专注","Custom Duration (1–360 min)...":"自定义时长（1–360 min）...","Custom...":"自定义...","Cyan":"青色","Dark page":"深色页面","Dark page: off":"深色页面：关","Dark page: on":"深色页面：开","Decorated Heading Cards":"装饰标题卡片","Deep PBT Thock":"低沉 PBT 敲击声","Deep dark mode for night reading.":"适合夜间阅读的深色模式。","Defeated this week":"本周击败","Delete":"删除","Delete note":"删除笔记","Delete sticker":"删除贴纸","Delete template: ":"删除模板：","Delete the list":"删除列表","Delete the step":"删除步骤","Delete this background":"删除此背景","Description":"描述","Details, links, thoughts…":"详情、链接、想法…","Direct, concise, structural tone...":"直接、简洁、有结构的语气...","Direct, structural, concise":"直接、有结构、简洁","Dock back beside the note":"停靠回笔记旁边","Doing":"进行中","Done":"已完成","Done. Start again":"完成。重新开始","Double Cappuccino & Chemex":"双份卡布奇诺与 Chemex","Download":"下载","Draw":"绘制","Draw & Marker Studio":"绘图与马克笔工作室","Draw something first":"请先画点什么","Drawing":"绘图","Drawing inserted":"已插入绘图","Drop a card here or add one above":"将卡片拖到这里或在上方添加","Due":"截止","Due soon":"即将到期","Due: in a week":"截止：一周内","Due: today":"截止：今天","Due: tomorrow":"截止：明天","Duplicate (Ctrl+D)":"创建副本 (Ctrl+D)","Dust when text lands: on · Pro":"文字落下时的尘埃：开 · Pro","Edit":"编辑","Edit note":"编辑笔记","Edit sticker":"编辑贴纸","Edit the headings if you like:":"如有需要可编辑标题：","Editorial Air & Spacing":"排版留白与间距","Emerald":"翡翠","Empty":"空","Empty your head":"清空大脑","Enter to save":"按 Enter 保存","Enumerations → lists":"枚举 → 列表","Equalizer Style":"均衡器样式","Equalizer Visualizer":"均衡器可视化","Equalizer is off":"均衡器已关闭","Equalizer. Click: next effect":"均衡器。点击：下一个效果","Estimated reading time (~200 wpm)":"预计阅读时间（~200 字/分钟）","Ex-Libris Book Card exported as PNG!":"藏书卡已导出为 PNG！","Ex-Libris Corner Stamp":"藏书角章","Export Ex-Libris PNG":"导出藏书票 PNG","Export Graph as PNG":"导出图谱为 PNG","Extracted Numbers, Dates & KPIs":"提取的数字、日期与 KPI","FAVORITE BLEND • PRO":"最爱拼配 • PRO","Familiar manifestation selected!":"已选择伙伴形象！","Find a card…":"查找卡片…","Find or create a label…":"查找或创建标签…","Fine · 4px":"细 · 4px","Finished ✓":"已完成 ✓","First achievement ahead":"第一个成就就在前方","First step":"第一步","Fit everything":"适应全部内容","Floating Dock Position":"浮动面板位置","Flow":"心流","Flow: off":"心流：关","Flow: on":"心流：开","Flow: reading mode":"心流：阅读模式","Flowchart here":"在此插入流程图","Flowchart into the note · Pro":"将流程图插入笔记 · Pro","Focus":"专注","Focus Radar sweep":"专注雷达扫描","Focus timer: start / pause":"专注计时器：开始 / 暂停","Fold / unfold":"折叠 / 展开","Folder board":"文件夹看板","Folders":"文件夹","For example: After a quarrel":"例如：争吵之后","For example: December":"例如：十二月","For example: Launch ideas":"例如：发布创意","Fork":"分支","Format":"格式","Fox":"狐狸","Fox phrases off":"狐狸台词：关","Fox phrases on":"狐狸台词：开","Frame":"框架","Frame (F)":"框架 (F)","From a template":"从模板","Full":"完整","Full (Full Sheet)":"完整（整页）","Full screen":"全屏","Gathering your goals and cards…":"正在收集你的目标和卡片…","General note":"一般笔记","Gentle 1.5×":"轻柔 1.5×","Go to the step":"转到该步骤","Goals":"目标","Goals and vision":"目标与愿景","Graph Focus Filter":"图谱专注筛选","Graph Tour ended.":"图谱巡览已结束。","Graph coloring mode updated!":"图谱着色模式已更新！","Hand (H)":"抓手 (H)","Harmonic hub resonance":"和谐枢纽共振","Has a description":"有描述","Heading":"标题","Hedgehog":"刺猬","Hi! I'm Kitsu 🦊":"嗨！我是 Kitsu 🦊","Hide Bitcoin seals":"隐藏 Bitcoin 印章","Hide done":"隐藏已完成","Hide this background":"隐藏此背景","High":"高","High-Signal Executive Thesis Anchors":"高信号执行论点锚点","Highlight bar: off":"高亮条：关","Highlight bar: on":"高亮条：开","How notes look":"笔记外观","How should Alchemy Craft feel?":"你希望 Alchemy Craft 给你怎样的感觉？","IN PROGRESS":"进行中","IN REVIEW":"审核中","Idle":"空闲","If no":"如果否","If yes":"如果是","Image copied, paste it anywhere":"图片已复制，可粘贴到任意位置","In Bitcoin ✓":"已入 Bitcoin ✓","In Progress":"进行中","In the margin":"在页边","In the note ↗":"在笔记中 ↗","Ink":"墨水","Ink Color":"墨水颜色","Insert into the note":"插入到笔记","Instant Telegram Checkout":"Telegram 即时结账","Journal":"日记","Keep everything as it is":"保持原样","Key Metrics & Numbers":"关键指标与数字","Key Sentence Marker":"关键句标记","Key Vault Insights":"库的关键洞察","LEVEL":"等级","Label":"标签","Labels":"标签","Labels…":"标签…","Lamp: a soft light where you read":"台灯：阅读处的一束柔光","Language for menus and dock controls.":"菜单与面板控件的语言。","Laser Beam Color":"激光颜色","Laser Pointer Studio":"激光笔工作室","Lavender":"薰衣草","Let go":"放下","Life as a game · Obsidian":"人生如游戏 · Obsidian","Lifetime License":"终身许可","Light blade: off":"光剑：关","Light blade: on":"光剑：开","Lights off while typing":"打字时关灯","Lights off while typing: on":"打字时关灯：开","Lime":"青柠","Link":"链接","Link to…":"链接到…","Linked [[...]]":"已链接 [[...]]","Links of the open note":"当前笔记的链接","List deleted":"列表已删除","List name… Enter":"列表名称… Enter","Listen":"朗读","Listening":"正在聆听","Lists":"列表","Load Track...":"加载曲目...","Looking for charts in your notes…":"正在你的笔记中查找图表…","Luminous caret":"发光光标","Luminous caret: on":"发光光标：开","MAIN TOPIC PILLAR":"主要主题支柱","MINTED IN ALCHEMICAL GOLD":"以炼金之金铸造","Main things for next week":"下周的主要事项","Make a book":"制作一本书","Make a book from notes":"用笔记制作一本书","Make it and shelve it":"制作并上架","Margin note":"页边批注","Mark as done":"标记为已完成","Mark as not done":"标记为未完成","Mastery of Human × AI Semantic Capsules":"精通人类 × AI 语义胶囊","Mechanical keystroke sound while typing.":"打字时的机械键盘音。","Med":"中","Medium":"中等","Medium · 6px":"中 · 6px","Microphone":"麦克风","Microphone / Stereo Mix":"麦克风 / 立体声混音","Midnight Craft Dark Mode":"午夜手作深色模式","Mindful Check-In":"正念签到","Minimize / Expand Graph Studio":"最小化 / 展开图谱工作室","Mission":"使命","Month":"月","More backgrounds · download on click":"更多背景 · 点击下载","More: laser pointer, drawing, zen":"更多：激光笔、绘图、禅模式","More: theme, zen, laser and drawing":"更多：主题、禅模式、激光与绘图","More: theme, zen, laser, draw, eraser":"更多：主题、禅模式、激光、绘图、橡皮擦","Morning Cappuccino":"早晨卡布奇诺","Move left":"左移","My books":"我的书","My month":"我的月度","My wallpaper":"我的壁纸","My week":"我的一周","NOTE STYLE":"笔记样式","Need a promo key or direct card link?":"需要促销密钥或直接银行卡链接？","New algorithm":"新算法","New board note":"新建看板笔记","New board with lists":"新建带列表的看板","New note in the folder… Enter":"在文件夹中新建笔记… Enter","New step":"新步骤","New task… Enter":"新任务… Enter","New whiteboard":"新建白板","Next":"下一个","Next one: ":"下一个：","Next paragraph":"下一段","Next step":"下一步","Next →":"下一步 →","Night":"夜间","Night Roastery 40Hz":"夜间烘焙坊 40Hz","No":"否","No H1–H4 headings yet":"尚无 H1–H4 标题","No cover":"无封面","No headings in this note.":"此笔记中没有标题。","No invisible characters found.":"未发现不可见字符。","No judging, just notice":"不评判，只是觉察","No labels yet. Type a name above.":"还没有标签。在上方输入名称。","No list":"无列表","Node Color Mode":"节点着色模式","Normal":"正常","Not now":"暂不","Note":"笔记","Note Execution Flow Funnel":"笔记执行流程漏斗","Note elements":"笔记元素","Note is stamped":"笔记已盖章","Note map":"笔记地图","Note structured. ":"笔记已结构化。 ","Note style":"笔记样式","Note style: ":"笔记样式：","Note summary":"笔记摘要","Notes":"笔记","Numbers":"数字","Off":"关","On":"开","One per line: they become tasks":"每行一个：它们会成为任务","One sheet":"单页","Open Classics Shelf":"打开经典书架","Open Interactive Tour":"打开交互式导览","Open Telegram":"打开 Telegram","Open a .canvas file":"打开一个 .canvas 文件","Open a note":"打开一篇笔记","Open a note first":"请先打开一篇笔记","Open a note first.":"请先打开一篇笔记。","Open a note in editing mode first.":"请先在编辑模式下打开一篇笔记。","Open a note to draw in it":"打开一篇笔记以在其中绘图","Open a note to listen to it.":"打开一篇笔记以朗读。","Open a note with tasks":"打开一篇包含任务的笔记","Open full Sonic Studio":"打开完整的声音工作室","Open in Browser / Telegram":"在浏览器 / Telegram 中打开","Open note":"打开笔记","Open the board":"打开看板","Open the card":"打开卡片","Open the dock":"打开面板","Open the note":"打开笔记","Open the note the task should go into.":"打开任务要放入的笔记。","Open tour":"打开导览","OpenTimestamps could not be reached.":"无法连接 OpenTimestamps。","Opening":"开头","Other voices":"其他声音","Overdue":"已逾期","Owl":"猫头鹰","PAGE LAYERS":"页面图层","PAGE THEME":"页面主题","PAPER":"纸张","PC Audio":"电脑音频","PC Audio Loopback":"电脑音频回环","PC Sync":"电脑同步","PC audio":"电脑音频","PRO ACTIVE":"PRO 已激活","PRO FEATURES CONTROL HUB":"PRO 功能控制中心","PRO STUDIO ACTIVE":"PRO 工作室已激活","Page":"页面","Paper":"纸张","Paper Whisper":"纸语","Paste your @CryptoBot invoice number":"粘贴你的 @CryptoBot 账单编号","Path":"路径","Path: goals and the week":"路径：目标与本周","Pause":"暂停","Pause / resume (space)":"暂停 / 继续（空格）","Paused":"已暂停","Pay what you want":"随心付","Pen (P)":"钢笔 (P)","Photon pulses along links":"沿链接的光子脉冲","Pick the chapters and type a title":"选择章节并输入标题","Picture (I)":"图片 (I)","Plugin sounds":"插件音效","Point:":"要点：","Previous paragraph":"上一段","Pro Test-Drive (60s)":"Pro 试用（60s）","Pull to another card: red thread":"拖到另一张卡片：红线","Quest Journal":"任务日志","Question":"问题","Question?":"问题？","Quick off: Middle-click or Esc":"快速关闭：鼠标中键或 Esc","Quick sketch (at the cursor)":"快速草图（在光标处）","Quote card":"引文卡片","READING & FOCUS STUDIO":"阅读与专注工作室","Radar":"雷达","Rainy Chemex":"雨中 Chemex","Read aloud voice":"朗读语音","Read to the end ✓":"已读到结尾 ✓","Reading Ruler Beam":"阅读标尺光束","Reading Time & Tasks":"阅读时间与任务","Reading Time & Word Count":"阅读时间与字数","Ready":"就绪","Ready-made sets":"现成套装","Really delete?":"确定删除？","Redeem Code":"兑换码","Redeem Promo / VIP Key":"兑换促销 / VIP 密钥","Redo (Ctrl+Y)":"重做 (Ctrl+Y)","Refresh":"刷新","Related Note Cards Footer":"相关笔记卡片页脚","Related Notes on Threads":"相关笔记线索","Remove Stamp from Note":"从笔记中移除印章","Remove highlight":"移除高亮","Remove the cover":"移除封面","Rename":"重命名","Repeat":"重复","Reset timer":"重置计时器","Resonance":"共振","Rest & Break":"休息与放松","Review":"回顾","Review the week · +50 XP":"回顾本周 · +50 XP","Right":"右","Right Side":"右侧","Rose":"玫瑰","SECTIONS":"章节","SHEET EDGE":"纸张边缘","STANDARD":"标准","STRUCTURE":"结构","Sapphire":"蓝宝石","Save":"保存","Save as a template":"保存为模板","Save the review":"保存回顾","Save to vault":"保存到库","Saved: ":"已保存：","Saving…":"正在保存…","Scope":"范围","Section headings":"章节标题","Select (V)":"选择 (V)","Select Payment Method:":"选择支付方式：","Select a phrase for the card":"为卡片选择一句话","Select within one block":"在一个块内选择","Select within one paragraph":"在一个段落内选择","Sending…":"正在发送…","Sent to OpenTimestamps.":"已发送到 OpenTimestamps。","Sentence Focus & Steps":"句子专注与步骤","Set a card limit":"设置卡片上限","Shake the jar":"摇一摇罐子","Shake to turn off: ":"摇动以关闭：","Shape (S)":"形状 (S)","Share my week":"分享我的一周","Shared concepts:":"共同概念：","Sheet on a desk: off":"桌上的纸张：关","Sheet on a desk: on":"桌上的纸张：开","Ship tactile editorial cards":"制作有质感的排版卡片","Shipped":"已交付","Short":"短","Show hidden (":"显示隐藏项 (","Show in the note":"在笔记中显示","Show me around":"带我看看","Show the archive in the note":"在笔记中显示归档","Side panels: off":"侧边栏：关","Side panels: on":"侧边栏：开","Sieve":"筛子","Sift":"筛选","Sifted":"已筛选","Silent Velvet":"静谧丝绒","Similar notes (computed on this device)":"相似笔记（在本设备上计算）","Similar vocabulary":"相似词汇","Size, style, width and paper of the note":"笔记的字号、样式、宽度与纸张","Sketch here":"在此画草图","Skip (Esc)":"跳过 (Esc)","Sky":"天蓝","Small things count too":"小事也算数","Smooth Yellow":"柔和黄","Soft":"柔和","Soft Rain • Matrix • Ruler • 45m":"细雨 • 矩阵 • 标尺 • 45m","Sonic & Equalizer":"声音与均衡器","Sonic Studio":"声音工作室","Soon":"即将","Sound: play / pause":"声音：播放 / 暂停","Speed":"速度","Split long paragraphs":"拆分长段落","Spotlight Paragraph Dimmer":"聚光段落暗化","Sprint Duration":"冲刺时长","Stamp":"印章","Stamp Ex-Libris Badge into Note":"将藏书徽章盖入笔记","Stamp in upper right corner":"在右上角盖章","Stamp note as APPROVED with today's date":"以今天的日期将笔记盖章为已批准","Star Map":"星图","Start":"开始","Start / result":"开始 / 结果","Start: what happened?":"开始：发生了什么？","Step":"步骤","Step ":"步骤 ","Steps":"步骤","Sticky (N)":"便签 (N)","Stop":"停止","Stop (Esc)":"停止 (Esc)","Stop All":"全部停止","Stop PC":"停止电脑音频","Stop walking":"停止漫游","Stopwatch":"秒表","Stopwatch (Count Up: 00:00+)":"秒表（正计时：00:00+）","Stroke Thickness":"笔画粗细","Strong":"强","Structure this note":"结构化此笔记","Sub-tasks":"子任务","Summary":"摘要","Summary ready: ":"摘要已就绪：","Support / License Key":"支持 / 许可密钥","Swiss Craft Grid":"瑞士手作网格","Sync PC Desktop Audio (WASAPI)":"同步电脑桌面音频（WASAPI）","Task board":"任务看板","Task completion progress":"任务完成进度","Task state":"任务状态","Tasks:":"任务：","Template saved: ":"模板已保存：","Test Flask Magic":"试试烧瓶魔法","Text (T)":"文本 (T)","Text reads easily and calmly.":"文字读起来轻松平静。","Text size":"文字大小","Text style":"文字样式","Text width":"文字宽度","Text with a ":"文本带有 ","The Pro test drive is already running.":"Pro 试用已在运行中。","The Sieve":"筛子","The cursor is not on a task":"光标不在任务上","The fox's light blade":"狐狸的光剑","The list is full":"列表已满","The open note's folder":"当前笔记所在文件夹","The week in review":"本周回顾","Then…":"然后…","Thesis 01":"论点 01","Thesis 02":"论点 02","Thesis 03":"论点 03","This note has no Mermaid flowchart":"此笔记中没有 Mermaid 流程图","This note has no highlights yet.":"此笔记还没有高亮。","This week's review is saved":"本周回顾已保存","Thought ":"想法 ","Thought of the day":"每日一念","Three main things for next week":"下周的三件主要事项","Time Capsule Seal":"时间胶囊封印","To do":"待办","To the board":"到看板","Today":"今天","Today's quests":"今日任务","Tools":"工具","Tour":"导览","Transform notes into editorial craft":"将笔记变成精致排版","Tuck everything into the corner with me":"和我一起把一切收进角落","Turn Off":"关闭","Turn On":"开启","Turn on":"开启","Typing zoom":"打字缩放","Undo":"撤销","Undo (Ctrl+Z)":"撤销 (Ctrl+Z)","Unlinked Discovery":"未链接的发现","Unlock Pro Forever ($9.99)":"永久解锁 Pro（$9.99）","Upgrade Available":"有可用升级","Use for all boards without their own":"用于所有未单独设置的看板","VOICE & STYLE":"语气与风格","Verify & Activate Pro":"验证并激活 Pro","Very close 2.4×":"非常近 2.4×","View":"视图","Voice & Style":"语气与风格","Volume:":"音量：","Walk":"漫游","Walk through":"逐步浏览","Warm Cappuccino":"温暖卡布奇诺","Warm Walnut":"温暖胡桃木","Warm desk":"温暖书桌","Waveform visualization style.":"波形可视化样式。","Website":"网站","Week ":"周 ","Week card":"周卡片","Week review ":"周回顾 ","Weekly boss defeated":"本周 Boss 已击败","What got in the way":"遇到的阻碍","What got in the way or drained you?":"有什么阻碍了你或消耗了你？","What needs doing? Enter adds it":"需要做什么？按 Enter 添加","What went well":"进展顺利的事","What went well this week?":"本周有什么顺利的事？","Where do the chapters come from?":"章节来自哪里？","While you write":"写作时","Whiteboard here":"在此插入白板","Whiteboard into the note · Pro":"将白板插入笔记 · Pro","Whiteboard name":"白板名称","Whiteboards":"白板","Whole card":"整张卡片","Workshop":"工坊","XP this week":"本周 XP","Yes":"是","You can pick several pictures at once":"可以一次选择多张图片","Your 3 Patron Gift Keys for friends:":"你送给朋友的 3 个赞助者礼品密钥：","Your own amount":"自定义金额","Your thought on this passage…":"你对这段文字的想法…","Your thought…":"你的想法…","Zoom: Ctrl + wheel. Click: 100%":"缩放：Ctrl + 滚轮。点击：100%","Zoom: off":"缩放：关","active days":"活跃天数","answer":"回答","best":"最佳","chapters":"章","closed this week":"本周已完成","completed":"已完成","day streak":"连续天数","days in a row":"连续天数","e.g. yes":"例如：是","empty = no heading":"留空 = 无标题","forks":"分支","full":"完整","highlight":"高亮","hours of focus":"小时专注","in a row, no misses":"连续，无遗漏","inside as a sub-task":"作为子任务放在内部","label (optional)":"标签（可选）","level":"等级","lines":"行","min read":"min 阅读","no date":"无日期","no steps yet: add sub-tasks":"还没有步骤：添加子任务","none":"无","notes":"笔记","now ":"现在 ","off":"关","pick a colour:":"选择颜色：","question":"问题","saved":"已保存","saved in the note":"已保存在笔记中","saving…":"正在保存…","steps":"步骤","sub-task, Enter":"子任务，Enter","summary":"摘要","tasks closed":"已完成任务","to next level":"距下一级","today":"今天","total":"总计","words":"字","words written":"已写字数","↑ Top":"↑ 顶部","▶ Listen":"▶ 朗读","★ Hubs Only (Top 25%)":"★ 仅枢纽（前 25%）","★ Pro Features Hub (On / Off)":"★ Pro 功能中心（开 / 关）","⚡ Recency Heatmap":"⚡ 最近热度图","✅ SHIPPED":"✅ 已交付","✒️ Smooth Pen":"✒️ 顺滑钢笔","🎨 Folders + BFS Spread":"🎨 文件夹 + BFS 扩散","🎯 NOTE KANBAN STUDIO":"🎯 笔记看板工作室","👁 All Nodes":"👁 所有节点","📒 Build a summary":"📒 生成摘要","📚 Books & Nutrients":"📚 书籍与要点","🔖 Stamped & Annotated":"🔖 已盖章与批注","🔗 Hide Orphans":"🔗 隐藏孤立节点","🔥 Hub Heatmap":"🔥 枢纽热度图","🖍️ Highlighter":"🖍️ 荧光笔","🦊 Thought of the day from your notes":"🦊 来自你笔记的每日一念"},"ja":{" and a key ":" とキー "," — board":" — ボード","$19 • Patron + 3 Keys":"$19 • パトロン + キー3個","$4.99 • 1 Year Pass":"$4.99 • 1年パス","$9.99 • Lifetime Pass":"$9.99 • 永久パス","+ Add":"+ 追加","+ Attach 5-Nutrient Bookmark":"+ 5栄養素ブックマークを添付","01 // Archival Initiate":"01 // アーカイブの入門者","Craft Ink Seismograph":"クラフトインク地震計","Craft Seismograph":"クラフト地震計","01 · Key points":"01 · 要点","Harmonic Wave":"ハーモニック波","Quantum Matrix":"量子マトリクス","02 // Swiss Craft Architect":"02 // スイスクラフト建築家","02 · Figures and dates":"02 · 数値と日付","Craft Risograph Stamps":"クラフトリソグラフスタンプ","03 // Dual-Cognition Alchemist":"03 // 二重認知の錬金術師","Risograph Bars":"リソグラフバー","03 · Structure and tasks":"03 · 構成とタスク","Botanical Ink Ribbon":"植物インクのリボン","Silk Ribbon":"シルクリボン","04 // Sovereign Proof-of-Work Monolith":"04 // 主権プルーフ・オブ・ワークのモノリス","Origami":"折り紙","Origami Topography":"折り紙トポグラフィー","Harmonic Strings":"ハーモニックストリングス","Strings":"ストリングス","Aurora":"オーロラ","Ember Fountain":"残り火の噴水","Neon Mirror":"ネオンミラー","1. Human Executive Brief":"1. 人間向けエグゼクティブ要約","Spectrogram":"スペクトログラム","1080px (Studio Wide)":"1080px (スタジオワイド)","1220px (Expanded Desk)":"1220px (広いデスク)","15 min — Long Break":"15 min — 長い休憩","15 min — Sprint Focus":"15 min — スプリント集中","2-Page Side-by-Side":"見開き2ページ","2. AI Agent Capsule (llms.txt / MCP)":"2. AIエージェント用カプセル (llms.txt / MCP)","25 min — Standard Pomodoro":"25 min — 標準ポモドーロ","3. Similar notes":"3. 類似ノート","3D Mind-Palace with depth halos":"奥行きハロー付きの3D記憶の宮殿","4. Vector SVG Ex-Libris Seals":"4. ベクターSVG蔵書票シール","40Hz Gamma • Strings • 2700K • 60m":"40Hzガンマ • ストリングス • 2700K • 60m","45 min — Deep Work":"45 min — ディープワーク","6 CRAFT EQUALIZER VISUAL STYLES":"6種類のクラフトイコライザー表示スタイル","60 min — Flow State":"60 min — フロー状態","760px (Classic Book)":"760px (クラシックな本)","90 min — Ultradian Rhythm":"90 min — ウルトラディアンリズム","90-Minute Deep Work Sprint":"90分ディープワークスプリント",": off":"：オフ",": on":"：オン","A flowchart right in the note":"ノート内にフローチャート","A folder…":"フォルダー…","A line you once highlighted":"以前ハイライトした一行","A number, e.g. 3. 0 means no limit":"数値（例：3）。0で無制限","A picture from the vault…":"保管庫の画像…","A quote reads like a note in the margin.":"引用が余白の書き込みのように読めます。","A section":"セクション","A whiteboard right in the note":"ノート内にホワイトボード","ACTIVITY":"アクティビティ","AI TOKEN SAVINGS":"AIトークン節約","APPROVED":"承認済み","AUDIENCE & PAIN":"読者と悩み","Achievements":"実績","Action":"アクション","Active":"有効","Add":"追加","Add Task":"タスクを追加","Add a card":"カードを追加","Add a label":"ラベルを追加","Add a list":"リストを追加","Add a note":"ノートを追加","Advance":"進む","Alchemical Constellation: hub bridges":"錬金術の星座：ハブの架け橋","Alchemist Coffee Roastery":"錬金術師のコーヒー焙煎所","Algorithm":"アルゴリズム","Algorithm name":"アルゴリズム名","Algorithms":"アルゴリズム","All":"すべて","All steps":"すべてのステップ","Amber":"アンバー","Ambient Audio":"環境音","Ambient Soundscape":"アンビエントサウンドスケープ","Ambient: Off":"環境音：オフ","Amethyst":"アメジスト","Anchor in Bitcoin":"Bitcoinに刻む","Anchor in Bitcoin (OpenTimestamps)":"Bitcoinに刻む (OpenTimestamps)","Another colour":"別の色","Another one":"もう一つ","Answer":"回答","Answers and where they lead":"回答とその行き先","Apply":"適用","Archive":"アーカイブ","Archive done cards":"完了カードをアーカイブ","Arrow label":"矢印のラベル","As one note / PDF":"1つのノート / PDFとして","Audience":"読者","Audio input":"音声入力","Audio input / loopback:":"音声入力 / ループバック：","Audio muted":"音声ミュート中","Audio: Paused ⏸":"音声：一時停止 ⏸","Author":"著者","Auto (desktop audio, then mic)":"自動 (デスクトップ音声、次にマイク)","Auto-Fade Audio on Break":"休憩時に音声を自動フェード","BACKGROUND SOUNDSCAPES":"背景サウンドスケープ","BACKLOG":"バックログ","Back":"戻る","Background":"背景","Background ambient sound for focus.":"集中のための背景環境音。","Background behind the cards":"カードの背景","Background: dots":"背景：ドット","Background: none":"背景：なし","Background: paper":"背景：紙","Backlog":"バックログ","Band":"帯","Beam Size & Thickness":"ビームのサイズと太さ","Beam · 14px":"ビーム · 14px","Bionic Reading Word Anchors":"バイオニックリーディングの単語アンカー","Bionic Word-Root Anchors":"バイオニック語幹アンカー","Bitcoin seals":"Bitcoinシール","Blur":"ぼかし","Board":"ボード","Board background":"ボードの背景","Board name":"ボード名","Bold the leading terms":"冒頭の用語を太字に","Bold · 10px":"太 · 10px","Book Folio & Page Spread":"本の見開きページ","Book Folio Mode Enabled":"本の見開きモードを有効化","Book Nutrient Digest & Planner":"本の栄養ダイジェスト＆プランナー","Book Page":"本のページ","Book Page Folio Mode":"本のページ見開きモード","Book Page Width":"本のページ幅","Book title":"書名","Bookshelf":"本棚","Bottom":"下","Break":"休憩","Bring back the hidden panel":"隠したパネルを戻す","Bring to front":"最前面へ","Brush Mode":"ブラシモード","Buy on Gumroad":"Gumroadで購入","By status":"ステータス別","CANVAS WIDTH":"キャンバス幅","CORE OFFER":"コアオファー","CUSTOM MUSIC PLAYER & MASTER VOLUME":"カスタム音楽プレーヤーとマスター音量","Cancel":"キャンセル","Canvas":"キャンバス","Card":"カード","Card / PayPal (Gumroad)":"カード / PayPal (Gumroad)","Card Link / @StratAlchemy":"カードリンク / @StratAlchemy","Card limit":"カード上限","Card limit: ":"カード上限： ","Card, Apple Pay, PayPal":"カード、Apple Pay、PayPal","Cards":"カード","Caret trail":"キャレットの軌跡","Change the colour":"色を変更","Chapter ":"チャプター ","Chart direction":"チャートの向き","Choose Cappuccino Tier":"カプチーノプランを選択","Choose IDE Color Palette":"IDEカラーパレットを選択","Classics Bookshelf":"古典の本棚","Clear":"クリア","Clear All":"すべてクリア","Clear the date":"日付をクリア","Click to open":"クリックで開く","Close":"閉じる","Close 1.9×":"近め 1.9×","Closed: ":"完了： ","Colour":"色","Comet":"彗星","Comet Trail Length":"彗星の尾の長さ","Community & Contact":"コミュニティと連絡先","Companion in the corner":"隅のコンパニオン","Compression:":"圧縮率：","Connector (L)":"コネクター (L)","Constellation auto-tour":"星座オートツアー","Contact in Telegram":"Telegramで連絡","Contents":"目次","Copied!":"コピーしました！","Copy":"コピー","Copy AI Semantic Capsule to Clipboard":"AIセマンティックカプセルをクリップボードにコピー","Copy image":"画像をコピー","Core Offer":"コアオファー","Could not access the microphone.":"マイクにアクセスできませんでした。","Could not connect system audio.":"システム音声に接続できませんでした。","Could not copy: ":"コピーできませんでした： ","Could not download: ":"ダウンロードできませんでした： ","Could not find this task in the file":"ファイル内にこのタスクが見つかりません","Could not save the drawing":"描画を保存できませんでした","Cover":"表紙","Cover…":"表紙…","Creamy POM":"クリーミーPOM","Create a label":"ラベルを作成","Creating @CryptoBot invoice...":"@CryptoBotの請求書を作成中...","Creators and researchers":"クリエイターと研究者","Creators, researchers, and thinkers...":"クリエイター、研究者、思索家...","Crimson":"クリムゾン","Current Focus":"現在の集中","Custom Duration (1–360 min)...":"カスタム時間 (1–360 min)...","Custom...":"カスタム...","Cyan":"シアン","Dark page":"ダークページ","Dark page: off":"ダークページ：オフ","Dark page: on":"ダークページ：オン","Decorated Heading Cards":"装飾見出しカード","Deep PBT Thock":"深いPBTの打鍵音","Deep dark mode for night reading.":"夜の読書向けの深いダークモード。","Defeated this week":"今週倒した数","Delete":"削除","Delete note":"ノートを削除","Delete sticker":"ステッカーを削除","Delete template: ":"テンプレートを削除： ","Delete the list":"リストを削除","Delete the step":"ステップを削除","Delete this background":"この背景を削除","Description":"説明","Details, links, thoughts…":"詳細、リンク、考え…","Direct, concise, structural tone...":"率直・簡潔・構造的なトーン...","Direct, structural, concise":"率直・構造的・簡潔","Dock back beside the note":"ノートの横に戻す","Doing":"進行中","Done":"完了","Done. Start again":"完了。もう一度","Double Cappuccino & Chemex":"ダブルカプチーノ＆ケメックス","Download":"ダウンロード","Draw":"描画","Draw & Marker Studio":"描画＆マーカースタジオ","Draw something first":"先に何か描いてください","Drawing":"描画","Drawing inserted":"描画を挿入しました","Drop a card here or add one above":"ここにカードをドロップするか、上で追加","Due":"期限","Due soon":"期限間近","Due: in a week":"期限：1週間後","Due: today":"期限：今日","Due: tomorrow":"期限：明日","Duplicate (Ctrl+D)":"複製 (Ctrl+D)","Dust when text lands: on · Pro":"文字入力時の粉：オン · Pro","Edit":"編集","Edit note":"ノートを編集","Edit sticker":"ステッカーを編集","Edit the headings if you like:":"必要なら見出しを編集：","Editorial Air & Spacing":"エディトリアルな余白と間隔","Emerald":"エメラルド","Empty":"空","Empty your head":"頭の中を空に","Enter to save":"Enterで保存","Enumerations → lists":"列挙 → リスト","Equalizer Style":"イコライザーのスタイル","Equalizer Visualizer":"イコライザービジュアライザー","Equalizer is off":"イコライザーはオフです","Equalizer. Click: next effect":"イコライザー。クリック：次のエフェクト","Estimated reading time (~200 wpm)":"推定読了時間 (~200 wpm)","Ex-Libris Book Card exported as PNG!":"蔵書票カードをPNGで書き出しました！","Ex-Libris Corner Stamp":"蔵書票コーナースタンプ","Export Ex-Libris PNG":"蔵書票をPNGで書き出し","Export Graph as PNG":"グラフをPNGで書き出し","Extracted Numbers, Dates & KPIs":"抽出された数値・日付・KPI","FAVORITE BLEND • PRO":"お気に入りブレンド • PRO","Familiar manifestation selected!":"使い魔の姿を選択しました！","Find a card…":"カードを検索…","Find or create a label…":"ラベルを検索または作成…","Fine · 4px":"細 · 4px","Finished ✓":"完了 ✓","First achievement ahead":"最初の実績はもうすぐ","First step":"最初のステップ","Fit everything":"全体を表示","Floating Dock Position":"フローティングドックの位置","Flow":"フロー","Flow: off":"フロー：オフ","Flow: on":"フロー：オン","Flow: reading mode":"フロー：読書モード","Flowchart here":"ここにフローチャート","Flowchart into the note · Pro":"ノートにフローチャート · Pro","Focus":"集中","Focus Radar sweep":"集中レーダースイープ","Focus timer: start / pause":"集中タイマー：開始 / 一時停止","Fold / unfold":"折りたたみ / 展開","Folder board":"フォルダーボード","Folders":"フォルダー","For example: After a quarrel":"例：口論のあとで","For example: December":"例：12月","For example: Launch ideas":"例：ローンチのアイデア","Fork":"分岐","Format":"書式","Fox":"キツネ","Fox phrases off":"キツネのひとことをオフ","Fox phrases on":"キツネのひとことをオン","Frame":"フレーム","Frame (F)":"フレーム (F)","From a template":"テンプレートから","Full":"フル","Full (Full Sheet)":"フル (全面)","Full screen":"全画面","Gathering your goals and cards…":"目標とカードを集めています…","General note":"一般ノート","Gentle 1.5×":"控えめ 1.5×","Go to the step":"ステップへ移動","Goals":"目標","Goals and vision":"目標とビジョン","Graph Focus Filter":"グラフ集中フィルター","Graph Tour ended.":"グラフツアーを終了しました。","Graph coloring mode updated!":"グラフの配色モードを更新しました！","Hand (H)":"手のひら (H)","Harmonic hub resonance":"ハブの共鳴ハーモニー","Has a description":"説明あり","Heading":"見出し","Hedgehog":"ハリネズミ","Hi! I'm Kitsu 🦊":"こんにちは！Kitsuです 🦊","Hide Bitcoin seals":"Bitcoinシールを隠す","Hide done":"完了を隠す","Hide this background":"この背景を隠す","High":"高","High-Signal Executive Thesis Anchors":"重要度の高い要旨アンカー","Highlight bar: off":"ハイライトバー：オフ","Highlight bar: on":"ハイライトバー：オン","How notes look":"ノートの見た目","How should Alchemy Craft feel?":"Alchemy Craftをどんな雰囲気にしますか？","IN PROGRESS":"進行中","IN REVIEW":"レビュー中","Idle":"待機中","If no":"いいえの場合","If yes":"はいの場合","Image copied, paste it anywhere":"画像をコピーしました。どこにでも貼り付けられます","In Bitcoin ✓":"Bitcoinに記録済み ✓","In Progress":"進行中","In the margin":"余白に","In the note ↗":"ノート内 ↗","Ink":"インク","Ink Color":"インクの色","Insert into the note":"ノートに挿入","Instant Telegram Checkout":"Telegramで即時決済","Journal":"ジャーナル","Keep everything as it is":"すべてそのままにする","Key Metrics & Numbers":"主要な指標と数値","Key Sentence Marker":"重要文マーカー","Key Vault Insights":"保管庫の主な気づき","LEVEL":"レベル","Label":"ラベル","Labels":"ラベル","Labels…":"ラベル…","Lamp: a soft light where you read":"ランプ：読んでいる場所をやわらかく照らす","Language for menus and dock controls.":"メニューとドック操作の言語。","Laser Beam Color":"レーザービームの色","Laser Pointer Studio":"レーザーポインタースタジオ","Lavender":"ラベンダー","Let go":"手放す","Life as a game · Obsidian":"ゲームとしての人生 · Obsidian","Lifetime License":"永久ライセンス","Light blade: off":"光の刃：オフ","Light blade: on":"光の刃：オン","Lights off while typing":"入力中は消灯","Lights off while typing: on":"入力中は消灯：オン","Lime":"ライム","Link":"リンク","Link to…":"リンク先…","Linked [[...]]":"リンク済み [[...]]","Links of the open note":"開いているノートのリンク","List deleted":"リストを削除しました","List name… Enter":"リスト名… Enter","Listen":"聴く","Listening":"聴いています","Lists":"リスト","Load Track...":"トラックを読み込む...","Looking for charts in your notes…":"ノート内のチャートを探しています…","Luminous caret":"光るキャレット","Luminous caret: on":"光るキャレット：オン","MAIN TOPIC PILLAR":"メイントピックの柱","MINTED IN ALCHEMICAL GOLD":"錬金術の金で鋳造","Main things for next week":"来週の主なこと","Make a book":"本を作る","Make a book from notes":"ノートから本を作る","Make it and shelve it":"作って本棚へ","Margin note":"余白メモ","Mark as done":"完了にする","Mark as not done":"未完了にする","Mastery of Human × AI Semantic Capsules":"人間 × AIセマンティックカプセルの習熟","Mechanical keystroke sound while typing.":"入力中のメカニカルな打鍵音。","Med":"中","Medium":"中","Medium · 6px":"中 · 6px","Microphone":"マイク","Microphone / Stereo Mix":"マイク / ステレオミキサー","Midnight Craft Dark Mode":"ミッドナイトクラフト・ダークモード","Mindful Check-In":"マインドフル・チェックイン","Minimize / Expand Graph Studio":"グラフスタジオを最小化 / 展開","Mission":"ミッション","Month":"月","More backgrounds · download on click":"その他の背景 · クリックでダウンロード","More: laser pointer, drawing, zen":"その他：レーザーポインター、描画、禅","More: theme, zen, laser and drawing":"その他：テーマ、禅、レーザー、描画","More: theme, zen, laser, draw, eraser":"その他：テーマ、禅、レーザー、描画、消しゴム","Morning Cappuccino":"モーニングカプチーノ","Move left":"左へ移動","My books":"マイブック","My month":"今月","My wallpaper":"マイ壁紙","My week":"今週","NOTE STYLE":"ノートスタイル","Need a promo key or direct card link?":"プロモキーまたはカード直接リンクが必要ですか？","New algorithm":"新しいアルゴリズム","New board note":"新しいボードノート","New board with lists":"リスト付きの新しいボード","New note in the folder… Enter":"フォルダーに新しいノート… Enter","New step":"新しいステップ","New task… Enter":"新しいタスク… Enter","New whiteboard":"新しいホワイトボード","Next":"次へ","Next one: ":"次： ","Next paragraph":"次の段落","Next step":"次のステップ","Next →":"次へ →","Night":"夜","Night Roastery 40Hz":"夜の焙煎所 40Hz","No":"いいえ","No H1–H4 headings yet":"H1–H4の見出しはまだありません","No cover":"表紙なし","No headings in this note.":"このノートには見出しがありません。","No invisible characters found.":"不可視文字は見つかりませんでした。","No judging, just notice":"判断せず、ただ気づく","No labels yet. Type a name above.":"ラベルはまだありません。上に名前を入力してください。","No list":"リストなし","Node Color Mode":"ノードの配色モード","Normal":"標準","Not now":"今はしない","Note":"ノート","Note Execution Flow Funnel":"ノート実行フローファネル","Note elements":"ノートの要素","Note is stamped":"ノートにスタンプ済み","Note map":"ノートマップ","Note structured. ":"ノートを構成しました。 ","Note style":"ノートスタイル","Note style: ":"ノートスタイル： ","Note summary":"ノートの要約","Notes":"ノート","Numbers":"数値","Off":"オフ","On":"オン","One per line: they become tasks":"1行に1つ：それぞれタスクになります","One sheet":"1枚","Open Classics Shelf":"古典の本棚を開く","Open Interactive Tour":"インタラクティブツアーを開く","Open Telegram":"Telegramを開く","Open a .canvas file":".canvasファイルを開いてください","Open a note":"ノートを開く","Open a note first":"先にノートを開いてください","Open a note first.":"先にノートを開いてください。","Open a note in editing mode first.":"先に編集モードでノートを開いてください。","Open a note to draw in it":"描画するにはノートを開いてください","Open a note to listen to it.":"聴くにはノートを開いてください。","Open a note with tasks":"タスクのあるノートを開いてください","Open full Sonic Studio":"ソニックスタジオをフルで開く","Open in Browser / Telegram":"ブラウザー / Telegramで開く","Open note":"ノートを開く","Open the board":"ボードを開く","Open the card":"カードを開く","Open the dock":"ドックを開く","Open the note":"ノートを開く","Open the note the task should go into.":"タスクを追加するノートを開いてください。","Open tour":"ツアーを開く","OpenTimestamps could not be reached.":"OpenTimestampsに接続できませんでした。","Opening":"導入","Other voices":"その他の音声","Overdue":"期限切れ","Owl":"フクロウ","PAGE LAYERS":"ページレイヤー","PAGE THEME":"ページテーマ","PAPER":"紙","PC Audio":"PC音声","PC Audio Loopback":"PC音声ループバック","PC Sync":"PC同期","PC audio":"PC音声","PRO ACTIVE":"PRO 有効","PRO FEATURES CONTROL HUB":"PRO機能コントロールハブ","PRO STUDIO ACTIVE":"PROスタジオ有効","Page":"ページ","Paper":"紙","Paper Whisper":"紙のささやき","Paste your @CryptoBot invoice number":"@CryptoBotの請求書番号を貼り付け","Path":"道のり","Path: goals and the week":"道のり：目標と週","Pause":"一時停止","Pause / resume (space)":"一時停止 / 再開 (space)","Paused":"一時停止中","Pay what you want":"好きな金額で支払う","Pen (P)":"ペン (P)","Photon pulses along links":"リンクを走る光子パルス","Pick the chapters and type a title":"章を選んでタイトルを入力","Picture (I)":"画像 (I)","Plugin sounds":"プラグインのサウンド","Point:":"ポイント：","Previous paragraph":"前の段落","Pro Test-Drive (60s)":"Proお試し (60s)","Pull to another card: red thread":"別のカードへ引く：赤い糸","Quest Journal":"クエスト日誌","Question":"質問","Question?":"質問？","Quick off: Middle-click or Esc":"すばやくオフ：中クリックまたはEsc","Quick sketch (at the cursor)":"クイックスケッチ (カーソル位置)","Quote card":"引用カード","READING & FOCUS STUDIO":"読書＆集中スタジオ","Radar":"レーダー","Rainy Chemex":"雨の日のケメックス","Read aloud voice":"読み上げ音声","Read to the end ✓":"最後まで読みました ✓","Reading Ruler Beam":"読書ルーラービーム","Reading Time & Tasks":"読了時間とタスク","Reading Time & Word Count":"読了時間と文字数","Ready":"準備完了","Ready-made sets":"既製セット","Really delete?":"本当に削除しますか？","Redeem Code":"コードを引き換え","Redeem Promo / VIP Key":"プロモ / VIPキーを引き換え","Redo (Ctrl+Y)":"やり直し (Ctrl+Y)","Refresh":"更新","Related Note Cards Footer":"関連ノートカードのフッター","Related Notes on Threads":"スレッド上の関連ノート","Remove Stamp from Note":"ノートからスタンプを削除","Remove highlight":"ハイライトを削除","Remove the cover":"表紙を削除","Rename":"名前を変更","Repeat":"繰り返し","Reset timer":"タイマーをリセット","Resonance":"共鳴","Rest & Break":"休息と休憩","Review":"レビュー","Review the week · +50 XP":"週を振り返る · +50 XP","Right":"右","Right Side":"右側","Rose":"ローズ","SECTIONS":"セクション","SHEET EDGE":"紙の縁","STANDARD":"標準","STRUCTURE":"構成","Sapphire":"サファイア","Save":"保存","Save as a template":"テンプレートとして保存","Save the review":"振り返りを保存","Save to vault":"保管庫に保存","Saved: ":"保存しました： ","Saving…":"保存中…","Scope":"範囲","Section headings":"セクション見出し","Select (V)":"選択 (V)","Select Payment Method:":"支払い方法を選択：","Select a phrase for the card":"カードにするフレーズを選択","Select within one block":"1つのブロック内で選択してください","Select within one paragraph":"1つの段落内で選択してください","Sending…":"送信中…","Sent to OpenTimestamps.":"OpenTimestampsに送信しました。","Sentence Focus & Steps":"文の集中とステップ","Set a card limit":"カード上限を設定","Shake the jar":"瓶を振る","Shake to turn off: ":"振ってオフ： ","Shape (S)":"図形 (S)","Share my week":"今週を共有","Shared concepts:":"共通の概念：","Sheet on a desk: off":"机の上の紙：オフ","Sheet on a desk: on":"机の上の紙：オン","Ship tactile editorial cards":"手触りのあるエディトリアルカードを届ける","Shipped":"リリース済み","Short":"短","Show hidden (":"非表示を表示 (","Show in the note":"ノート内に表示","Show me around":"案内して","Show the archive in the note":"ノート内にアーカイブを表示","Side panels: off":"サイドパネル：オフ","Side panels: on":"サイドパネル：オン","Sieve":"ふるい","Sift":"ふるいにかける","Sifted":"ふるい済み","Silent Velvet":"サイレントベルベット","Similar notes (computed on this device)":"類似ノート (このデバイスで計算)","Similar vocabulary":"類似した語彙","Size, style, width and paper of the note":"ノートのサイズ、スタイル、幅、紙","Sketch here":"ここにスケッチ","Skip (Esc)":"スキップ (Esc)","Sky":"スカイ","Small things count too":"小さなことも大切","Smooth Yellow":"スムースイエロー","Soft":"ソフト","Soft Rain • Matrix • Ruler • 45m":"小雨 • マトリクス • ルーラー • 45m","Sonic & Equalizer":"サウンド＆イコライザー","Sonic Studio":"ソニックスタジオ","Soon":"まもなく","Sound: play / pause":"サウンド：再生 / 一時停止","Speed":"速度","Split long paragraphs":"長い段落を分割","Spotlight Paragraph Dimmer":"スポットライト段落ディマー","Sprint Duration":"スプリントの長さ","Stamp":"スタンプ","Stamp Ex-Libris Badge into Note":"ノートに蔵書票バッジを押す","Stamp in upper right corner":"右上にスタンプ","Stamp note as APPROVED with today's date":"今日の日付で「承認済み」スタンプを押す","Star Map":"星図","Start":"開始","Start / result":"開始 / 結果","Start: what happened?":"開始：何が起きた？","Step":"ステップ","Step ":"ステップ ","Steps":"ステップ","Sticky (N)":"付箋 (N)","Stop":"停止","Stop (Esc)":"停止 (Esc)","Stop All":"すべて停止","Stop PC":"PC音声を停止","Stop walking":"ウォークを停止","Stopwatch":"ストップウォッチ","Stopwatch (Count Up: 00:00+)":"ストップウォッチ (カウントアップ: 00:00+)","Stroke Thickness":"線の太さ","Strong":"強","Structure this note":"このノートを構成","Sub-tasks":"サブタスク","Summary":"要約","Summary ready: ":"要約完了： ","Support / License Key":"サポート / ライセンスキー","Swiss Craft Grid":"スイスクラフトグリッド","Sync PC Desktop Audio (WASAPI)":"PCデスクトップ音声を同期 (WASAPI)","Task board":"タスクボード","Task completion progress":"タスクの進捗","Task state":"タスクの状態","Tasks:":"タスク：","Template saved: ":"テンプレートを保存しました： ","Test Flask Magic":"フラスコの魔法を試す","Text (T)":"テキスト (T)","Text reads easily and calmly.":"文章が読みやすく落ち着いて見えます。","Text size":"文字サイズ","Text style":"テキストスタイル","Text width":"テキスト幅","Text with a ":"テキスト＋ ","The Pro test drive is already running.":"Proお試しはすでに実行中です。","The Sieve":"ふるい","The cursor is not on a task":"カーソルがタスク上にありません","The fox's light blade":"キツネの光の刃","The list is full":"リストがいっぱいです","The open note's folder":"開いているノートのフォルダー","The week in review":"今週の振り返り","Then…":"次に…","Thesis 01":"要旨 01","Thesis 02":"要旨 02","Thesis 03":"要旨 03","This note has no Mermaid flowchart":"このノートにはMermaidフローチャートがありません","This note has no highlights yet.":"このノートにはまだハイライトがありません。","This week's review is saved":"今週の振り返りを保存しました","Thought ":"考え ","Thought of the day":"今日のひとこと","Three main things for next week":"来週の主な3つのこと","Time Capsule Seal":"タイムカプセルの封印","To do":"やること","To the board":"ボードへ","Today":"今日","Today's quests":"今日のクエスト","Tools":"ツール","Tour":"ツアー","Transform notes into editorial craft":"ノートをエディトリアル作品に変える","Tuck everything into the corner with me":"全部を私と一緒に隅へしまう","Turn Off":"オフにする","Turn On":"オンにする","Turn on":"オンにする","Typing zoom":"入力時ズーム","Undo":"元に戻す","Undo (Ctrl+Z)":"元に戻す (Ctrl+Z)","Unlinked Discovery":"未リンクの発見","Unlock Pro Forever ($9.99)":"Proを永久にアンロック ($9.99)","Upgrade Available":"アップグレード可能","Use for all boards without their own":"独自設定のないすべてのボードに使用","VOICE & STYLE":"声とスタイル","Verify & Activate Pro":"確認してProを有効化","Very close 2.4×":"かなり近め 2.4×","View":"表示","Voice & Style":"声とスタイル","Volume:":"音量：","Walk":"ウォーク","Walk through":"順に見る","Warm Cappuccino":"ウォームカプチーノ","Warm Walnut":"ウォームウォルナット","Warm desk":"あたたかい机","Waveform visualization style.":"波形の表示スタイル。","Website":"ウェブサイト","Week ":"週 ","Week card":"週カード","Week review ":"週の振り返り ","Weekly boss defeated":"週ボスを撃破","What got in the way":"妨げになったこと","What got in the way or drained you?":"何が妨げになったり、消耗させたりしましたか？","What needs doing? Enter adds it":"やることは？Enterで追加","What went well":"うまくいったこと","What went well this week?":"今週うまくいったことは？","Where do the chapters come from?":"章はどこから取りますか？","While you write":"書いている間","Whiteboard here":"ここにホワイトボード","Whiteboard into the note · Pro":"ノートにホワイトボード · Pro","Whiteboard name":"ホワイトボード名","Whiteboards":"ホワイトボード","Whole card":"カード全体","Workshop":"ワークショップ","XP this week":"今週のXP","Yes":"はい","You can pick several pictures at once":"複数の画像を一度に選べます","Your 3 Patron Gift Keys for friends:":"友人向けパトロンギフトキー3個：","Your own amount":"任意の金額","Your thought on this passage…":"この一節についての考え…","Your thought…":"あなたの考え…","Zoom: Ctrl + wheel. Click: 100%":"ズーム：Ctrl + ホイール。クリック：100%","Zoom: off":"ズーム：オフ","active days":"活動日数","answer":"回答","best":"最高","chapters":"章","closed this week":"今週完了","completed":"完了","day streak":"日連続","days in a row":"日連続","e.g. yes":"例：はい","empty = no heading":"空 = 見出しなし","forks":"分岐","full":"フル","highlight":"ハイライト","hours of focus":"時間の集中","in a row, no misses":"連続、欠かさず","inside as a sub-task":"サブタスクとして中に","label (optional)":"ラベル (任意)","level":"レベル","lines":"行","min read":"分で読了","no date":"日付なし","no steps yet: add sub-tasks":"ステップなし：サブタスクを追加","none":"なし","notes":"ノート","now ":"現在 ","off":"オフ","pick a colour:":"色を選択：","question":"質問","saved":"保存済み","saved in the note":"ノートに保存済み","saving…":"保存中…","steps":"ステップ","sub-task, Enter":"サブタスク、Enter","summary":"要約","tasks closed":"完了タスク","to next level":"次のレベルまで","today":"今日","total":"合計","words":"語","words written":"語を執筆","↑ Top":"↑ トップ","▶ Listen":"▶ 聴く","★ Hubs Only (Top 25%)":"★ ハブのみ (上位25%)","★ Pro Features Hub (On / Off)":"★ Pro機能ハブ (オン / オフ)","⚡ Recency Heatmap":"⚡ 更新順ヒートマップ","✅ SHIPPED":"✅ リリース済み","✒️ Smooth Pen":"✒️ スムーズペン","🎨 Folders + BFS Spread":"🎨 フォルダー + BFS拡散","🎯 NOTE KANBAN STUDIO":"🎯 ノートかんばんスタジオ","👁 All Nodes":"👁 すべてのノード","📒 Build a summary":"📒 要約を作成","📚 Books & Nutrients":"📚 本と栄養素","🔖 Stamped & Annotated":"🔖 スタンプ＆注釈済み","🔗 Hide Orphans":"🔗 孤立ノードを隠す","🔥 Hub Heatmap":"🔥 ハブヒートマップ","🖍️ Highlighter":"🖍️ 蛍光ペン","🦊 Thought of the day from your notes":"🦊 ノートから今日のひとこと"}};
 // 5.78: the first minute and the sound studio (words translated above keep their wording)
-AC_I18N_DICT.zh = Object.assign({"Pick a page you like": "选一个喜欢的页面", "Click around: the note behind this window changes at once. You can change your mind any time.": "随便点：窗口后面的笔记会立刻变化，随时可以改。", "Morning": "清晨", "Quiet light and the first line of a new day.": "静静的光，新一天的第一行。", "Obsidian's dark theme is picked up by itself.": "会自动跟随 Obsidian 的深色主题。", "Write with light": "用光书写", "Press any letters on your keyboard and watch the line light up.": "按下键盘上的任意字母，看这一行亮起来。", "The glowing caret is free. The quill and the heat of the letters are part of Pro.": "发光光标免费。羽毛笔和文字余热属于 Pro。", "Open a scratch page": "打开草稿页", "Open a scratch page with 60 seconds of Pro": "打开草稿页，试用 60 秒 Pro", "Where to first?": "先去哪里？", "Open any room. Most of these buttons live above the note on the right.": "打开任意一处。这些按钮大多在笔记右上方。", "Styles, backgrounds, width, the writing light": "样式、背景、宽度、书写光", "Library": "书房", "Your books on shelves": "书架上的书", "Kanban": "看板", "Boards with cards on pins": "用图钉挂着卡片的看板", "Flowcharts you can walk through": "可以一步步走的流程图", "Sound": "声音", "Rain, a fireplace and an equalizer for your music": "雨声、壁炉和随音乐跳动的均衡器", "Path": "路径", "Goals with rings and the week in review": "带进度环的目标和每周回顾", "Skip": "跳过", "Back": "返回", "Next": "下一步", "Let the fox show me": "让狐狸带我看看", "To come back, run “Show the welcome” from the command palette.": "想再看，请在命令面板运行“Show the welcome”。", "Volume": "音量", "Stop all": "全部停止", "Background sounds": "背景声音", "Nature": "自然", "Places": "地点", "Noise": "噪音", "Tones": "音调", "Equalizer": "均衡器", "Listening to this computer": "正在听电脑声音", "Listening to the microphone": "正在听麦克风", "Playing your track": "正在播放你的曲目", "Choose what to listen to": "选择要听的声音", "Computer sound": "电脑声音", "Browser, Spotify, games": "浏览器、Spotify、游戏", "Voice and room": "人声和房间", "Your track": "你的曲目", "Ready-made sets": "现成组合", "Sound, lamp and timer in one click": "一键开启声音、台灯和计时器", "Coffee house, warm lamp, 25 min": "咖啡馆、暖灯、25 分钟", "Rain, reading ruler, 45 min": "雨声、阅读尺、45 分钟", "A steady tone, night lamp, 60 min": "平稳音调、夜灯、60 分钟", "Night roastery": "深夜烘焙", "The equalizer can't hear your music?": "均衡器听不到音乐？", "Press “Computer sound”: it hears speakers and USB headsets, no microphone needed. If that fails on your computer, pick a device by hand.": "点“电脑声音”：扬声器和 USB 耳机都能听到，不需要麦克风。如果不行，请手动选择设备。", "Automatic": "自动", "Refresh the list": "刷新列表", "Soft pink noise": "柔和粉红噪音", "Brown noise": "棕色噪音", "Warm noise": "温暖噪音", "Rain": "雨", "Brook": "小溪", "Ocean surf": "海浪", "Wind": "风", "Fireplace": "壁炉", "Coffee house": "咖啡馆", "Night train": "夜行列车", "Singing bowls": "颂钵"}, AC_I18N_DICT.zh);
-AC_I18N_DICT.ja = Object.assign({"Pick a page you like": "好きなページを選ぶ", "Click around: the note behind this window changes at once. You can change your mind any time.": "クリックすると、後ろのノートがすぐに変わります。いつでも変更できます。", "Morning": "朝", "Quiet light and the first line of a new day.": "静かな光と、新しい一日の最初の一行。", "Obsidian's dark theme is picked up by itself.": "Obsidian のダークテーマに自動で合わせます。", "Write with light": "光で書く", "Press any letters on your keyboard and watch the line light up.": "キーボードで好きな文字を打つと、行が光ります。", "The glowing caret is free. The quill and the heat of the letters are part of Pro.": "光るキャレットは無料。羽根ペンと文字の熱は Pro です。", "Open a scratch page": "下書きを開く", "Open a scratch page with 60 seconds of Pro": "下書きを開いて Pro を 60 秒試す", "Where to first?": "まずどこへ？", "Open any room. Most of these buttons live above the note on the right.": "好きな部屋を開いてください。ほとんどのボタンはノートの右上にあります。", "Styles, backgrounds, width, the writing light": "スタイル、背景、幅、書く光", "Library": "本棚", "Your books on shelves": "棚に並ぶあなたの本", "Kanban": "かんばん", "Boards with cards on pins": "ピンで留めたカードのボード", "Flowcharts you can walk through": "たどれるフローチャート", "Sound": "サウンド", "Rain, a fireplace and an equalizer for your music": "雨、暖炉、音楽に合わせて動くイコライザー", "Path": "道のり", "Goals with rings and the week in review": "リング付きの目標と週の振り返り", "Skip": "スキップ", "Back": "戻る", "Next": "次へ", "Let the fox show me": "キツネに案内してもらう", "To come back, run “Show the welcome” from the command palette.": "もう一度見るには、コマンドパレットで「Show the welcome」を実行します。", "Volume": "音量", "Stop all": "すべて停止", "Background sounds": "環境音", "Nature": "自然", "Places": "場所", "Noise": "ノイズ", "Tones": "トーン", "Equalizer": "イコライザー", "Listening to this computer": "PC の音を聞いています", "Listening to the microphone": "マイクを聞いています", "Playing your track": "曲を再生中", "Choose what to listen to": "聞く音を選んでください", "Computer sound": "PC の音", "Browser, Spotify, games": "ブラウザ、Spotify、ゲーム", "Voice and room": "声と部屋の音", "Your track": "自分の曲", "Ready-made sets": "おまかせセット", "Sound, lamp and timer in one click": "音・ランプ・タイマーをワンクリックで", "Coffee house, warm lamp, 25 min": "喫茶店、暖かいランプ、25 分", "Rain, reading ruler, 45 min": "雨、読書ルーラー、45 分", "A steady tone, night lamp, 60 min": "一定のトーン、夜のランプ、60 分", "Night roastery": "夜の焙煎", "The equalizer can't hear your music?": "イコライザーが音楽を拾わない？", "Press “Computer sound”: it hears speakers and USB headsets, no microphone needed. If that fails on your computer, pick a device by hand.": "「PC の音」を押してください。スピーカーも USB ヘッドセットも拾い、マイクは不要です。うまくいかない場合は手動で選んでください。", "Automatic": "自動", "Refresh the list": "リストを更新", "Soft pink noise": "やわらかいピンクノイズ", "Brown noise": "ブラウンノイズ", "Warm noise": "あたたかいノイズ", "Rain": "雨", "Brook": "小川", "Ocean surf": "波", "Wind": "風", "Fireplace": "暖炉", "Coffee house": "喫茶店", "Night train": "夜行列車", "Singing bowls": "シンギングボウル"}, AC_I18N_DICT.ja);
+AC_I18N_DICT.zh = Object.assign({"The beauty on top of the free part: how the page looks and how writing feels.": "在免费功能之上的美：页面的样子和书写的感觉。", "Five royal styles and six fine papers": "五种皇家样式和六种精美纸张", "A quill at the caret, letters that glow and cool": "光标处的羽毛笔，发光又冷却的文字", "A living library with 3D books": "有 3D 书籍的生动书房", "A side shelf with colour groups": "带彩色分组的侧边书架", "Flowcharts and whiteboards inside a note": "笔记里的流程图和白板", "One-click note structure": "一键整理笔记结构", "Forever": "永久", "one payment": "一次付款", "Every future Pro update": "包含今后所有 Pro 更新", "One year": "一年", "a year": "每年", "Cancel any time": "可随时取消", "Patron": "赞助者", "Forever, plus 3 keys for friends": "永久，另送 3 个密钥给朋友", "Buy for $9.99": "以 $9.99 购买", "Buy for $4.99": "以 $4.99 购买", "Buy for $19": "以 $19 购买", "Card, PayPal, Apple Pay. The Gumroad checkout opens in your browser.": "银行卡、PayPal、Apple Pay。将在浏览器中打开 Gumroad 结账页。", "Pay with crypto in Telegram": "在 Telegram 用加密货币支付", "Try it first, 60 seconds": "先试用 60 秒", "Already have a key or a promo code?": "已有密钥或优惠码？", "Paste it here": "粘贴到这里", "Turn on Pro": "启用 Pro", "After paying, copy the key from the email and come back here: it fills in by itself.": "付款后复制邮件中的密钥再回到这里，会自动填入。", "Just buy the fox a coffee": "只想请狐狸喝杯咖啡", "Ask the author on Telegram": "在 Telegram 联系作者", "Pro is open": "Pro 已开启", "Click on everything": "随便点点看", "Keep it": "留下它", "The clock is paused": "计时已暂停", "The Pro trial has ended. Nothing is lost: you can go on.": "Pro 试用结束。什么都没丢，可以继续。", "One more minute": "再来一分钟", "Keep Pro": "保留 Pro", "Pick a page you like": "选一个喜欢的页面", "Click around: the note behind this window changes at once. You can change your mind any time.": "随便点：窗口后面的笔记会立刻变化，随时可以改。", "Morning": "清晨", "Quiet light and the first line of a new day.": "静静的光，新一天的第一行。", "Obsidian's dark theme is picked up by itself.": "会自动跟随 Obsidian 的深色主题。", "Write with light": "用光书写", "Press any letters on your keyboard and watch the line light up.": "按下键盘上的任意字母，看这一行亮起来。", "The glowing caret is free. The quill and the heat of the letters are part of Pro.": "发光光标免费。羽毛笔和文字余热属于 Pro。", "Open a scratch page": "打开草稿页", "Open a scratch page with 60 seconds of Pro": "打开草稿页，试用 60 秒 Pro", "Where to first?": "先去哪里？", "Open any room. Most of these buttons live above the note on the right.": "打开任意一处。这些按钮大多在笔记右上方。", "Styles, backgrounds, width, the writing light": "样式、背景、宽度、书写光", "Library": "书房", "Your books on shelves": "书架上的书", "Kanban": "看板", "Boards with cards on pins": "用图钉挂着卡片的看板", "Flowcharts you can walk through": "可以一步步走的流程图", "Sound": "声音", "Rain, a fireplace and an equalizer for your music": "雨声、壁炉和随音乐跳动的均衡器", "Path": "路径", "Goals with rings and the week in review": "带进度环的目标和每周回顾", "Skip": "跳过", "Back": "返回", "Next": "下一步", "Let the fox show me": "让狐狸带我看看", "To come back, run “Show the welcome” from the command palette.": "想再看，请在命令面板运行“Show the welcome”。", "Volume": "音量", "Stop all": "全部停止", "Background sounds": "背景声音", "Nature": "自然", "Places": "地点", "Noise": "噪音", "Tones": "音调", "Equalizer": "均衡器", "Listening to this computer": "正在听电脑声音", "Listening to the microphone": "正在听麦克风", "Playing your track": "正在播放你的曲目", "Choose what to listen to": "选择要听的声音", "Computer sound": "电脑声音", "Browser, Spotify, games": "浏览器、Spotify、游戏", "Voice and room": "人声和房间", "Your track": "你的曲目", "Ready-made sets": "现成组合", "Sound, lamp and timer in one click": "一键开启声音、台灯和计时器", "Coffee house, warm lamp, 25 min": "咖啡馆、暖灯、25 分钟", "Rain, reading ruler, 45 min": "雨声、阅读尺、45 分钟", "A steady tone, night lamp, 60 min": "平稳音调、夜灯、60 分钟", "Night roastery": "深夜烘焙", "The equalizer can't hear your music?": "均衡器听不到音乐？", "Press “Computer sound”: it hears speakers and USB headsets, no microphone needed. If that fails on your computer, pick a device by hand.": "点“电脑声音”：扬声器和 USB 耳机都能听到，不需要麦克风。如果不行，请手动选择设备。", "Automatic": "自动", "Refresh the list": "刷新列表", "Soft pink noise": "柔和粉红噪音", "Brown noise": "棕色噪音", "Warm noise": "温暖噪音", "Rain": "雨", "Brook": "小溪", "Ocean surf": "海浪", "Wind": "风", "Fireplace": "壁炉", "Coffee house": "咖啡馆", "Night train": "夜行列车", "Singing bowls": "颂钵"}, AC_I18N_DICT.zh);
+AC_I18N_DICT.ja = Object.assign({"The beauty on top of the free part: how the page looks and how writing feels.": "無料版の上に重なる美しさ。ページの見た目と書き心地。", "Five royal styles and six fine papers": "5 つのロイヤルスタイルと 6 種の上質な紙", "A quill at the caret, letters that glow and cool": "キャレットの羽根ペン、光って冷める文字", "A living library with 3D books": "3D の本が並ぶ生きた本棚", "A side shelf with colour groups": "色グループ付きのサイド棚", "Flowcharts and whiteboards inside a note": "ノート内のフローチャートとホワイトボード", "One-click note structure": "ワンクリックでノートを整形", "Forever": "永久", "one payment": "一度の支払い", "Every future Pro update": "今後の Pro 更新もすべて", "One year": "1 年", "a year": "/ 年", "Cancel any time": "いつでも解約できます", "Patron": "パトロン", "Forever, plus 3 keys for friends": "永久 + 友だち用キー 3 本", "Buy for $9.99": "$9.99 で購入", "Buy for $4.99": "$4.99 で購入", "Buy for $19": "$19 で購入", "Card, PayPal, Apple Pay. The Gumroad checkout opens in your browser.": "カード、PayPal、Apple Pay。ブラウザで Gumroad の決済画面が開きます。", "Pay with crypto in Telegram": "Telegram で暗号資産払い", "Try it first, 60 seconds": "まず 60 秒試す", "Already have a key or a promo code?": "キーやプロモコードをお持ちですか？", "Paste it here": "ここに貼り付け", "Turn on Pro": "Pro を有効にする", "After paying, copy the key from the email and come back here: it fills in by itself.": "支払い後、メールのキーをコピーして戻ると自動で入力されます。", "Just buy the fox a coffee": "キツネにコーヒーをごちそうする", "Ask the author on Telegram": "Telegram で作者に質問", "Pro is open": "Pro 体験中", "Click on everything": "いろいろ押してみてください", "Keep it": "このまま使う", "The clock is paused": "時計は止まっています", "The Pro trial has ended. Nothing is lost: you can go on.": "Pro の体験が終わりました。続けることもできます。", "One more minute": "もう 1 分", "Keep Pro": "Pro を使い続ける", "Pick a page you like": "好きなページを選ぶ", "Click around: the note behind this window changes at once. You can change your mind any time.": "クリックすると、後ろのノートがすぐに変わります。いつでも変更できます。", "Morning": "朝", "Quiet light and the first line of a new day.": "静かな光と、新しい一日の最初の一行。", "Obsidian's dark theme is picked up by itself.": "Obsidian のダークテーマに自動で合わせます。", "Write with light": "光で書く", "Press any letters on your keyboard and watch the line light up.": "キーボードで好きな文字を打つと、行が光ります。", "The glowing caret is free. The quill and the heat of the letters are part of Pro.": "光るキャレットは無料。羽根ペンと文字の熱は Pro です。", "Open a scratch page": "下書きを開く", "Open a scratch page with 60 seconds of Pro": "下書きを開いて Pro を 60 秒試す", "Where to first?": "まずどこへ？", "Open any room. Most of these buttons live above the note on the right.": "好きな部屋を開いてください。ほとんどのボタンはノートの右上にあります。", "Styles, backgrounds, width, the writing light": "スタイル、背景、幅、書く光", "Library": "本棚", "Your books on shelves": "棚に並ぶあなたの本", "Kanban": "かんばん", "Boards with cards on pins": "ピンで留めたカードのボード", "Flowcharts you can walk through": "たどれるフローチャート", "Sound": "サウンド", "Rain, a fireplace and an equalizer for your music": "雨、暖炉、音楽に合わせて動くイコライザー", "Path": "道のり", "Goals with rings and the week in review": "リング付きの目標と週の振り返り", "Skip": "スキップ", "Back": "戻る", "Next": "次へ", "Let the fox show me": "キツネに案内してもらう", "To come back, run “Show the welcome” from the command palette.": "もう一度見るには、コマンドパレットで「Show the welcome」を実行します。", "Volume": "音量", "Stop all": "すべて停止", "Background sounds": "環境音", "Nature": "自然", "Places": "場所", "Noise": "ノイズ", "Tones": "トーン", "Equalizer": "イコライザー", "Listening to this computer": "PC の音を聞いています", "Listening to the microphone": "マイクを聞いています", "Playing your track": "曲を再生中", "Choose what to listen to": "聞く音を選んでください", "Computer sound": "PC の音", "Browser, Spotify, games": "ブラウザ、Spotify、ゲーム", "Voice and room": "声と部屋の音", "Your track": "自分の曲", "Ready-made sets": "おまかせセット", "Sound, lamp and timer in one click": "音・ランプ・タイマーをワンクリックで", "Coffee house, warm lamp, 25 min": "喫茶店、暖かいランプ、25 分", "Rain, reading ruler, 45 min": "雨、読書ルーラー、45 分", "A steady tone, night lamp, 60 min": "一定のトーン、夜のランプ、60 分", "Night roastery": "夜の焙煎", "The equalizer can't hear your music?": "イコライザーが音楽を拾わない？", "Press “Computer sound”: it hears speakers and USB headsets, no microphone needed. If that fails on your computer, pick a device by hand.": "「PC の音」を押してください。スピーカーも USB ヘッドセットも拾い、マイクは不要です。うまくいかない場合は手動で選んでください。", "Automatic": "自動", "Refresh the list": "リストを更新", "Soft pink noise": "やわらかいピンクノイズ", "Brown noise": "ブラウンノイズ", "Warm noise": "あたたかいノイズ", "Rain": "雨", "Brook": "小川", "Ocean surf": "波", "Wind": "風", "Fireplace": "暖炉", "Coffee house": "喫茶店", "Night train": "夜行列車", "Singing bowls": "シンギングボウル"}, AC_I18N_DICT.ja);
 
 // ---------------------------------------------------------------------------------------------
 // 5.42: Chinese and Japanese interface. The plugin's UI is written as Russian/English pairs; for zh and ja

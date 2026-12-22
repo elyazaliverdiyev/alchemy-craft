@@ -24134,3 +24134,71 @@ html body.theme-dark.theme-dark.theme-dark.theme-dark.theme-dark .artcraft-wide-
   .acs-row { grid-template-columns: 1fr; }
   .acs-head { flex-wrap: wrap; }
 }
+
+/* ===== 5.79.0: Pro in one screen ===== */
+.modal.acy-modal { --acy-bg: #fffdf9; --acy-ink: #2b1d12; --acy-dim: #6f5d4b; --acy-line: rgba(87, 59, 38, 0.18); --acy-on: #fdf1e3; --acy-accent: #b9612a; --acy-buy: #2b1d12; --acy-buy-ink: #fff6e8;
+  width: min(680px, 94vw); max-height: 94vh; padding: 28px 32px 22px; overflow: auto; border-radius: 22px; border: 1px solid var(--acy-line); background: var(--acy-bg); color: var(--acy-ink); }
+.theme-dark .modal.acy-modal { --acy-bg: #1e1812; --acy-ink: #f8ecdc; --acy-dim: #bda98f; --acy-line: rgba(255, 226, 190, 0.16); --acy-on: rgba(240, 178, 122, 0.12); --acy-accent: #f0b27a; --acy-buy: #f0b27a; --acy-buy-ink: #2a1608; }
+.modal.acy-modal .acy h2 { margin: 0; font-family: "Iowan Old Style", Georgia, serif; font-size: 31px; font-weight: 700; color: var(--acy-ink); }
+.modal.acy-modal .acy .acy-lead { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--acy-dim); }
+.modal.acy-modal .acy .acy-perks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 20px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.modal.acy-modal .acy .acy-perks li { position: relative; margin: 0; padding-left: 20px; line-height: 1.4; color: var(--acy-ink); }
+.modal.acy-modal .acy .acy-perks li::before { content: "✓"; position: absolute; left: 0; color: var(--acy-accent); font-weight: 700; }
+.modal.acy-modal .acy button { height: auto; margin: 0; box-shadow: none; cursor: pointer; white-space: normal; }
+.modal.acy-modal .acy button:focus-visible { outline: 2px solid var(--acy-accent); outline-offset: 2px; }
+.acy-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.modal.acy-modal .acy button.acy-plan { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; padding: 13px 15px; border: 1px solid var(--acy-line); border-radius: 14px; background: transparent; color: var(--acy-ink); text-align: left; transition: background 0.15s ease, border-color 0.15s ease; }
+.modal.acy-modal .acy button.acy-plan.is-active { border-color: var(--acy-accent); background: var(--acy-on); box-shadow: 0 0 0 1px var(--acy-accent); }
+.acy-plan-n { font-size: 13.5px; font-weight: 600; }
+.acy-plan-p { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; color: var(--acy-dim); }
+.acy-plan-p b { font-family: "Iowan Old Style", Georgia, serif; font-size: 25px; color: var(--acy-ink); }
+.acy-plan small { font-size: 12px; line-height: 1.35; color: var(--acy-dim); }
+.modal.acy-modal .acy button.acy-buy { display: block; width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 14px; background: var(--acy-buy); color: var(--acy-buy-ink); font-size: 16px; font-weight: 700; transition: transform 0.15s ease, filter 0.15s ease; }
+.modal.acy-modal .acy button.acy-buy:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.acy-under { margin-top: 8px; font-size: 12.5px; text-align: center; color: var(--acy-dim); }
+.acy-alt, .acy-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-top: 12px; }
+.modal.acy-modal .acy :is(.acy-alt, .acy-foot) button { padding: 4px 2px; border: 0; border-radius: 4px; background: transparent; color: var(--acy-accent); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.modal.acy-modal .acy .acy-foot button { color: var(--acy-dim); }
+.acy-key { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--acy-line); }
+.acy-key label { font-size: 13px; color: var(--acy-dim); }
+.acy-key-row { display: flex; gap: 8px; margin-top: 7px; }
+.modal.acy-modal .acy .acy-key-row input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 13px; border: 1px solid var(--acy-line); border-radius: 10px; background: transparent; color: var(--acy-ink); font-size: 13.5px; }
+.modal.acy-modal .acy .acy-key-row button { padding: 0 16px; border: 1px solid var(--acy-line); border-radius: 10px; background: transparent; color: var(--acy-ink); font-size: 13.5px; }
+.acy-status { min-height: 20px; margin-top: 7px; font-size: 13px; color: var(--acy-dim); }
+.acy-status[data-kind="bad"] { color: #c2410c; }
+.acy-status[data-kind="good"] { color: #3f8f1c; }
+.theme-dark .acy-status[data-kind="bad"] { color: #ff9d73; }
+.theme-dark .acy-status[data-kind="good"] { color: #a6e07a; }
+.acy-foot { margin-top: 6px; }
+.acy-tabs { display: flex; gap: 8px; margin: 0 30px 18px 0; }
+.modal.acy-modal .acy .acy-tabs button { padding: 7px 14px; border: 1px solid var(--acy-line); border-radius: 999px; background: transparent; color: var(--acy-ink); font-size: 13px; }
+.modal.acy-modal .acy .acy-tabs button.is-active { border-color: var(--acy-accent); background: var(--acy-on); }
+@media (max-width: 560px) {
+  .acy-plans, .modal.acy-modal .acy .acy-perks { grid-template-columns: 1fr; }
+}
+
+/* the free minute of Pro */
+body .artcraft-testdrive-banner { justify-content: flex-start; gap: 13px; padding: 9px 12px 9px 10px; border: 1px solid rgba(255, 220, 180, 0.16); background: #0c0a09; color: #fff3e2; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); font-family: inherit; font-size: 13px; }
+.td-ring { --left: 1; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: radial-gradient(circle, #0c0a09 0 14.5px, transparent 15px), conic-gradient(from 0deg, #ff2d6f, #ff8a3d calc(var(--left) * 200deg), #ffd54a calc(var(--left) * 360deg), rgba(255, 220, 180, 0.14) 0); }
+.td-text { display: flex; flex-direction: column; line-height: 1.3; }
+.td-text span { font-size: 12px; color: #cdb99d; }
+body .artcraft-testdrive-banner.is-paused .td-ring { opacity: 0.55; }
+body .artcraft-testdrive-banner button.td-buy-btn { height: auto; margin-left: 6px; padding: 8px 15px; border: 0; background: linear-gradient(180deg, #f2b27a, #dc8c50); color: #2a1608; font-size: 13px; font-weight: 700; box-shadow: none; }
+body .artcraft-testdrive-banner button.td-stop-btn { height: 30px; width: 30px; padding: 0; color: #cdb99d; font-size: 19px; box-shadow: none; }
+.td-end-row { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ===== 5.79.0: a field that writes with light is a dark screen with a bright ring ===== */
+.modal :is(input, textarea).ac-lit:not(#ac-i) { border: 1.5px solid transparent; border-radius: 11px; color: #fbf3e6;
+  background: linear-gradient(#0b0a0c, #0b0a0c) padding-box, linear-gradient(90deg, #4a2230, #4d3320 40%, #3c4220 70%, #1f3d45) border-box; box-shadow: 0 8px 18px -12px rgba(20, 8, 0, 0.8); caret-color: #ff9a4d; }
+.modal :is(input, textarea).ac-lit:not(#ac-i):focus { outline: none;
+  background: linear-gradient(#0b0a0c, #0b0a0c) padding-box, linear-gradient(90deg, #ff2d6f, #ff8a3d 40%, #c8f53d 70%, #2de2ff) border-box; box-shadow: 0 0 20px -5px rgba(255, 120, 60, 0.6); }
+.modal :is(input, textarea).ac-lit.ac-gt-on:not(#ac-i) { caret-color: transparent; }
+.modal .ac-gt.is-lit.is-lit .ac-gt-typed { color: #fbf3e6; opacity: 1; }
+.ac-gt.is-lit { --ac-caret: #fff1dc; --ac-beam-a: rgba(255, 138, 61, 0.55); --ac-beam-b: rgba(255, 45, 111, 0.2); }
+.ac-gt.is-lit .ac-beam { mix-blend-mode: screen; }
+.ac-gt.is-lit .ac-gt-ghost { color: #ffa25c; }
+.ac-gt.is-lit .ac-gt-ghost.is-in { opacity: 1; }
+@supports (background-clip: text) {
+  .ac-gt.is-lit .ac-gt-ghost { background: linear-gradient(90deg, #ff5a86, #ff9a4d 45%, #ffd95a); background-clip: text; color: transparent; }
+}

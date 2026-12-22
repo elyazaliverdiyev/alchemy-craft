@@ -1,7 +1,7 @@
 {
   "id": "artcraft-reader",
   "name": "Alchemy Craft",
-  "version": "5.78.0",
+  "version": "5.79.0",
   "minAppVersion": "1.5.0",
   "description": "Beautiful reading and writing: page styles, a glowing caret, focus modes, background sounds with an equalizer that moves to your music, plus Trello-style boards, a Miro-style whiteboard and walkable flowcharts.",
   "author": "Elyaz Aliverdiyev",

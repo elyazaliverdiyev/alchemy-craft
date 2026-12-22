@@ -53,6 +53,13 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.79.0
+
+- **Pro in one screen.** One choice, one button. After paying, copy the key from the email and return to Obsidian: it fills in by itself. The clipboard is read only after you press Buy, only when you come back to Obsidian, and only a string shaped like a Gumroad key is used.
+- **Fixed:** the $19 Patron plan opened the page of the $9.99 one.
+- **A kinder trial.** The clock stops while you look at the price, and one click gives you another minute.
+- **Fields that write with light** on the boards are now dark screens with a bright ring.
+
 ## What's new in 5.78.0
 
 **A calm first minute.** A new user used to meet three windows in a row. Now it is one, with three short steps: pick a page, write with light, choose a room. Everything can be clicked, and Skip, Esc or a click outside closes it. Run "Show the welcome" to see it again.
