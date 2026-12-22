@@ -2758,11 +2758,7 @@ class AlchemySonicStudioModal extends Modal {
             </select>
             <button class="sonic-device-refresh" id="sonic-dev-refresh">${isRu ? "Обновить" : "Refresh"}</button>
           </div>
-          <div class="sonic-device-hint" id="sonic-dev-hint">${
-            isRu
-              ? "Если у вас USB-гарнитура (например, Blue Yeti), микрофон не слышит звук ПК. Выберите здесь «Стерео микшер» / «Stereo Mix» / виртуальный кабель (VB-Cable) — либо оставьте «Авто»."
-              : "With a USB headset (e.g. Blue Yeti) the microphone can't hear PC audio. Pick \"Stereo Mix\" or a virtual cable (VB-Cable) here — or leave Auto."
-          }</div>
+          <div class="sonic-device-hint" id="sonic-dev-hint">${isRu ? "«Звук ПК» слышит всё, что играет на компьютере: браузер, Spotify, игры. Работает с колонками и USB-наушниками, микрофон не нужен." : "PC audio hears whatever this computer plays: a browser, Spotify, a game. It works with speakers and USB headsets, and needs no microphone."}</div>
         </div>
 
         <!-- 2. 6 CRAFT EQUALIZER STYLES -->
@@ -4369,9 +4365,47 @@ class AlchemyFlowPlugin extends Plugin {
   //    the carrier video track immediately terminates WASAPI loopback audio in Chromium/Electron!
   // 2. Falls back to getDisplayMedia({ audio: true, systemAudio: "include" }) if desktop constraints are restricted.
   // 3. Falls back to Loopback / Stereo Mix / VB-Cable / BlackHole input device or active DOM <audio>/<video> elements.
+  // getDisplayMedia only works when the main process has a display-media handler, so one is set
+  // for this single request and removed right after.
+  async requestLoopback(kind) {
+    if (typeof navigator.mediaDevices.getDisplayMedia !== "function") return null;
+    let ses = null;
+    let stream = null;
+    try {
+      const remote = window.require("electron").remote;
+      ses = remote && remote.session && remote.session.defaultSession;
+      if (!ses || typeof ses.setDisplayMediaRequestHandler !== "function") return null;
+      ses.setDisplayMediaRequestHandler((req, cb) => {
+        remote.desktopCapturer
+          .getSources({ types: ["screen"] })
+          .then((src) => cb(src && src[0] ? { video: src[0], audio: kind } : {}))
+          .catch(() => cb({}));
+      });
+      stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: { width: 32, height: 32, frameRate: 1 } });
+      if (stream && stream.getAudioTracks().length === 0) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        stream = null;
+      }
+    } catch (e) {
+      this._loopbackError = e && e.message;
+      stream = null;
+    }
+    try {
+      if (ses) ses.setDisplayMediaRequestHandler(null);
+    } catch (e) {}
+    return stream;
+  }
+
   async openSystemLoopbackStream() {
     if (!navigator.mediaDevices) return null;
     let stream = null;
+    this._loopbackError = null;
+
+    // Strategy 0 (Windows): the mix of all output devices. The plain "loopback" below cannot open some USB
+    // speakers and headsets ("Could not start audio source"); this one hears them, and no microphone is needed.
+    if (process.platform === "win32") {
+      stream = await this.requestLoopback("loopbackAllDevices");
+    }
 
     // Strategy A: Electron desktopCapturer sourceId + chromeMediaSource: "desktop"
     let desktopSourceId = null;
@@ -4389,7 +4423,7 @@ class AlchemyFlowPlugin extends Plugin {
       }
     } catch (e) {}
 
-    if (navigator.mediaDevices.getUserMedia) {
+    if (!stream && navigator.mediaDevices.getUserMedia) {
       const constraintVariants = [];
       if (desktopSourceId) {
         constraintVariants.push({
@@ -4429,35 +4463,8 @@ class AlchemyFlowPlugin extends Plugin {
       }
     }
 
-    // Strategy A2: modern Electron loopback. getDisplayMedia only works when the main process has a
-    // display-media handler, so one is set for this single request and removed right after.
-    if (!stream && typeof navigator.mediaDevices.getDisplayMedia === "function") {
-      let ses = null;
-      try {
-        const remote = window.require("electron").remote;
-        ses = remote && remote.session && remote.session.defaultSession;
-        if (ses && typeof ses.setDisplayMediaRequestHandler === "function") {
-          ses.setDisplayMediaRequestHandler((req, cb) => {
-            remote.desktopCapturer
-              .getSources({ types: ["screen"] })
-              .then((src) => cb(src && src[0] ? { video: src[0], audio: "loopback" } : {}))
-              .catch(() => cb({}));
-          });
-          stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: { width: 32, height: 32, frameRate: 1 } });
-          if (stream && stream.getAudioTracks().length === 0) {
-            stream.getTracks().forEach((tr) => tr.stop());
-            stream = null;
-          }
-        } else ses = null;
-      } catch (e) {
-        // "Could not start audio source" is a known Chromium/Electron limit when the speakers are a USB device.
-        this._loopbackError = e && e.message;
-        stream = null;
-      }
-      try {
-        if (ses) ses.setDisplayMediaRequestHandler(null);
-      } catch (e) {}
-    }
+    // Strategy A2: modern Electron loopback of the default output.
+    if (!stream) stream = await this.requestLoopback("loopback");
 
     // Strategy B: Chromium getDisplayMedia with systemAudio: "include"
     if (!stream && typeof navigator.mediaDevices.getDisplayMedia === "function") {
@@ -4971,15 +4978,9 @@ class AlchemyFlowPlugin extends Plugin {
 
     this.addCommand({
       id: "toggle-dark-craft-theme",
-      name: "Toggle dark page theme (Pro, not available yet)",
+      name: "Toggle dark page",
       callback: async () => {
-        if (!this.settings.isPro) {
-          new AlchemyCraftProModal(this.app, this).open();
-          return;
-        }
-        this.settings.darkCraftTheme = !this.settings.darkCraftTheme;
-        await this.saveSettings();
-        this.applyBodyClasses();
+        await this.setPageTheme(this.pgLook().theme === "dark" ? "auto" : "dark");
         this.updateDockUI();
       },
     });
@@ -6024,12 +6025,8 @@ class AlchemyFlowPlugin extends Plugin {
   }
 
   isDarkPage() {
-    return !!(
-      this.settings.artcraftTheme &&
-      this.settings.isPro &&
-      this.settings.darkCraftTheme &&
-      document.body.classList.contains("theme-dark")
-    );
+    // the dark palette is free and simply follows Obsidian's own dark scheme
+    return this.settings.artcraftTheme !== false && document.body.classList.contains("theme-dark");
   }
 
   noticeDarkPageState() {
@@ -14430,9 +14427,8 @@ class AlchemyFlowPlugin extends Plugin {
           this.settings.artcraftTheme = v;
           await notifyChange("Тема обновлена", "Theme updated");
         });
-        makeToggleRow(body, "Тёмная страница Midnight Craft", "Midnight Craft Dark Page", this.settings.darkCraftTheme, async (v) => {
-          this.settings.darkCraftTheme = v;
-          this.settings.surfaceMode = v ? "dark" : "warm";
+        makeToggleRow(body, "Всегда тёмная страница", "Always a dark page", this.settings.darkCraftTheme, async (v) => {
+          await this.setPageTheme(v ? "dark" : "auto");
           await notifyChange("Режим Midnight Craft обновлён", "Midnight Craft mode updated");
         });
         makeToggleRow(body, "3D-Книжный разворот и изгиб листа", "3D Book Spread & Page Curl", this.settings.bookSpreadMode, async (v) => {
@@ -14814,8 +14810,8 @@ class AlchemyCraftProModal extends Modal {
         svg: TIER_BRONZE_SVG,
         planKey: "1_year",
         desc: isRu
-          ? "Угостить автора чашкой свежего капучино и получить полный Pro-доступ на 1 год (Midnight Dark Craft, 12 фоновых звуков, крафтовый эквалайзер и 8-цветный граф)."
-          : "Treat the creator to a warm cappuccino and unlock all Pro features for 1 year (Midnight Dark Craft, 12 ambient soundscapes, craft equalizer & 8-color graph).",
+          ? "Угостить автора чашкой свежего капучино и получить полный Pro-доступ на 1 год (ночные темы «Библиотека» и «Ночная», 12 фоновых звуков, крафтовый эквалайзер и 8-цветный граф)."
+          : "Treat the creator to a warm cappuccino and unlock all Pro features for 1 year (the Library and Noir night looks, 12 ambient soundscapes, craft equalizer & 8-color graph).",
       },
       silver: {
         id: "silver",
@@ -16217,13 +16213,11 @@ class AlchemyFlowSettingTab extends PluginSettingTab {
     });
 
     new Setting(secPro)
-      .setName(isRu ? "Тёмная тема Midnight Craft" : "Midnight Craft Dark Mode")
-      .setDesc(isRu ? "Глубокий тёмный режим для чтения ночью." : "Deep dark mode for night reading.")
+      .setName(isRu ? "Всегда тёмная страница" : "Always a dark page")
+      .setDesc(isRu ? "Страница заметки тёмная даже в светлой схеме Obsidian. В тёмной схеме она темнеет сама. Бесплатно." : "Keeps the note page dark even in Obsidian's light scheme. In the dark scheme it turns dark by itself. Free.")
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.darkCraftTheme).onChange(async (val) => {
-          this.plugin.settings.darkCraftTheme = val;
-          await this.plugin.saveSettings();
-          this.plugin.applyBodyClasses();
+          await this.plugin.setPageTheme(val ? "dark" : "auto");
         })
       );
 
@@ -39053,7 +39047,7 @@ AC_SURFACE_TILES.push(
 const AC_PAGE_THEMES = [
   { id: "auto", en: "As Obsidian", ru: "Как в Obsidian", color: "linear-gradient(135deg, #ffffff 50%, #222 50%)" },
   { id: "light", en: "Light", ru: "Светлая", color: "#ffffff" },
-  { id: "dark", en: "Dark", ru: "Тёмная", color: "#1c1d21", pro: true },
+  { id: "dark", en: "Dark", ru: "Тёмная", color: "#1c1d21" },
 ];
 
 Object.assign(AlchemyFlowPlugin.prototype, {
@@ -39070,7 +39064,6 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (!AC_SURFACE_TILES.some((t) => t.id === surface)) surface = "white";
     if (AC_PRO_SURFACES.has(surface) && !pro) surface = "white";
     let theme = s.pageTheme || (s.darkCraftTheme ? "dark" : "auto");
-    if (theme === "dark" && !pro) theme = "auto";
     const obsDark = document.body.classList.contains("theme-dark");
     let dark = theme === "dark" || (theme === "auto" && obsDark);
     if (style === "night" || style === "terminal" || style === "library" || surface === "noir") dark = true;
@@ -39158,7 +39151,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   AlchemyFlowPlugin.prototype.onload = async function () {
     const r = await origLoad.apply(this, arguments);
     // Obsidian's light / dark switch changes the "as Obsidian" page at once
-    this.registerEvent(this.app.workspace.on("css-change", () => this.applyPageLook()));
+    this.registerEvent(this.app.workspace.on("css-change", () => this.applyBodyClasses()));
     // 5.31: panels that were pulled loose by a stray drag go back beside the note, once
     if (!this.settings.railsDockedV2) {
       this.settings.railsDockedV2 = true;

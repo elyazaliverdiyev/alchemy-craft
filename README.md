@@ -230,8 +230,8 @@ Nothing from your notes is sent anywhere. The free part needs no account.
 ## Known limits
 
 - Tested in Obsidian 1.15 and 1.8.10 on Windows. Not tested on macOS, Linux or mobile.
-- System audio for the equalizer is a Windows feature.
-- The page stays light in Obsidian's dark theme; the plugin has no dark page yet.
+- The equalizer hears PC audio (speakers and USB headsets, no microphone needed) on Windows. Not tested on macOS or Linux.
+- In Obsidian's dark scheme the plugin turns dark by itself, free. A few studio windows and the paper boards stay light on purpose.
 - The key sentence marker works in reading view only. The related notes block works in reading view and in Live Preview.
 - `CHANGES-5.5.0.md` lists what was checked, what was not, and what is left for the author.
 

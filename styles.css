@@ -24047,3 +24047,14 @@ body.theme-dark.theme-dark.theme-dark :is(.artcraft-wide-craft-modal, .artcraft-
 body.theme-dark.theme-dark.theme-dark :is(.artcraft-wide-craft-modal, .artcraft-capsule-modal) :is(button.mod-cta, .artcraft-rpg-stamp-note-btn) * { color: #2f6b0e; }
 .theme-dark.theme-dark .artcraft-creator-os-modal .artcraft-rpg-card { background: #ffffff; }
 .theme-dark.theme-dark.theme-dark .artcraft-wide-craft-modal .rpg-card-kicker-pill.is-voice, .theme-dark.theme-dark.theme-dark .artcraft-wide-craft-modal .rpg-card-kicker-pill.is-voice * { color: #2f6b0e; }
+
+/* ===== 5.77.0: the free dark palette: the row above the note stays readable over any background ===== */
+html body.theme-dark.artcraft-theme-active.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .workspace-leaf-content .artcraft-task-progress-wrap .artcraft-reading-stats-pill,
+html body.theme-dark.artcraft-theme-active.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .workspace-leaf-content .artcraft-top-bar-inner .artcraft-reading-stats-pill { background: rgba(30, 28, 34, 0.78); border-color: rgba(255, 255, 255, 0.1); color: #D9D2C4; }
+html body.theme-dark.artcraft-theme-active.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .workspace-leaf-content .artcraft-top-bar-inner .artcraft-reading-stats-pill svg,
+html body.theme-dark.artcraft-theme-active.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .workspace-leaf-content .artcraft-top-bar-inner .artcraft-craft-mini-btn svg { color: #E0A871; stroke: #E0A871; }
+html body.theme-dark.artcraft-theme-active.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .workspace-leaf-content .artcraft-top-bar-inner .artcraft-craft-mini-btn.is-active svg { color: #A6E07A; stroke: #A6E07A; }
+html body.theme-dark.artcraft-theme-active.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .workspace-leaf-content .artcraft-top-bar-inner :is(.artcraft-reading-stats-pill, .artcraft-craft-mini-btn) svg * { stroke: inherit; }
+html body.theme-dark.theme-dark.theme-dark.theme-dark.theme-dark .artcraft-wide-craft-modal :is(button.dc-primary-btn, button.artcraft-pay-action-btn.is-green),
+html body.theme-dark.theme-dark.theme-dark.theme-dark.theme-dark .artcraft-wide-craft-modal :is(button.dc-primary-btn, button.artcraft-pay-action-btn.is-green) * { color: #2f6b0e; }
+html body.theme-dark.theme-dark.theme-dark.theme-dark.theme-dark .artcraft-wide-craft-modal .rpg-card-kicker { color: #6b7280; }
