@@ -24110,7 +24110,7 @@ html body.theme-dark.theme-dark.theme-dark.theme-dark.theme-dark .artcraft-wide-
 .acs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .modal.acs-modal .acs button.acs-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; }
 .acs-src { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.modal.acs-modal .acs .acs-src button { display: grid; grid-template-columns: auto 1fr; align-items: center; justify-items: start; column-gap: 11px; padding: 10px 13px; text-align: left; white-space: normal; }
+.modal.acs-modal .acs .acs-src button { display: grid; grid-template-columns: auto 1fr; align-items: center; justify-items: start; gap: 0 11px; padding: 10px 13px; text-align: left; white-space: normal; }
 .acs-src button .acs-i { grid-row: 1 / 3; }
 .acs-src button b { font-size: 13.5px; font-weight: 600; }
 .acs-src button small { font-size: 12px; line-height: 1.35; color: var(--acs-dim); }
@@ -24202,3 +24202,6 @@ body .artcraft-testdrive-banner button.td-stop-btn { height: 30px; width: 30px; 
 @supports (background-clip: text) {
   .ac-gt.is-lit .ac-gt-ghost { background: linear-gradient(90deg, #ff5a86, #ff9a4d 45%, #ffd95a); background-clip: text; color: transparent; }
 }
+
+/* 5.79.1: the fox sits on the page itself, also in the dark palette */
+html body.theme-dark.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .artcraft-floating-dock.is-collapsed.has-fox { background: transparent; border-color: transparent; box-shadow: none; }
