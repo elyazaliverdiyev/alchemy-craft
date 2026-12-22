@@ -1,10 +1,12 @@
 # Alchemy Craft
 
-**A beautiful place to read and write in Obsidian, with a little living physics.** A caret that glows while you write, eleven page styles from a plain book to a royal manuscript, a home library, background sounds with an equalizer that moves to your music, Trello-style boards, a Miro-style whiteboard and flowcharts you can walk through. Everything stays plain Markdown and `.canvas` in your vault.
+**Write with light in Obsidian.** A ray walks ahead of your caret, fresh letters burn and cool into the page, and gold leaf, northern lights or a small cosmos rise from the line. Around it is a calm place to read and work: eleven page styles from a plain book to a royal manuscript, a home library, background sounds with an equalizer that moves to your music, Trello-style boards, a Miro-style whiteboard and flowcharts you can walk through. Everything stays plain Markdown and `.canvas` in your vault.
 
 Thank you to the first 500 people who installed it, and to everyone who bought a coffee. ☕
 
-![Write with light: a stream follows your words](media/stream.gif)
+![Write with light: gold, aurora, firebird, cosmos](media/lights.gif)
+
+Try the lights with your own words on the [website](https://elyazaliverdiyev.github.io/alchemy-craft/), nothing to install.
 
 ![Paste a paragraph and it lands like a stone in dust](media/dust.gif)
 
@@ -18,7 +20,7 @@ Thank you to the first 500 people who installed it, and to everyone who bought a
 
 | | |
 |---|---|
-| **Write with light.** The caret glows while you type and throws a soft beam with drifting dust ahead of your words; stop, and it fades. Light is free. Pro adds Sakura, Stars, Fireflies, Embers, Snow, Ink and Fountain pen, a living quill, and a typing counter with your records. | ![Quill](media/pen.gif) |
+| **Write with light.** The caret glows while you type and throws a soft beam with drifting dust ahead of your words; stop, and it fades. Light is free. Pro adds the four royal lights (Royal gold, Aurora, Firebird, Cosmos) and Sakura, Stars, Fireflies, Embers, Snow, Ink and Fountain pen, the miracle ray, letters that get hotter the faster you write, a quill, and a typing counter with your records. | |
 | **A home library.** Free: a bookshelf for your books and book files. Pro: a living room. Your books stand on lit shelves in a warm room: a lamp switch, LED strips that breathe, light that follows the hour. Hover a book and it leaves the shelf to turn in 3D; take it in your hands, turn it, and roll the wheel to bring it closer. Carry books between shelves, sort them by status or by your own collections, set a yearly goal and keep a reading streak. Real covers, found in the book's own language or pasted from the web. | |
 | **Read and mark books inside Obsidian.** EPUB, FB2 and PDF open as a real two-page book that remembers your place. Jump to any page, make the text larger with the mouse wheel, select words to mark them in four colours with margin notes, and collect quotes on one wall. | |
 | **A page that reads like a book.** Free: Alchemy, Book, Magazine, Minimal, Notebook, Night. Pro: Royal, Manuscript, Atelier, Library, Silk, with gold initials, red rubrics and seals, plus six fine papers and sheet edges. One calm, readable line at every width. | ![Stream](media/stream.gif) |
@@ -39,7 +41,7 @@ Thank you to the first 500 people who installed it, and to everyone who bought a
 |---|---|
 | Boards, whiteboard, algorithms, Path, bookshelf | The living 3D library with covers, quotes and a reading streak |
 | Six page styles, three papers, the dark theme | Five royal styles, six fine papers, sheet edges |
-| The glowing caret and the typing zoom | Seven more lights, the quill, the heat of the letters, flow light, paste dust |
+| The glowing caret and the typing zoom | Eleven more lights, the miracle ray, burning letters, the quill, flow light, paste dust |
 | Focus timer, 16 background sounds, the equalizer | The side shelf with colour groups, typing records |
 | Reading aloud, focus modes, sketches | Flowcharts and whiteboards inside a note, Structure this note |
 
@@ -52,6 +54,18 @@ Settings → Community plugins → Browse → search **"Alchemy Craft"** → Ins
 Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
+
+## What's new in 5.80.0
+
+**Royal lights (Pro).** Four new light styles, each with its own movement and its own way for letters to burn and cool:
+- **Royal gold**: gold leaf turns over and flashes as it falls, and filigree draws itself above and below the line.
+- **Aurora**: curtains of northern light rise from the words; the letters cool through green, blue and violet.
+- **Firebird**: glowing plumes swing out of the line among curling sparks.
+- **Cosmos**: nebulae, twinkling stars, small galaxies and a shooting star now and then.
+
+**Miracle ray (Pro).** A new caret look: a real cone of light ahead of the words, with slow shafts and dust inside. It keeps shining softly through a short pause.
+
+**Two new one-click presets**: Royal light and Night cosmos, in View → Writing. The welcome and the 60-second Pro trial now show these lights.
 
 ## What's new in 5.79.0
 

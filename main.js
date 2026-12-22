@@ -14063,6 +14063,9 @@ class AlchemyFlowPlugin extends Plugin {
     this.proTestDriveActive = true;
     this.proTestDrivePrev = { isPro: false };
     this.settings.isPro = true;
+    // someone who never chose a light sees the best one during the trial; nothing is saved
+    this._trialLight = (this.settings.caretStyle || "light") === "light" && (this.settings.caretLook || "beam") === "beam";
+    document.body.dataset.acCaret = this.acCaretEffective();
     this.applyBodyClasses();
     this.createFloatingDock();
     this.playTactileMicroFeedback("anchor");
@@ -14083,6 +14086,8 @@ class AlchemyFlowPlugin extends Plugin {
       clearInterval(this.proTestDriveTimer);
       this.proTestDriveTimer = null;
       this.proTestDriveActive = false;
+      this._trialLight = false;
+      window.setTimeout(() => (document.body.dataset.acCaret = this.acCaretEffective()), 0);
       banner.remove();
       if (this.settings.proTxHash) return; // bought meanwhile
       this.settings.isPro = false;
@@ -14760,7 +14765,7 @@ class AlchemyCraftProModal extends Modal {
     const perks = root.createEl("ul", { cls: "acy-perks" });
     [
       L("Пять королевских стилей и шесть видов бумаги", "Five royal styles and six fine papers"),
-      L("Перо у курсора, жар и свет букв", "A quill at the caret, letters that glow and cool"),
+      L("Одиннадцать светов для письма, луч и горящие буквы", "Eleven writing lights, the ray and burning letters"),
       L("Живая библиотека с 3D-книгами", "A living library with 3D books"),
       L("Полка закреплённых заметок с группами", "A side shelf with colour groups"),
       L("Схемы и доски прямо в заметке", "Flowcharts and whiteboards inside a note"),
@@ -31029,6 +31034,10 @@ const acDark = () => document.body.classList.contains("theme-dark") || acTzDarkO
 // the particles that trail it are drawn here.
 const AC_CARET_STYLES = [
   { id: "light", ru: "Свет", en: "Light", dot: "#7C6CF2" },
+  { id: "gold", ru: "Царское золото", en: "Royal gold", dot: "#E2B04A" },
+  { id: "aurora", ru: "Северное сияние", en: "Aurora", dot: "#4FE0B8" },
+  { id: "firebird", ru: "Жар-птица", en: "Firebird", dot: "#E8383F" },
+  { id: "cosmos", ru: "Космос", en: "Cosmos", dot: "#8A5CFF" },
   { id: "sakura", ru: "Сакура", en: "Sakura", dot: "#F06C9B" },
   { id: "stars", ru: "Звёзды", en: "Stars", dot: "#F5C542" },
   { id: "fireflies", ru: "Светлячки", en: "Fireflies", dot: "#A8D94A" },
@@ -31207,6 +31216,11 @@ class AcBeam {
 // fireflies, sparks and cooling coals, frost, wet ink).
 // =========================================================================
 const AC_LIGHT = {
+  // 5.80 the royal lights
+  gold: { c: [196, 134, 22], d: [255, 220, 138], r: [[206, 146, 24], [190, 124, 16], [170, 104, 14], [146, 86, 16]], rd: [[255, 250, 224], [255, 226, 142], [240, 186, 78], [200, 136, 40]] },
+  aurora: { c: [0, 156, 128], d: [156, 255, 220], r: [[0, 160, 116], [0, 140, 160], [70, 90, 220], [150, 60, 210]], rd: [[226, 255, 244], [130, 255, 212], [120, 200, 255], [190, 130, 255]] },
+  firebird: { c: [214, 50, 44], d: [255, 176, 112], r: [[236, 140, 24], [226, 80, 30], [200, 36, 50], [140, 14, 60]], rd: [[255, 246, 204], [255, 196, 88], [255, 96, 52], [206, 34, 74]] },
+  cosmos: { c: [96, 70, 220], d: [196, 190, 255], r: [[96, 70, 220], [120, 70, 224], [150, 66, 210], [180, 70, 190]], rd: [[255, 255, 255], [206, 212, 255], [176, 160, 255], [214, 120, 250]] },
   // c = colour on a light page, d = on a dark page; r = the cooling ramp of the particles (light / dark)
   light: { c: [112, 94, 238], d: [214, 206, 255], r: [[104, 84, 236], [118, 98, 242], [132, 112, 246], [148, 130, 250]], rd: [[236, 232, 255], [206, 196, 255], [170, 156, 255], [140, 124, 250]] },
   sakura: { c: [236, 96, 146], d: [255, 196, 218], r: [[236, 96, 146], [244, 124, 166], [248, 150, 184], [250, 176, 202]], rd: [[255, 186, 210], [252, 160, 194], [244, 136, 178], [232, 118, 164]] },
@@ -31277,6 +31291,10 @@ class AcLight {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.cv.remove();
   }
+  // the style of the light: the chosen one, or the one a demo stage plays
+  sty() {
+    return this.styleFn ? this.styleFn() : acCaretStyle();
+  }
   wake() {
     if (this.raf) return;
     this.last = performance.now();
@@ -31328,7 +31346,7 @@ class AcLight {
     this.rib = this.rib.filter((q) => !q || q.x <= x + 1 || Math.abs(q.y - (y + h * 0.4)) > h * 0.5);
     if (this.head && this.head.x > x) this.head.x = x;
     if (!this.reduce.matches) {
-      const st = acCaretStyle();
+      const st = this.sty();
       const R = Math.random;
       const k = Math.max(1.2, Math.min(2.4, h / 14));
       for (let i = 0; i < 4; i++) {
@@ -31340,7 +31358,7 @@ class AcLight {
     this.wake();
   }
   heatFx(r, h) {
-    const st = acCaretStyle();
+    const st = this.sty();
     const R = Math.random;
     const w = Math.max(2, r.r - r.l);
     // speed lines stream back along the line, like a car pulling away
@@ -31356,7 +31374,7 @@ class AcLight {
     const room = window.innerWidth - r.r;
     const x0 = r.r + h * 0.6;
     const y0 = r.t - h * 0.9;
-    this.dragon = { x0, y0, dir: room > h * 18 ? 1 : -1, t: 0, T: 230, h, st: acCaretStyle(), rings: [{ x: x0, y: y0, age: 0 }], eh: [], roared: 0 };
+    this.dragon = { x0, y0, dir: room > h * 18 ? 1 : -1, t: 0, T: 230, h, st: this.sty(), rings: [{ x: x0, y: y0, age: 0 }], eh: [], roared: 0 };
     for (let i = 0; i < 5; i++) this.spawn({ l: r.l - h * i * 0.6, r: r.r, t: r.t }, h, true);
   }
   add(p) {
@@ -31366,7 +31384,7 @@ class AcLight {
     return p;
   }
   spawn(r, h, nl) {
-    const st = acCaretStyle();
+    const st = this.sty();
     const R = Math.random;
     const k = Math.max(1.2, Math.min(2.4, h / 14));
     const w = Math.max(2, r.r - r.l);
@@ -32117,11 +32135,13 @@ class AcLight {
     const b = document.body.classList;
     const inverted = acTzDarkOn && !b.contains("theme-dark");
     this.dark = (this.inkDark === undefined ? b.contains("theme-dark") : this.inkDark) !== inverted;
-    const st = acCaretStyle();
+    const st = this.sty();
     const S = AC_LIGHT[st] || AC_LIGHT.light;
     const base = this.dark ? S.d : S.c;
     const R = Math.random;
     this.energy *= Math.pow(0.962, k);
+    // the miracle ray waits with you: it keeps shining softly through a short pause, as if it lit the next word
+    if (this.energy > 0.02 && now - this.lastKey < 2600 && this.lookFn && this.lookFn() === "ray") this.energy = Math.max(this.energy, 0.52 + 0.05 * Math.sin(this.t * 0.05));
     if (now - this.lastKey > 1400) this.heat = Math.max(0, this.heat - 0.0021 * k);
     const lv = this.heat < 0.3 ? 0 : this.heat < 0.6 ? 1 : this.heat < 0.9 ? 2 : 3;
     if (lv !== this.level) {
@@ -32278,6 +32298,10 @@ class AcLight {
         c.fillStyle = "rgb(" + rgb.join(",") + ")";
         c.globalAlpha = g;
         this.star(p.x, p.y, p.s * 1.2 * g, 0.4);
+        continue;
+      }
+      if (AC_ROYAL[ps]) {
+        this.drawRoyal(p, u, a, k, fx, fy, add);
         continue;
       }
       if (ps === "sakura") {
@@ -32573,7 +32597,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     light.heatFn = () => this.writingHeatOn();
     light.dragonFn = () => this.settings.writingDragon !== false;
     // 5.49: the look of the caret light; the soft beam is free, the others (halo, candle, comet, neon) are Pro
-    light.lookFn = () => (this.writingHeatOn() ? this.settings.caretLook || "beam" : "beam");
+    light.lookFn = () => (this.writingHeatOn() ? (this._trialLight ? "ray" : this.settings.caretLook || "beam") : "beam");
     if (!document.body.dataset.acInk) document.body.dataset.acInk = document.body.classList.contains("theme-dark") ? "dark" : "light";
     try {
       this.setupHeadingLight();
@@ -38052,6 +38076,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   // the trail styles past the plain light are Pro; without Pro the caret keeps the light trail
   acCaretEffective() {
     const st = this.settings.caretStyle || "light";
+    if (this._trialLight && this.settings.isPro) return "gold";
     return st === "light" || this.settings.isPro ? st : "light";
   },
 
@@ -38070,6 +38095,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       if (this.pgNeedPro(st ? (this.isRuUi() ? st.ru : st.en) : value)) return;
     }
     this.settings[key] = value;
+    if (key === "caretStyle" || key === "caretLook") this._trialLight = false;
     if (key === "glowCaret") document.body.toggleClass("ac-glow-caret", !!value);
     if (key === "typingMeter" && !value && this._meter && this._meter.el) this._meter.el.removeClass("is-on");
     if (key === "caretStyle") document.body.dataset.acCaret = this.acCaretEffective();
@@ -38124,6 +38150,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       const lk = s.caretLook || "beam";
       chips([
         ["beam", "Луч", "Beam"],
+        ["ray", "Луч чуда · Pro", "Miracle ray · Pro"],
         ["halo", "Ореол · Pro", "Halo · Pro"],
         ["flare", "Сияние · Pro", "Radiance · Pro"],
         ["candle", "Свеча · Pro", "Candle · Pro"],
@@ -40938,7 +40965,7 @@ const AC_TEMPER = [
     this._fxT = now;
     const dk = this.dark;
     const add = dk ? "lighter" : "source-over";
-    const st = acCaretStyle();
+    const st = this.sty();
     const S = AC_LIGHT[st] || AC_LIGHT.light;
     const base = dk ? S.d : S.c;
     // ---- the aura of a steady rhythm, just outside the page
@@ -41156,6 +41183,8 @@ const AC_TEMPER = [
 
 // writing presets: one click sets up a whole way of writing
 const AC_WRITE_PRESETS = [
+  { id: "royal", icon: "crown", ru: "Царский свет", en: "Royal light", pro: true, s: { glowCaret: true, caretStyle: "gold", caretLook: "ray", writingHeat: true, typingZoom: true, typingZoomScale: 1.9, typingZoomHold: 1.5, typingDark: true, writingPen: false, writingSheen: true, writingAura: true } },
+  { id: "cosmos", icon: "orbit", ru: "Ночь и космос", en: "Night cosmos", pro: true, s: { glowCaret: true, caretStyle: "cosmos", caretLook: "ray", writingHeat: true, typingZoom: true, typingZoomScale: 1.5, typingZoomHold: 1.5, typingDark: true, writingPen: false, writingSheen: true, writingAura: true } },
   { id: "room", icon: "flame", ru: "Писательская комната", en: "Writer's room", pro: true, s: { glowCaret: true, caretStyle: "embers", caretLook: "flare", writingHeat: true, typingZoom: true, typingZoomScale: 1.9, typingZoomHold: 1.5, typingDark: true, writingPen: true, writingSheen: true, writingAura: true } },
   { id: "calm", icon: "sparkle", ru: "Тихий свет", en: "Quiet light", pro: false, s: { glowCaret: true, caretStyle: "light", caretLook: "beam", typingZoom: false, typingDark: false, writingPen: false, writingAura: false } },
   { id: "sakura", icon: "flower-2", ru: "Сакура", en: "Sakura", pro: true, s: { glowCaret: true, caretStyle: "sakura", caretLook: "beam", typingZoom: true, typingZoomScale: 1.5, typingZoomHold: 0.8, typingDark: false, writingPen: false, writingSheen: true, writingAura: true } },
@@ -41177,6 +41206,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (!pr) return;
     if (pr.pro && !this.settings.isPro && this.pgNeedPro(this.isRuUi() ? pr.ru : pr.en)) return;
     Object.assign(this.settings, pr.s);
+    this._trialLight = false;
     await this.saveSettings();
     document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
     document.body.dataset.acCaret = this.acCaretEffective();
@@ -41385,7 +41415,7 @@ class AcWelcomeModal extends Modal {
     const stage = pg2.createDiv({ cls: "acw-stage" });
     const line = stage.createDiv({ cls: "acw-line" });
     const cv = stage.createEl("canvas", { cls: "acw-cv" });
-    pg2.createDiv({ cls: "acw-note", text: L("Светящийся курсор бесплатный. Перо и жар букв входят в Pro.", "The glowing caret is free. The quill and the heat of the letters are part of Pro.") });
+    pg2.createDiv({ cls: "acw-note", text: L("Светящийся курсор бесплатный. Царские света и луч входят в Pro.", "The glowing caret is free. The royal lights and the ray are part of Pro.") });
     const tryB = pg2.createDiv({ cls: "acw-acts" }).createEl("button", {
       text: p.settings.isPro ? L("Открыть черновик", "Open a scratch page") : L("Открыть черновик с Pro на 60 секунд", "Open a scratch page with 60 seconds of Pro"),
     });
@@ -41462,23 +41492,19 @@ class AcWelcomeModal extends Modal {
   runStage(stage, line, cv, ru) {
     const p = this.plugin;
     const phrases = ru
-      ? ["Свет идёт впереди слов.", "Буквы вспыхивают и остывают.", "Пауза, и перо сгорает."]
-      : ["The light walks ahead of the words.", "Letters glow, then cool down.", "Pause, and the quill burns away."];
+      ? ["Золото летит со строки.", "Северное сияние над словом.", "Жар-птица роняет перья.", "И целый космос на странице."]
+      : ["Gold leaf falls from the line.", "Aurora rises over a word.", "A firebird drops its plumes.", "A whole cosmos on the page."];
+    const styles = ["gold", "aurora", "firebird", "cosmos"];
+    let play = 0;
     const fx = Object.create(AcLight.prototype);
-    fx.ctx = cv.getContext("2d");
-    fx.dark = true;
-    fx.t = 0;
-    fx.embers = [];
-    fx.sweeps = [];
-    fx.lookFn = () => "flare";
-    fx.penKindFn = () => p.settings.writingPenKind || "royal";
-    fx.fxOn = (k) => k === "writingPen";
-    const car = { x: 0, y: 0, h: 30 };
+    Object.assign(fx, { ctx: cv.getContext("2d"), inkDark: true, t: 0, last: performance.now(), lastKey: 0, energy: 0, heat: 0, level: 0, parts: [], rib: [], head: null, dragon: null, tw: null, reduce: { matches: !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) } });
+    fx.styleFn = () => styles[play];
+    fx.lookFn = () => "ray";
+    const car = { x: 0, y: 0, h: 30, ax: 0, ay: 0 };
     fx.caret = () => car;
-    let energy = 0;
+    stage.dataset.st = styles[0];
     let alive = true;
     let mine = false; // the reader took the keyboard
-    let last = performance.now();
     const shown = () => stage.offsetParent !== null;
     const fit = () => {
       const d = window.devicePixelRatio || 1;
@@ -41493,15 +41519,8 @@ class AcWelcomeModal extends Modal {
     const tick = (now) => {
       if (!alive) return;
       requestAnimationFrame(tick);
-      if (!shown()) return void (last = now);
-      const k = Math.min(3, Math.max(0.25, (now - last) / 16.667));
-      last = now;
-      fx.t += k;
-      energy *= Math.pow(0.965, k);
-      fx.ctx.clearRect(0, 0, fx.W || 0, fx.H || 0);
-      const S = AC_LIGHT.embers || AC_LIGHT.light;
-      if (energy > 0.02) fx.beam(car.x, car.y, car.h, Math.min(1, energy), S, S.d, "lighter", k, 0, true, true);
-      fx.fxStep(now);
+      if (!shown()) return void (fx.last = now);
+      fx.step(now);
     };
     const put = (ch) => {
       fit();
@@ -41516,8 +41535,9 @@ class AcWelcomeModal extends Modal {
       car.x = r.right - off.left + 2;
       car.y = r.top - off.top + r.height / 2;
       car.h = r.height * 0.9;
-      energy = Math.min(1.2, energy + 0.3);
-      fx.fxType(null, { l: car.x - 8, r: car.x, t: car.y - car.h / 2 }, car.h, false);
+      fx.energy = Math.min(1.25, fx.energy + 0.3);
+      fx.lastKey = performance.now();
+      if (ch !== " " && !fx.reduce.matches) fx.spawn({ l: car.x - 8, r: car.x, t: car.y - car.h / 2 }, car.h, false);
     };
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     const demo = async () => {
@@ -41528,6 +41548,8 @@ class AcWelcomeModal extends Modal {
           continue;
         }
         line.empty();
+        play = i % styles.length;
+        stage.dataset.st = styles[play];
         for (const ch of phrases[i++ % phrases.length]) {
           if (!alive || mine || !shown()) break;
           put(ch);
@@ -41870,6 +41892,533 @@ const AC_PENS = [
     c.globalAlpha = e * (dk ? 0.14 : 0.08);
     c.drawImage(acGlowSprite(base, false), x + h * 4.4, y - h * 0.32, h * 0.64, h * 0.64);
     c.globalAlpha = 1;
+  };
+}
+
+// =========================================================================
+// 5.80: ROYAL LIGHTS. Four new light styles and a new caret look (all Pro).
+// Royal gold: gold leaf that turns and flashes as it falls, and filigree that draws itself above the line.
+// Aurora: curtains of northern light rise from the words. Firebird: glowing plumes sway out of the letters
+// among sparks. Cosmos: nebula breath, twinkling stars, a small galaxy and now and then a shooting star.
+// Miracle ray: a real projector cone ahead of the caret, with slow shafts of light and dust inside it.
+// Heavy shapes are drawn once to small sprites, so a frame stays as cheap as with the older styles.
+// =========================================================================
+const AC_ROYAL = { gold: 1, aurora: 1, firebird: 1, cosmos: 1 };
+{
+  const LR = AcLight.prototype;
+  const T2 = 6.283;
+  const css = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
+  const mix = (a, b, f) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * f));
+  const cache = new Map();
+  const sprite = (key, w, h, draw) => {
+    let s = cache.get(key);
+    if (!s) {
+      s = document.createElement("canvas");
+      s.width = w;
+      s.height = h;
+      draw(s.getContext("2d"), w, h);
+      cache.set(key, s);
+    }
+    return s;
+  };
+  // the second colour every light fades into far from the caret
+  const FAR = {
+    light: [[96, 74, 226], [104, 92, 236]],
+    sakura: [[204, 70, 150], [226, 104, 178]],
+    stars: [[206, 120, 0], [230, 146, 60]],
+    fireflies: [[60, 140, 60], [110, 196, 96]],
+    embers: [[206, 52, 30], [232, 84, 44]],
+    snow: [[50, 110, 220], [104, 160, 246]],
+    pen: [[32, 70, 150], [58, 104, 190]],
+    ink: [[42, 35, 62], [150, 140, 220]],
+    gold: [[176, 96, 10], [214, 128, 40]],
+    aurora: [[110, 70, 210], [132, 92, 240]],
+    firebird: [[170, 20, 80], [226, 52, 84]],
+    cosmos: [[150, 40, 190], [146, 70, 230]],
+  };
+  // ---------- sprites ----------
+  // the cone: brightest at the caret, as tall as the caret there, wider, softer and deeper in colour ahead
+  const coneSprite = (st, base, dk) =>
+    sprite("cone" + st + dk, 420, 260, (c, W, H) => {
+      const far = (FAR[st] || FAR.light)[dk ? 1 : 0];
+      const near = dk ? mix(base, [255, 255, 255], 0.6) : base;
+      const body = mix(base, far, dk ? 0.42 : 0.15);
+      const im = c.createImageData(W, H);
+      for (let x = 0; x < W; x++) {
+        const u = x / (W - 1);
+        const half = 0.36 + 0.5 * Math.pow(u, 0.85);
+        const soft = 0.1 + 0.42 * u;
+        const fall = Math.pow(1 - u, 1.12) * (0.62 + 0.38 * Math.exp(-u * 7));
+        const rgb = u < 0.2 ? mix(near, body, u / 0.2) : mix(body, far, Math.min(1, (u - 0.2) / 0.5));
+        for (let y = 0; y < H; y++) {
+          const v = Math.abs((y / (H - 1)) * 2 - 1);
+          let e = (half - v) / soft + 0.5;
+          e = Math.max(0, Math.min(1, e));
+          e = e * e * (3 - 2 * e);
+          const rim = Math.max(0, Math.min(1, (1 - v) / 0.12));
+          const i = (y * W + x) * 4;
+          im.data[i] = rgb[0];
+          im.data[i + 1] = rgb[1];
+          im.data[i + 2] = rgb[2];
+          im.data[i + 3] = 255 * fall * e * rim * (1 - 0.3 * v);
+        }
+      }
+      c.putImageData(im, 0, 0);
+    });
+  // shafts of light inside the cone; two of them slide over each other
+  const shaftSprite = (st, base, dk, n) =>
+    sprite("shaft" + st + dk + n, 420, 260, (c, W, H) => {
+      const rgb = dk ? mix(base, (FAR[st] || FAR.light)[1], 0.3) : base;
+      const seed = n ? 4.7 : 1.3;
+      const im = c.createImageData(W, H);
+      for (let x = 0; x < W; x++) {
+        const u = x / (W - 1);
+        const half = 0.36 + 0.5 * Math.pow(u, 0.85);
+        const fall = Math.pow(1 - u, 1.2) * Math.min(1, u * 6);
+        for (let y = 0; y < H; y++) {
+          const v = (y / (H - 1)) * 2 - 1;
+          const q = v / half;
+          if (Math.abs(q) >= 1) continue;
+          const s = 0.5 + 0.5 * Math.sin(q * 7.3 + seed) * Math.sin(q * 13.1 + seed * 2.3) + 0.25 * Math.sin(q * 23 + seed);
+          const i = (y * W + x) * 4;
+          im.data[i] = rgb[0];
+          im.data[i + 1] = rgb[1];
+          im.data[i + 2] = rgb[2];
+          im.data[i + 3] = 255 * fall * Math.max(0, s - 0.35) * Math.pow(1 - Math.abs(q), 0.8);
+        }
+      }
+      c.putImageData(im, 0, 0);
+    });
+  // one thread of an aurora curtain: bright at the foot, fading upward
+  const curtain = (rgb) =>
+    sprite("cur" + rgb.join(), 24, 96, (c, W, H) => {
+      const im = c.createImageData(W, H);
+      for (let y = 0; y < H; y++) {
+        const v = 1 - y / (H - 1);
+        const e = Math.min(1, v / 0.1) * Math.pow(1 - v, 1.7);
+        for (let x = 0; x < W; x++) {
+          const q = Math.sin((x / (W - 1)) * Math.PI);
+          const i = (y * W + x) * 4;
+          im.data[i] = rgb[0];
+          im.data[i + 1] = rgb[1];
+          im.data[i + 2] = rgb[2];
+          im.data[i + 3] = 255 * e * q * q;
+        }
+      }
+      c.putImageData(im, 0, 0);
+    });
+  // a firebird plume, root at the bottom, an eye at the top
+  const plume = (dk, n) =>
+    sprite("plume" + dk + n, 120, 240, (c, W, H) => {
+      const root = [W * 0.5, H * 0.97];
+      const bend = (n - 1) * 16;
+      const at = (t) => [root[0] + Math.sin(t * 1.9) * bend, root[1] - t * H * 0.76];
+      const A = dk ? [[176, 24, 52], [255, 92, 44], [255, 214, 120]] : [[150, 10, 50], [222, 58, 30], [226, 146, 30]];
+      c.lineCap = "round";
+      for (let i = 0; i < 96; i++) {
+        const t = 0.1 + (i / 96) * 0.84;
+        const [x, y] = at(t);
+        const len = W * 0.52 * Math.sin(Math.pow(t, 1.1) * 2.7) * (0.86 + 0.14 * Math.sin(i * 2.4));
+        const rgb = t < 0.55 ? mix(A[0], A[1], t / 0.55) : mix(A[1], A[2], (t - 0.55) / 0.45);
+        for (const s of [-1, 1]) {
+          const g = c.createLinearGradient(x, y, x + s * len, y);
+          g.addColorStop(0, css(rgb, 0.85));
+          g.addColorStop(1, css(mix(rgb, A[2], 0.5), 0));
+          c.strokeStyle = g;
+          c.lineWidth = 1.25;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.bezierCurveTo(x + s * len * 0.5, y - len * 0.5, x + s * len * 0.95, y - len * 0.55, x + s * len, y + len * 0.12);
+          c.stroke();
+        }
+      }
+      c.strokeStyle = css(dk ? [255, 240, 200] : [140, 60, 10], 0.9);
+      c.lineWidth = 1.6;
+      c.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const [x, y] = at((i / 20) * 0.86);
+        if (i) c.lineTo(x, y);
+        else c.moveTo(x, y);
+      }
+      c.stroke();
+      const [ex, ey] = at(0.86);
+      [[W * 0.2, [255, 206, 96], 0.85], [W * 0.145, [22, 150, 150], 0.95], [W * 0.09, [40, 60, 170], 1], [W * 0.04, [255, 246, 214], 1]].forEach(([r, rgb, a]) => {
+        const g = c.createRadialGradient(ex, ey, r * 0.3, ex, ey, r);
+        g.addColorStop(0, css(rgb, a));
+        g.addColorStop(0.75, css(rgb, a * 0.9));
+        g.addColorStop(1, css(rgb, 0));
+        c.fillStyle = g;
+        c.beginPath();
+        c.ellipse(ex, ey, r * 0.86, r * 1.1, 0, 0, T2);
+        c.fill();
+      });
+    });
+  // a small two-armed galaxy made of points
+  const galaxy = (dk) =>
+    sprite("gal" + dk, 160, 160, (c, W) => {
+      let s = 7;
+      const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const g = c.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W * 0.3);
+      g.addColorStop(0, dk ? "rgba(255,244,226,0.95)" : "rgba(110,60,200,0.8)");
+      g.addColorStop(0.25, dk ? "rgba(214,176,255,0.42)" : "rgba(120,70,210,0.3)");
+      g.addColorStop(1, "rgba(120,90,255,0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, W);
+      for (let i = 0; i < 620; i++) {
+        const q = Math.pow(rnd(), 0.7);
+        const a = (i % 2) * Math.PI + q * 5.4 + (rnd() - 0.5) * 0.9 * (1.2 - q);
+        const r = q * W * 0.47;
+        const rgb = dk ? mix([255, 226, 250], [116, 150, 255], q) : mix([150, 50, 190], [60, 80, 220], q);
+        c.fillStyle = css(rgb, (1 - q * 0.75) * 0.8);
+        const z = 0.5 + rnd() * 0.9;
+        c.fillRect(W / 2 + Math.cos(a) * r, W / 2 + Math.sin(a) * r, z, z);
+      }
+    });
+  // filigree: a stem that ends in a spiral, with two smaller scrolls on its back (unit size)
+  const SCROLL = (() => {
+    // curvature grows along the way: a gentle stem that winds itself into a spiral
+    const curl = (x, y, a, len, k0, k1, n) => {
+      const o = [[x, y, a]];
+      for (let i = 1; i <= n; i++) {
+        const f = i / n;
+        a += (k0 + (k1 - k0) * f * f * f) * (len / n);
+        x += Math.cos(a) * (len / n);
+        y += Math.sin(a) * (len / n);
+        o.push([x, y, a]);
+      }
+      return o;
+    };
+    const stem = curl(0, 0, -0.1, 3.6, -0.25, -9, 76);
+    const off = (i, da, len, k0, k1, n) => curl(stem[i][0], stem[i][1], stem[i][2] + da, len, k0, k1, n);
+    return [
+      { at: 0, w: 1, p: stem },
+      { at: 0.16, w: 0.72, p: off(12, 0.25, 1.5, 0.9, 17, 40) },
+      { at: 0.3, w: 0.62, p: off(24, -0.3, 1.15, -1.1, -21, 36) },
+      { at: 0.42, w: 0.55, p: off(34, 0.35, 1.0, 1.2, 24, 34) },
+    ];
+  })();
+
+  // ---------- what each letter gives off ----------
+  const _spawn = LR.spawn;
+  LR.spawn = function (r, h, nl) {
+    const st = this.sty();
+    if (!AC_ROYAL[st]) return _spawn.apply(this, arguments);
+    const R = Math.random;
+    const k = Math.max(1.2, Math.min(2.6, h / 14));
+    const w = Math.max(2, r.r - r.l);
+    const at = () => ({ x: r.l + R() * w, y: r.t + h * (0.05 + R() * 0.3) });
+    const put = (p) => this.add(Object.assign({ st }, p));
+    const count = (kind) => this.parts.reduce((n, p) => n + (p.st === st && p.kind === kind ? 1 : 0), 0);
+    if (st === "gold") {
+      const m = 2 + (R() < 0.4 ? 1 : 0) + (nl ? 4 : 0);
+      for (let i = 0; i < m; i++) {
+        const n = 4 + Math.floor(R() * 3);
+        put({ ...at(), kind: "leaf", vx: (R() - 0.35) * 1.7, vy: -0.9 - R() * 1.5, s: k * (1.1 + R() * R() * 2.6), rot: R() * T2, vr: (R() - 0.5) * 0.09, flip: R() * T2, vf: 0.07 + R() * 0.12, shape: Array.from({ length: n }, (_, j) => [((j + R() * 0.5) / n) * T2, 0.55 + R() * 0.6]), life: 110 + R() * 80 });
+      }
+      for (let i = 0; i < 2; i++) put({ ...at(), kind: "dust", vx: (R() - 0.4) * 1.3, vy: -0.4 - R() * 0.9, s: k * (0.3 + R() * 0.45), life: 70 + R() * 70 });
+      this.scr = (this.scr || 0) + 1;
+      if ((this.scr >= 6 || nl) && count("scroll") < 4) {
+        this.scr = 0;
+        this.scrUp = !this.scrUp;
+        put({ x: r.r + h * 0.35, y: r.t + h * (this.scrUp ? -0.12 : 1.12), kind: "scroll", up: this.scrUp ? 1 : -1, vx: 0.12, vy: this.scrUp ? -0.16 : 0.12, s: h * (0.62 + R() * 0.3), life: 130 });
+      }
+    } else if (st === "aurora") {
+      this.scr = (this.scr || 0) + 1;
+      if ((this.scr >= 4 || nl) && count("silk") < 6) {
+        this.scr = 0;
+        put({ x: r.r + h * (0.2 + R() * 1.4), y: r.t + h * 0.12, kind: "silk", vx: 0.1 + R() * 0.25, vy: -0.1 - R() * 0.12, s: h * (3.4 + R() * 2.6), tall: h * (1.5 + R() * 1.1), q: R(), life: 170 + R() * 60 });
+      }
+      const m = 1 + (R() < 0.4 ? 1 : 0);
+      for (let i = 0; i < m; i++) put({ ...at(), kind: "dust", vx: (R() - 0.4) * 0.8, vy: -0.4 - R() * 0.7, s: k * (0.35 + R() * 0.6), q: R(), life: 90 + R() * 60 });
+    } else if (st === "firebird") {
+      if (count("plume") < 11 && R() < (nl ? 1 : 0.3)) put({ ...at(), kind: "plume", vx: (R() - 0.3) * 1.5, vy: -0.6 - R() * 0.6, s: h * (0.7 + R() * 0.6), rot: (R() - 0.45) * 1.7, n: Math.floor(R() * 3), sw: 0.028 + R() * 0.02, life: 140 + R() * 60 });
+      const m = 2 + (R() < 0.5 ? 1 : 0) + (nl ? 3 : 0);
+      for (let i = 0; i < m; i++) put({ ...at(), kind: "spark", vx: (R() - 0.35) * 1.8, vy: -0.7 - R() * 1.7, s: k * (0.45 + R() * 0.55), spin: (R() < 0.5 ? -1 : 1) * (0.05 + R() * 0.07), life: 55 + R() * 55 });
+    } else {
+      if (count("neb") < 14 && R() < 0.42) put({ x: r.r + R() * h * 1.2, y: r.t + h * (0.1 + R() * 0.5), kind: "neb", vx: 0.12 + R() * 0.4, vy: -0.12 - R() * 0.35, s: h * (0.8 + R() * 1.1), q: R(), life: 120 + R() * 70 });
+      const m = 2 + (R() < 0.5 ? 1 : 0);
+      for (let i = 0; i < m; i++) {
+        const big = R() < 0.28;
+        put({ ...at(), kind: "star", big, vx: (R() - 0.35) * 1.5, vy: -0.4 - R() * 1.1, s: k * (big ? 0.85 + R() * 0.7 : 0.3 + R() * 0.4), q: R(), spin: (R() < 0.5 ? -1 : 1) * (0.015 + R() * 0.03), life: 90 + R() * 80 });
+      }
+      if (count("gal") < 2 && R() < (nl ? 0.5 : 0.045)) put({ x: r.r + h * (0.8 + R()), y: r.t - h * 0.3, kind: "gal", vx: 0.2 + R() * 0.25, vy: -0.3 - R() * 0.2, s: h * (0.8 + R() * 0.6), rot: R() * T2, life: 200 });
+      if (count("meteor") < 2 && R() < 0.07) put({ x: r.r + h * 0.4, y: r.t + h * 0.1, kind: "meteor", vx: (3.6 + R() * 2.4) * (h / 24), vy: -(1 + R() * 1.6) * (h / 24), s: k * 0.9, life: 46 + R() * 16 });
+    }
+    if (this.parts.length > 250) this.parts.splice(0, this.parts.length - 250);
+  };
+
+  // ---------- how it moves and shines; u = age 0..1, a = its fade ----------
+  const AUR = { d: [[96, 255, 196], [70, 226, 220], [124, 150, 255], [206, 112, 255]], l: [[0, 160, 116], [0, 140, 160], [70, 80, 220], [160, 50, 210]] };
+  const NEB = { d: [[128, 92, 255], [70, 120, 255], [232, 84, 206], [80, 200, 255]], l: [[110, 70, 230], [50, 90, 220], [200, 50, 170], [30, 140, 210]] };
+  const ramp = (L, q) => {
+    const x = Math.max(0, Math.min(0.999, q)) * (L.length - 1);
+    const i = Math.floor(x);
+    return mix(L[i], L[i + 1], Math.round((x - i) * 5) / 5);
+  };
+  LR.drawRoyal = function (p, u, a, k, fx, fy, add) {
+    const c = this.ctx;
+    const dk = this.dark;
+    const kd = p.kind;
+    if (kd === "leaf") {
+      // thrown up, then it turns over and over on the way down, and flashes when it faces the light
+      p.flip += p.vf * k;
+      p.vy = Math.min(p.vy + 0.026 * k, 0.5);
+      p.vx = p.vx * Math.pow(0.975, k) + (Math.sin(p.flip * 0.7 + p.ph) * 0.05 + fx * 0.012) * k;
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      p.rot += p.vr * k;
+      const f = Math.cos(p.flip);
+      const lit = Math.pow(Math.abs(Math.sin(p.flip + 0.6)), 10);
+      const L = dk ? [[168, 106, 30], [246, 194, 86], [255, 250, 220]] : [[122, 72, 8], [214, 152, 30], [255, 232, 150]];
+      const rgb = f > 0 ? mix(L[1], L[2], lit) : mix(L[0], L[1], 0.35 + lit * 0.65);
+      if (lit > 0.3) this.glow(L[1], p.x, p.y, p.s * 5.5, a * lit * (dk ? 0.75 : 0.45), false);
+      c.globalCompositeOperation = "source-over";
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.rot);
+      c.scale(1, 0.12 + 0.88 * Math.abs(f));
+      c.globalAlpha = a * 0.96;
+      c.fillStyle = css(rgb, 1);
+      c.beginPath();
+      p.shape.forEach(([q, r], i) => (i ? c.lineTo(Math.cos(q) * r * p.s, Math.sin(q) * r * p.s) : c.moveTo(Math.cos(q) * r * p.s, Math.sin(q) * r * p.s)));
+      c.closePath();
+      c.fill();
+      c.restore();
+      if (lit > 0.9 && p.s > 2) {
+        c.globalCompositeOperation = add;
+        c.globalAlpha = a * lit;
+        c.fillStyle = dk ? "rgb(255,255,240)" : "rgb(230,170,40)";
+        this.star(p.x, p.y, p.s * 0.75, 0.3);
+      }
+      return;
+    }
+    if (kd === "scroll") {
+      // the stem grows, the scrolls uncurl from it, and the oldest part goes first
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      const grow = 1 - Math.pow(1 - Math.min(1, u * 2.1), 2.2);
+      const gone = Math.max(0, (u - 0.52) / 0.48);
+      const gold = dk ? [255, 218, 130] : [186, 122, 16];
+      c.save();
+      c.translate(p.x, p.y);
+      c.scale(p.s, p.s * p.up);
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      SCROLL.forEach((S) => {
+        const g = Math.max(0, Math.min(1, (grow - S.at) / (1 - S.at)));
+        const n = S.p.length - 1;
+        const to = Math.floor(n * g);
+        const from = Math.floor(n * gone);
+        if (to - from < 2) return;
+        [[0.16, dk ? 0.14 : 0.08], [0.045, dk ? 0.95 : 0.85]].forEach(([lw, al]) => {
+          c.globalAlpha = al * Math.min(1, (1 - gone) * 1.6);
+          c.strokeStyle = css(gold, 1);
+          c.lineWidth = lw * S.w;
+          c.beginPath();
+          c.moveTo(S.p[from][0], S.p[from][1]);
+          for (let i = from + 1; i <= to; i++) c.lineTo(S.p[i][0], S.p[i][1]);
+          c.stroke();
+        });
+        if (g < 1) p.tip = S.at ? p.tip : S.p[to];
+      });
+      c.restore();
+      if (grow < 0.98 && p.tip) {
+        const tx = p.x + p.tip[0] * p.s;
+        const ty = p.y + p.tip[1] * p.s * p.up;
+        this.glow(dk ? [255, 244, 206] : gold, tx, ty, p.s * 0.3, 0.9, true);
+      }
+      return;
+    }
+    if (kd === "silk") {
+      p.x += (p.vx + fx * 0.05) * k;
+      p.y += p.vy * k;
+      const L = dk ? AUR.d : AUR.l;
+      const N = 40;
+      const env = Math.sin(Math.min(1, u) * Math.PI);
+      const seg = p.s / N;
+      for (let i = 0; i < N; i++) {
+        const s = i / (N - 1);
+        const wv = Math.sin(s * 5.2 + p.age * 0.032 + p.ph);
+        const fold = 0.55 + 0.45 * Math.sin(s * 15 - p.age * 0.05 + p.ph * 2 + wv);
+        const x = p.x + (s - 0.35) * p.s + Math.sin(s * 9 + p.age * 0.021) * seg * 2.4;
+        const y = p.y + wv * p.tall * 0.16;
+        const tall = p.tall * (0.62 + 0.38 * fold) * (0.7 + 0.3 * env);
+        c.globalAlpha = Math.sin(s * Math.PI) * env * (0.22 + 0.78 * fold) * (dk ? 0.3 : 0.15);
+        c.drawImage(curtain(ramp(L, p.q * 0.45 + s * 0.55)), x - seg * 2, y - tall, seg * 5, tall);
+      }
+      return;
+    }
+    if (kd === "plume") {
+      // a feather swings under its own eye as it goes up, then it slows and glows away
+      p.vy = p.vy * Math.pow(0.988, k) - 0.002 * k;
+      p.vx = p.vx * Math.pow(0.985, k) + fx * 0.012 * k;
+      const sw = Math.sin(p.age * p.sw * 1.7 + p.ph);
+      p.x += (p.vx + sw * 0.35) * k;
+      p.y += p.vy * k;
+      const H = p.s * 2 * Math.min(1, 0.35 + p.age / 26);
+      const W = (H / 2) * (0.84 + 0.16 * Math.cos(p.age * 0.045 + p.ph));
+      this.glow([255, 130, 50], p.x, p.y - H * 0.25, H * 0.62, a * (dk ? 0.34 : 0.14), false);
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.rot + sw * 0.34);
+      c.globalCompositeOperation = dk ? "lighter" : "source-over";
+      c.globalAlpha = a * (dk ? 0.92 : 0.88);
+      c.drawImage(plume(dk, p.n), -W / 2, -H * 0.72, W, H);
+      c.restore();
+      return;
+    }
+    if (kd === "spark") {
+      // sparks do not fly straight: each one turns on its own small spiral
+      const q = p.spin * k;
+      const vx = p.vx * Math.cos(q) - p.vy * Math.sin(q);
+      p.vy = (p.vx * Math.sin(q) + p.vy * Math.cos(q)) * Math.pow(0.985, k) - 0.012 * k;
+      p.vx = vx * Math.pow(0.985, k) + fx * 0.02 * k;
+      const ox = p.x;
+      const oy = p.y;
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      const rgb = this.col("firebird", u);
+      const fl = 0.7 + 0.3 * Math.sin(p.age * 0.9 + p.ph);
+      this.glow(rgb, p.x, p.y, p.s * 6, a * fl * (dk ? 0.7 : 0.4), false);
+      c.strokeStyle = css(rgb, 1);
+      c.globalAlpha = a * fl;
+      c.lineWidth = p.s * (1 - u * 0.5);
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(ox - p.vx * 2.6, oy - p.vy * 2.6);
+      c.lineTo(p.x, p.y);
+      c.stroke();
+      return;
+    }
+    if (kd === "neb") {
+      p.x += (p.vx + fx * 0.08) * k;
+      p.y += (p.vy + fy * 0.05) * k;
+      const rgb = ramp(dk ? NEB.d : NEB.l, p.q);
+      const r = p.s * (0.6 + u * 0.9);
+      this.glow(rgb, p.x, p.y, r * 1.5, Math.sin(Math.min(1, u) * Math.PI) * (dk ? 0.34 : 0.13), false);
+      return;
+    }
+    if (kd === "gal") {
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      p.rot += 0.014 * k;
+      const e = Math.sin(Math.min(1, u) * Math.PI);
+      const s = p.s * (0.5 + 0.7 * Math.min(1, u * 2));
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(-0.4);
+      c.scale(1, 0.55);
+      c.rotate(p.rot);
+      c.globalAlpha = Math.min(1, e * 1.2);
+      c.drawImage(galaxy(dk), -s, -s, s * 2, s * 2);
+      c.restore();
+      return;
+    }
+    if (kd === "meteor") {
+      p.vy += 0.045 * k;
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      const L = 12 * Math.min(1, p.age / 10);
+      const g = c.createLinearGradient(p.x, p.y, p.x - p.vx * L, p.y - p.vy * L);
+      const rgb = dk ? [226, 232, 255] : [80, 70, 220];
+      g.addColorStop(0, css(rgb, a));
+      g.addColorStop(0.3, css(rgb, a * 0.4));
+      g.addColorStop(1, css(rgb, 0));
+      c.globalAlpha = 1;
+      c.strokeStyle = g;
+      c.lineWidth = p.s * 1.1;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(p.x, p.y);
+      c.lineTo(p.x - p.vx * L, p.y - p.vy * L);
+      c.stroke();
+      this.glow(rgb, p.x, p.y, p.s * 7, a * (dk ? 0.9 : 0.5), true);
+      return;
+    }
+    // dust and stars: light grains on a slow swirl
+    if (p.spin) {
+      const q = p.spin * k;
+      const vx = p.vx * Math.cos(q) - p.vy * Math.sin(q);
+      p.vy = p.vx * Math.sin(q) + p.vy * Math.cos(q);
+      p.vx = vx;
+    }
+    p.vx = p.vx * Math.pow(0.982, k) + fx * 0.016 * k;
+    p.vy = p.vy * Math.pow(0.982, k) + (fy * 0.012 - 0.004) * k;
+    p.x += p.vx * k;
+    p.y += p.vy * k;
+    const tw = 0.5 + 0.5 * Math.sin(p.age * 0.26 + p.ph * 3);
+    const rgb = p.st === "aurora" ? ramp(dk ? AUR.d : AUR.l, p.q) : p.st === "cosmos" ? ramp(dk ? [[255, 255, 255], [170, 196, 255], [240, 176, 255]] : NEB.l, p.q) : this.col(p.st, u);
+    this.glow(rgb, p.x, p.y, p.s * (p.big ? 7 : 5), a * (0.25 + 0.4 * tw) * (dk ? 1 : 0.7), false);
+    c.globalAlpha = a * (0.45 + 0.55 * tw);
+    c.fillStyle = css(dk ? mix(rgb, [255, 255, 255], 0.5) : rgb, 1);
+    if (p.big) this.star(p.x, p.y, p.s * (0.7 + 0.5 * tw), p.ph * 0.1);
+    else {
+      c.beginPath();
+      c.arc(p.x, p.y, p.s * 0.8, 0, T2);
+      c.fill();
+    }
+  };
+
+  // ---------- the miracle ray ----------
+  const _beam = LR.beam;
+  LR.beam = function (x, y, h, e, S, base, add, k, lv, bar) {
+    if ((this.lookFn ? this.lookFn() : "beam") !== "ray") return _beam.apply(this, arguments);
+    const c = this.ctx;
+    const dk = this.dark;
+    const st = this.sty();
+    // it opens like an iris when you start and closes softly when you stop
+    const len = h * (3.6 + 2.6 * e + lv * 0.5);
+    const tall = h * (2.5 + 0.35 * e);
+    const br = 1 + 0.035 * Math.sin(this.t * 0.043) + 0.02 * Math.sin(this.t * 0.097);
+    c.globalCompositeOperation = add;
+    const cone = (s, a, dy, l, t) => {
+      c.globalAlpha = Math.max(0, Math.min(1, a));
+      c.drawImage(s, x, y - (tall * t) / 2 + dy, len * l * br, tall * t);
+    };
+    cone(coneSprite(st, base, dk), e * (dk ? 0.92 : 0.6), 0, 1, 1);
+    const sh = Math.sin(this.t * 0.019);
+    cone(shaftSprite(st, base, dk, 0), e * (dk ? 0.3 : 0.2) * (0.55 + 0.45 * sh), sh * h * 0.07, 0.96, 1 + 0.05 * sh);
+    cone(shaftSprite(st, base, dk, 1), e * (dk ? 0.3 : 0.2) * (0.55 - 0.45 * sh), -sh * h * 0.07, 1, 1 - 0.05 * sh);
+    // the glint it leaves on the line below
+    const ly = y + h * 0.86;
+    const g = c.createLinearGradient(x - h * 0.6, 0, x + len, 0);
+    g.addColorStop(0, css(base, 0));
+    g.addColorStop(0.22, css(dk ? mix(base, [255, 255, 255], 0.5) : base, dk ? 0.6 : 0.4));
+    g.addColorStop(1, css(base, 0));
+    c.globalAlpha = e;
+    c.fillStyle = g;
+    c.fillRect(x - h * 0.6, ly, len + h * 0.6, Math.max(0.8, h * 0.022));
+    // dust that crosses the light
+    if (!this.rdust) this.rdust = Array.from({ length: 38 }, () => ({ x: Math.random(), y: Math.random() * 2 - 1, v: 0.0008 + Math.random() * 0.0024, s: 0.35 + Math.random() * Math.random() * 1.1, ph: Math.random() * T2 }));
+    c.fillStyle = css(dk ? mix(base, [255, 255, 255], 0.6) : base, 1);
+    this.rdust.forEach((d) => {
+      d.x += d.v * k * (1 + e);
+      d.y += Math.sin(this.t * 0.021 + d.ph) * 0.0028 * k;
+      if (d.x > 1) {
+        d.x = 0;
+        d.y = Math.random() * 1.8 - 0.9;
+      }
+      const half = tall * 0.5 * (0.36 + 0.5 * Math.pow(d.x, 0.85));
+      const tw = 0.55 + 0.45 * Math.sin(this.t * 0.09 + d.ph * 2);
+      c.globalAlpha = Math.min(1, e * tw * Math.min(1, d.x * 9) * Math.pow(1 - d.x, 0.9) * (1 - Math.abs(d.y) * 0.5) * (dk ? 1 : 0.8));
+      c.beginPath();
+      c.arc(x + d.x * len, y + d.y * half, Math.max(0.5, (d.s * h) / 26), 0, T2);
+      c.fill();
+    });
+    if (!bar) return;
+    // the lamp itself: a white bar in a tight glow
+    c.globalAlpha = Math.min(1, 0.25 + e * (dk ? 0.8 : 0.5));
+    c.drawImage(acGlowSprite(base, false), x - h * 0.7, y - h * 1.1, h * 1.4, h * 2.2);
+    c.globalAlpha *= dk ? 0.6 : 0.45;
+    c.drawImage(acGlowSprite(dk ? mix(base, [255, 255, 255], 0.5) : base, true), x - h * 0.2, y - h * 0.98, h * 0.4, h * 1.96);
+    const bw = Math.max(2, h * 0.075);
+    const bh = h * 1.12;
+    c.globalAlpha = Math.min(1, 0.4 + e);
+    c.fillStyle = dk ? "rgb(255,255,255)" : css(mix(base, [0, 0, 0], 0.12), 1);
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x - bw / 2, y - bh / 2, bw, bh, bw / 2);
+    else c.rect(x - bw / 2, y - bh / 2, bw, bh);
+    c.fill();
   };
 }
 

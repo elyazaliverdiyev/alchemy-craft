@@ -24205,3 +24205,37 @@ body .artcraft-testdrive-banner button.td-stop-btn { height: 30px; width: 30px; 
 
 /* 5.79.1: the fox sits on the page itself, also in the dark palette */
 html body.theme-dark.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft.artcraft-dark-craft .artcraft-floating-dock.is-collapsed.has-fox { background: transparent; border-color: transparent; box-shadow: none; }
+
+/* 5.80: royal lights. ac-hot-c is the last glowing colour before a letter settles into the text */
+body[data-ac-caret="gold"] { --ac-caret: #C08A12; --ac-beam-a: rgba(200, 140, 20, 0.3); --ac-beam-b: rgba(200, 140, 20, 0.08); --ac-ghost-a: #B8790E; --ac-ghost-b: rgba(200, 140, 20, 0.08); --ac-hot-a: #C99212; --ac-hot-b: #A8700C; --ac-hot-c: #8A5A14; --ac-hot-g: rgba(236, 176, 50, 0.6); --ac-hot-dur: 2.3s; }
+body[data-ac-caret="aurora"] { --ac-caret: #0A9E80; --ac-beam-a: rgba(20, 170, 140, 0.3); --ac-beam-b: rgba(20, 170, 140, 0.08); --ac-ghost-a: #0A9E80; --ac-ghost-b: rgba(20, 170, 140, 0.08); --ac-hot-a: #00A47C; --ac-hot-b: #2A78D8; --ac-hot-c: #8A46D8; --ac-hot-g: rgba(40, 200, 160, 0.5); --ac-hot-dur: 2.6s; }
+body[data-ac-caret="firebird"] { --ac-caret: #D8322C; --ac-beam-a: rgba(224, 60, 44, 0.3); --ac-beam-b: rgba(224, 60, 44, 0.08); --ac-ghost-a: #C82A2A; --ac-ghost-b: rgba(224, 60, 44, 0.08); --ac-hot-a: #EE8A16; --ac-hot-b: #DC3A24; --ac-hot-c: #B02408; --ac-hot-g: rgba(255, 110, 40, 0.6); --ac-hot-dur: 2.4s; }
+body[data-ac-caret="cosmos"] { --ac-caret: #6046DC; --ac-beam-a: rgba(96, 70, 220, 0.3); --ac-beam-b: rgba(96, 70, 220, 0.08); --ac-ghost-a: #6046DC; --ac-ghost-b: rgba(96, 70, 220, 0.08); --ac-hot-a: #5A48E0; --ac-hot-b: #8A3ED0; --ac-hot-c: #C040A8; --ac-hot-g: rgba(120, 90, 255, 0.55); --ac-hot-dur: 2.6s; }
+body.theme-dark[data-ac-caret="gold"], body[data-ac-caret="gold"] .view-content.ac-tz-dark .cm-cursorLayer { --ac-caret: #FFF3CC; --ac-beam-a: rgba(255, 214, 120, 0.42); --ac-beam-b: rgba(255, 214, 120, 0.13); --ac-ghost-a: #FFDC8A; }
+body[data-ac-ink="dark"][data-ac-caret="gold"], .acw-stage[data-st="gold"] { --ac-hot-a: #FFFBE8; --ac-hot-b: #FFD774; --ac-hot-c: #C98F34; --ac-hot-g: rgba(255, 200, 90, 0.95); }
+body.theme-dark[data-ac-caret="aurora"], body[data-ac-caret="aurora"] .view-content.ac-tz-dark .cm-cursorLayer { --ac-caret: #D6FFF0; --ac-beam-a: rgba(120, 255, 210, 0.42); --ac-beam-b: rgba(120, 255, 210, 0.13); --ac-ghost-a: #9CFFDC; }
+body[data-ac-ink="dark"][data-ac-caret="aurora"], .acw-stage[data-st="aurora"] { --ac-hot-a: #F0FFFA; --ac-hot-b: #7CF7CB; --ac-hot-c: #A88CFF; --ac-hot-g: rgba(90, 255, 200, 0.85); }
+body.theme-dark[data-ac-caret="firebird"], body[data-ac-caret="firebird"] .view-content.ac-tz-dark .cm-cursorLayer { --ac-caret: #FFE3C2; --ac-beam-a: rgba(255, 150, 90, 0.42); --ac-beam-b: rgba(255, 150, 90, 0.13); --ac-ghost-a: #FFB070; }
+body[data-ac-ink="dark"][data-ac-caret="firebird"], .acw-stage[data-st="firebird"] { --ac-hot-a: #FFF8DC; --ac-hot-b: #FFA13E; --ac-hot-c: #F0375A; --ac-hot-g: rgba(255, 110, 50, 0.95); }
+body.theme-dark[data-ac-caret="cosmos"], body[data-ac-caret="cosmos"] .view-content.ac-tz-dark .cm-cursorLayer { --ac-caret: #EEEBFF; --ac-beam-a: rgba(170, 150, 255, 0.42); --ac-beam-b: rgba(170, 150, 255, 0.13); --ac-ghost-a: #C4BEFF; }
+body[data-ac-ink="dark"][data-ac-caret="cosmos"], .acw-stage[data-st="cosmos"] { --ac-hot-a: #FFFFFF; --ac-hot-b: #B9B4FF; --ac-hot-c: #E68AF6; --ac-hot-g: rgba(150, 120, 255, 0.95); }
+@keyframes ac-hot-royal {
+  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.42em var(--ac-hot-g), 0 0 0.1em var(--ac-hot-a); }
+  24% { color: var(--ac-hot-b); text-shadow: 0 0 0.3em var(--ac-hot-g); }
+  54% { color: var(--ac-hot-c); text-shadow: 0 0 0.14em var(--ac-hot-g); }
+  80% { color: color-mix(in srgb, var(--ac-hot-c) 40%, var(--text-normal)); text-shadow: none; }
+}
+body.ac-glow-caret[data-ac-caret="gold"][data-ac-caret] .cm-content .ac-hot,
+body.ac-glow-caret[data-ac-caret="aurora"][data-ac-caret] .cm-content .ac-hot,
+body.ac-glow-caret[data-ac-caret="firebird"][data-ac-caret] .cm-content .ac-hot,
+body.ac-glow-caret[data-ac-caret="cosmos"][data-ac-caret] .cm-content .ac-hot { animation-name: ac-hot-royal; }
+.acw-stage[data-st] .acw-ch { animation: acw-royal 2.4s ease-out both; }
+@keyframes acw-royal {
+  0% { color: var(--ac-hot-a); text-shadow: 0 0 0.42em var(--ac-hot-g), 0 0 0.1em var(--ac-hot-a); }
+  24% { color: var(--ac-hot-b); text-shadow: 0 0 0.3em var(--ac-hot-g); }
+  54% { color: var(--ac-hot-c); text-shadow: 0 0 0.14em var(--ac-hot-g); }
+  100% { color: #f4e9da; text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acw-stage[data-st] .acw-ch { animation: none; }
+}

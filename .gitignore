@@ -17,6 +17,8 @@
 !/media/*.gif
 !/media/*.png
 !/media/*.mp4
+!/media/cover.jpg
+!/media/light.js
 
 # background previews the plugin downloads in its gallery
 !/wallpapers/
