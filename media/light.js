@@ -1,6 +1,6 @@
 /* The writing light of Alchemy Craft, taken from the plugin's main.js by a script. MIT licence. */
 (() => {
-const acTzDarkOn = false, acTzInvert = false;
+let acTzDarkOn = false, acTzInvert = false;
 const acCaretStyle = () => document.body.dataset.acCaret || 'light';
 
 const AC_LIGHT = {
@@ -97,6 +97,7 @@ class AcLight {
   // is the paper under the words dark? Read from the text colour itself, because a style, a wallpaper or
   // "lights off while typing" can darken the screen around a page that stays light
   paper(view) {
+    if (acTzInvert) return; // the ink on screen is the night's, not the page's own
     try {
       const m = getComputedStyle(view.contentDOM).color.match(/[\d.]+/g);
       const L = m ? (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 : 0;
@@ -668,7 +669,7 @@ class AcLight {
         continue;
       }
       this.parts[alive++] = p;
-      const a = Math.min(1, p.age / 5) * (u < 0.4 ? 1 : Math.pow(1 - (u - 0.4) / 0.6, 1.4));
+      const a = Math.min(1, p.age / 5) * (u < 0.4 ? 1 : Math.pow(1 - (u - 0.4) / 0.6, 1.4)) * (p.dim || 1);
       const [fx, fy] = this.flow(p.x, p.y);
       const ps = p.st;
       c.globalCompositeOperation = (ps === "ink" || ps === "pen") && !this.dark ? "source-over" : add;
@@ -1597,7 +1598,7 @@ const AC_ROYAL = { gold: 1, aurora: 1, firebird: 1, cosmos: 1 };
   // ---------- sprites ----------
   // the cone: brightest at the caret, as tall as the caret there, wider, softer and deeper in colour ahead
   const coneSprite = (st, base, dk) =>
-    sprite("cone" + st + dk, 420, 260, (c, W, H) => {
+    sprite("cone" + st + dk, 300, 186, (c, W, H) => {
       const far = (FAR[st] || FAR.light)[dk ? 1 : 0];
       const near = dk ? mix(base, [255, 255, 255], 0.6) : base;
       const body = mix(base, far, dk ? 0.42 : 0.15);
@@ -1625,7 +1626,7 @@ const AC_ROYAL = { gold: 1, aurora: 1, firebird: 1, cosmos: 1 };
     });
   // shafts of light inside the cone; two of them slide over each other
   const shaftSprite = (st, base, dk, n) =>
-    sprite("shaft" + st + dk + n, 420, 260, (c, W, H) => {
+    sprite("shaft" + st + dk + n, 300, 186, (c, W, H) => {
       const rgb = dk ? mix(base, (FAR[st] || FAR.light)[1], 0.3) : base;
       const seed = n ? 4.7 : 1.3;
       const im = c.createImageData(W, H);
@@ -2268,28 +2269,6 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
         trace(c, P, 0, 1, (f) => 1.7 * (1 - f));
       }
     });
-  const tongue = (dk) =>
-    sprite("tongue" + dk, 80, 140, (c, W, H) => {
-      const L = dk ? [[255, 250, 214], [255, 190, 84], [255, 96, 34], [196, 30, 26]] : [[255, 206, 90], [250, 150, 34], [232, 84, 26], [180, 34, 20]];
-      const shape = (k, rgb, a) => {
-        const g = c.createLinearGradient(0, H * 0.97, 0, H * (1 - 0.95 * k));
-        g.addColorStop(0, css(rgb, a));
-        g.addColorStop(0.55, css(rgb, a * 0.75));
-        g.addColorStop(1, css(rgb, 0));
-        c.fillStyle = g;
-        c.beginPath();
-        c.moveTo(W / 2, H * 0.98);
-        c.bezierCurveTo(W * (0.5 + 0.5 * k), H * 0.94, W * (0.5 + 0.42 * k), H * (1 - 0.45 * k), W * (0.5 + 0.06 * k), H * (1 - 0.97 * k));
-        c.bezierCurveTo(W * (0.5 - 0.1 * k), H * (1 - 0.62 * k), W * (0.5 - 0.62 * k), H * 0.9, W / 2, H * 0.98);
-        c.fill();
-      };
-      c.filter = "blur(2px)";
-      shape(1, L[3], 0.5);
-      shape(0.86, L[2], 0.75);
-      shape(0.64, L[1], 0.85);
-      shape(0.4, L[0], 0.95);
-    });
-
   // ---------- shapes that grow, in unit size ----------
   const BOUGH = (() => {
     const main = curl(0, 0, -0.5, 2.5, 0.5, -0.9, 50, 1);
@@ -2360,6 +2339,40 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
     }
     _spawn.apply(this, arguments);
   };
+  // 5.82: with text right above, nothing may fly over it. The same things are born smaller and travel ahead,
+  // into the light, so the words that are already written stay clean
+  const GROWS = /^(scroll|silk|bough|astro|fern|frost|enso|flourish|gal|neb|plume|sun|wisp)$/;
+  const _born = LQ.spawn;
+  LQ.spawn = function (r, h) {
+    const had = this.parts.length;
+    _born.apply(this, arguments);
+    if (!this.crowd || this._show || this.parts.length <= had) return;
+    for (let i = had; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      if (GROWS.test(p.kind)) {
+        p.x = r.r + h * (0.9 + R() * 2.4);
+        p.y = r.t + h * (p.kind === "bough" || p.kind === "fern" || p.kind === "scroll" || p.kind === "flourish" ? 0.62 : p.kind === "frost" ? 0.8 : 0.35 + R() * 0.3);
+        p.s *= p.kind === "silk" ? 0.7 : 0.55;
+        if (p.tall) p.tall *= 0.45;
+        if (p.up) p.up = 1;
+        p.vy = (p.vy || 0) * 0.2;
+        p.vx = (0.25 + R() * 0.45) * (h / 26);
+        p.life *= 0.5;
+        p.ahead = true;
+      } else {
+        // born in the mouth of the light, blown along the cone, and never over the line above
+        p.x = r.r + h * (0.12 + R() * 0.8);
+        p.y = r.t + h * (0.18 + R() * 0.62);
+        p.vx = Math.abs(p.vx || 0) * 0.5 + (0.9 + R() * 2.1) * (h / 26);
+        p.vy = (p.y - r.t - h * 0.5) * 0.035;
+        p.s *= 0.8;
+        p.dim = 0.8;
+        p.ahead = true;
+        p.life *= 0.75;
+        if (p.spin) p.spin *= 0.4;
+      }
+    }
+  };
   const SPAWN = {
     sakura({ r, h, nl, k, at, put, kind, big }) {
       if (big(11, "bough", 2)) put({ kind: "bough", x: r.r + h * 0.1, y: r.t - h * 0.02, vx: 0, vy: -0.05, s: h * (0.85 + R() * 0.25), life: 250 });
@@ -2383,10 +2396,11 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
       if (R() < 0.7) put({ ...at(), kind: "dust", vx: (R() - 0.4) * 0.6, vy: -0.2 - R() * 0.5, s: k * (0.22 + R() * 0.35), q: 0, life: 80 + R() * 60 });
     },
     embers({ r, h, nl, k, at, put, kind }) {
-      for (let i = 0; i < 3; i++) if (kind("tongue") < 34) put({ x: r.r - R() * h * 1.5, y: r.t + h * (0.02 + R() * 0.12), kind: "tongue", vx: (R() - 0.5) * 0.16, vy: -0.16 - R() * 0.22, s: h * (0.34 + R() * R() * 0.8), life: 30 + R() * 34 });
-      const m = 2 + (R() < 0.6 ? 1 : 0) + (nl ? 4 : 0);
-      for (let i = 0; i < m; i++) put({ ...at(), kind: "spark", vx: (R() - 0.4) * 2, vy: -1 - R() * 2.1, spin: (R() < 0.5 ? -1 : 1) * (0.02 + R() * 0.07), s: k * (0.42 + R() * 0.6), life: 50 + R() * 60 });
-      if (kind("ash") < 12 && R() < 0.3) put({ ...at(), kind: "ash", vx: (R() - 0.4) * 1, vy: -0.9 - R() * 0.6, s: h * (0.09 + R() * 0.1), rot: R() * T2, vr: (R() - 0.5) * 0.08, flip: R() * T2, vf: 0.05 + R() * 0.06, k0: (R() - 0.5) * 2, life: 130 + R() * 70 });
+      // a few threads of fire, thin sparks that draw their own arcs, and once in a while a breath of ash
+      if (kind("thread") < 9 && R() < 0.62) put({ x: r.r - R() * h * 0.9, y: r.t + h * (0.04 + R() * 0.1), kind: "thread", vx: 0.05 + R() * 0.12, vy: -0.1 - R() * 0.12, s: h * (0.5 + R() * 0.7), bend: (R() - 0.5) * 2.4, life: 52 + R() * 40 });
+      const m = 2 + (R() < 0.4 ? 1 : 0) + (nl ? 3 : 0);
+      for (let i = 0; i < m; i++) put({ ...at(), kind: "spark", vx: (R() - 0.32) * 1.5, vy: -0.7 - R() * 1.5, spin: (R() < 0.5 ? -1 : 1) * (0.012 + R() * 0.045), s: k * (0.27 + R() * 0.3), life: 70 + R() * 70 });
+      if (kind("ash") < 4 && R() < 0.07) put({ ...at(), kind: "ash", vx: (R() - 0.4) * 0.8, vy: -0.7 - R() * 0.5, s: h * (0.035 + R() * 0.04), rot: R() * T2, vr: (R() - 0.5) * 0.06, flip: R() * T2, vf: 0.04 + R() * 0.05, k0: (R() - 0.5) * 2, life: 120 + R() * 60 });
     },
     snow({ r, h, nl, k, at, put, kind, big }) {
       if (big(10, "frost", 2)) put({ kind: "frost", x: r.r + h * 0.1, y: r.t - h * 0.3, vx: 0, vy: -0.03, s: h * (0.75 + R() * 0.3), life: 210 });
@@ -2415,6 +2429,8 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
     const c = this.ctx;
     const dk = this.dark;
     const D = DRAW[p.kind];
+    // when the caret catches up with something that grew in front of it, it lets go before the words arrive
+    if (p.ahead && this.head && p.x < this.head.x + this.head.h * 0.25 && Math.abs(p.y - this.head.y) < this.head.h * 3) p.age += k * 14;
     if (!D || (p.kind === "spark" && p.st !== "embers")) return _draw.apply(this, arguments);
     c.lineCap = "round";
     c.lineJoin = "round";
@@ -2675,18 +2691,40 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
       c.restore();
       this.glow(dk ? [250, 255, 214] : gl, p.x - Math.cos(Math.atan2(p.vy, p.vx)) * s * 0.36, p.y - Math.sin(Math.atan2(p.vy, p.vx)) * s * 0.36, s * 0.75, a * b, true);
     },
-    tongue(p, u, a, k, fx, fy, add, c, dk) {
-      p.x += (p.vx + fx * 0.06) * k;
+    thread(p, u, a, k, fx, fy, add, c, dk) {
+      // one tongue of flame as a jeweller would draw it: a single line, thick at the root, that sways and lets go
+      p.x += (p.vx + fx * 0.03) * k;
       p.y += p.vy * k;
       const e = Math.sin(Math.min(1, u) * Math.PI);
-      const H = p.s * (0.8 + 1.1 * e) * (0.9 + 0.1 * Math.sin(p.age * 0.7 + p.ph));
-      const W = p.s * (0.75 - 0.35 * u);
-      c.save();
-      c.translate(p.x, p.y + p.s * 0.3);
-      c.transform(1, 0, Math.sin(p.age * 0.24 + p.ph) * 0.3, 1, 0, 0);
-      c.globalAlpha = e * (dk ? 0.62 : 0.5);
-      c.drawImage(tongue(dk), -W / 2, -H, W, H);
-      c.restore();
+      const L = p.s * (0.45 + 0.75 * Math.min(1, u * 1.8));
+      const from = Math.max(0, (u - 0.5) * 1.7);
+      const n = 16;
+      let px = 0;
+      let py = 0;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const x = p.x + Math.sin(t * 3 + p.age * 0.085 + p.ph) * L * 0.13 * t + p.bend * L * 0.11 * t * t;
+        const y = p.y - L * t;
+        if (i && t > from) {
+          const w = Math.sin(Math.pow(t, 0.6) * Math.PI);
+          const rgb = t < 0.4 ? mix(dk ? [255, 246, 208] : [255, 190, 70], [255, 168, 66], t / 0.4) : mix([255, 168, 66], dk ? [222, 52, 40] : [196, 40, 24], (t - 0.4) / 0.6);
+          c.strokeStyle = css(rgb, 1);
+          c.globalAlpha = e * 0.16;
+          c.lineWidth = p.s * 0.13 * w;
+          c.beginPath();
+          c.moveTo(px, py);
+          c.lineTo(x, y);
+          c.stroke();
+          c.globalAlpha = e * (dk ? 0.9 : 0.85) * (1 - t * 0.45);
+          c.lineWidth = Math.max(0.35, p.s * 0.034 * w);
+          c.beginPath();
+          c.moveTo(px, py);
+          c.lineTo(x, y);
+          c.stroke();
+        }
+        px = x;
+        py = y;
+      }
     },
     spark(p, u, a, k, fx, fy, add, c, dk) {
       const q = p.spin * k;
@@ -2695,12 +2733,12 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
       p.vx = vx * Math.pow(0.978, k) + (fx * 0.035 + (R() - 0.5) * 0.1) * k;
       const T = p.tr || (p.tr = []);
       T.push(p.x, p.y);
-      if (T.length > 14) T.splice(0, 2);
+      if (T.length > 26) T.splice(0, 2);
       p.x += p.vx * k;
       p.y += p.vy * k;
       const rgb = this.col("embers", u);
       const fl = 0.72 + 0.28 * Math.sin(p.age * 1.1 + p.ph);
-      this.glow(rgb, p.x, p.y, p.s * 6.5, a * fl * (dk ? 0.65 : 0.4), false);
+      this.glow(rgb, p.x, p.y, p.s * 8, a * fl * (dk ? 0.5 : 0.3), false);
       c.strokeStyle = css(rgb, 1);
       for (let i = 2; i < T.length; i += 2) {
         c.globalAlpha = a * fl * (i / T.length) * 0.8;
@@ -2875,8 +2913,53 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
       }
     },
   };
+  // 5.82: the sprites of a light are drawn in idle moments, not under the first letter you type
+  LQ.warm = function (st, look) {
+    const key = st + look;
+    this.warmed = this.warmed || new Set();
+    if (this.warmed.has(key)) return;
+    this.warmed.add(key);
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 96;
+    const jobs = [];
+    [true, false].forEach((dk) => {
+      const fx = Object.create(LQ);
+      Object.assign(fx, { ctx: cv.getContext("2d"), W: 96, H: 96, inkDark: dk, t: 0, last: 0, lastKey: 0, energy: 0, heat: 0, level: 0, parts: [], rib: [], late: [], reduce: { matches: false } });
+      fx.styleFn = () => st;
+      fx.lookFn = () => look;
+      const car = { x: 20, y: 60, h: 20, ax: 0, ay: 0 };
+      fx.caret = () => car;
+      let t = 0;
+      jobs.push(() => ((fx.energy = 1), fx.stepQuiet((t += 16))));
+      for (let i = 0; i < 26; i++) jobs.push(() => (fx.spawn({ l: 20, r: 26, t: 50 }, 20, i % 5 === 0), fx.stepQuiet((t += 30))));
+    });
+    const idle = window.requestIdleCallback || ((f) => window.setTimeout(() => f({ timeRemaining: () => 6 }), 60));
+    const run = (dl) => {
+      do {
+        const j = jobs.shift();
+        if (!j) return;
+        try {
+          j();
+        } catch (e) {
+          return;
+        }
+      } while (dl.timeRemaining() > 5);
+      idle(run);
+    };
+    idle(run);
+  };
   // things born while others are drawn wait for the end of the frame
   const _step = LQ.step;
+  // the same step for a hidden rehearsal: it must not touch the page
+  LQ.stepQuiet = function (now) {
+    const dark = acTzInvert;
+    acTzInvert = false;
+    try {
+      this.step(now);
+    } finally {
+      acTzInvert = dark;
+    }
+  };
   LQ.step = function (now) {
     if (!this.late) this.late = [];
     _step.apply(this, arguments);
@@ -2889,7 +2972,7 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
   // ---------- Radiance: a small sunrise in front of the caret ----------
   // half a corona: many uneven rays that start at the caret and never reach back over the words
   const corona = (st, base, dk, n) =>
-    sprite("corona" + st + dk + n, 300, 300, (c, W, H) => {
+    sprite("corona" + st + dk + n, 220, 220, (c, W, H) => {
       const im = c.createImageData(W, H);
       const hi = dk ? mix(base, [255, 255, 255], 0.35) : base;
       const sd = n ? 2.9 : 0.7;
@@ -2980,16 +3063,32 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
     const had = new Set(this.parts);
     this.scr = 99;
     this.scr2 = {};
+    this._show = true;
     for (let i = 0; i < 16; i++) this.spawn({ l: r.r - h * 0.4, r: r.r + h * 0.4, t: r.t }, h, i % 3 === 0);
+    this._show = false;
     let j = 0;
     this.parts.forEach((p) => {
       if (had.has(p) || !Number.isFinite(p.vx)) return;
       const grows = want.indexOf(p.kind) !== 0 && /scroll|astro|fern|flourish|bough|frost|enso|silk|gal/.test(p.kind);
       if (grows) {
-        p.x += (R() - 0.3) * h * 5;
+        if (this.crowd) {
+          p.x = r.r + h * (0.7 + R() * 3.6);
+          p.y = r.t + h * 0.7;
+          p.s *= 0.62;
+          if (p.tall) p.tall *= 0.45;
+          if (p.up) p.up = 1;
+          p.vx = (0.3 + R() * 0.5) * (h / 26);
+          p.life *= 0.6;
+          p.ahead = true;
+        } else p.x += (R() - 0.3) * h * 5;
         return;
       }
-      const q = -Math.PI * (0.06 + 0.88 * ((j++ * 0.618) % 1));
+      // with text above, the finale is thrown forward along the line instead of up over the words
+      const q = this.crowd ? -0.42 + 1.1 * ((j++ * 0.618) % 1) : -Math.PI * (0.06 + 0.88 * ((j++ * 0.618) % 1));
+      if (this.crowd) {
+        p.x = r.r + h * 0.2;
+        p.ahead = true;
+      }
       const v = (1.6 + R() * 2.6) * Math.min(2.2, h / 20);
       p.vx = Math.cos(q) * v;
       p.vy = Math.sin(q) * v * 0.9;
@@ -3005,14 +3104,16 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
     const base = this.dark ? S.d : S.c;
     const o = 1 - Math.pow(1 - u, 3);
     c.globalCompositeOperation = add;
-    this.glow(base, F.x, F.y, F.h * (1.5 + o * 5), (1 - u) * (this.dark ? 0.5 : 0.28), false);
+    const cr = this.crowd;
+    this.glow(base, F.x + (cr ? F.h * 2.5 : 0), F.y, F.h * (1.5 + o * (cr ? 2.5 : 5)), (1 - u) * (this.dark ? 0.5 : 0.28), false);
     [1, 0.72].forEach((m, i) => {
       const r = F.h * 7.5 * o * m;
       c.globalAlpha = Math.pow(1 - u, 1.6) * (i ? 0.35 : 0.8);
       c.strokeStyle = css(base, 1);
       c.lineWidth = Math.max(0.6, F.h * 0.09 * (1 - u));
       c.beginPath();
-      c.arc(F.x, F.y, r, Math.PI * 1.02, Math.PI * 1.98);
+      if (cr) c.arc(F.x, F.y, r, -0.36, 0.7);
+      else c.arc(F.x, F.y, r, Math.PI * 1.02, Math.PI * 1.98);
       c.stroke();
     });
     c.globalAlpha = 1;

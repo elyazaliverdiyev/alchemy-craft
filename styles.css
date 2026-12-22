@@ -19203,7 +19203,7 @@ body.theme-dark[data-ac-caret="ink"], body[data-ac-caret="ink"] .view-content.ac
 .view-content.ac-tz-host::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -300px 0;
   z-index: 0;
   pointer-events: none;
   background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(10, 11, 17, 0.96), rgba(6, 7, 11, 0.99));
@@ -19216,15 +19216,8 @@ body.theme-dark[data-ac-caret="ink"], body[data-ac-caret="ink"] .view-content.ac
 .view-content.ac-tz-host > .ac-tz-on {
   position: relative;
   z-index: 1;
-  transition: filter 0.45s ease;
-}
-.view-content.ac-tz-invert > .ac-tz-on {
-  filter: invert(1) hue-rotate(180deg);
 }
 
-.view-content.ac-tz-invert > .ac-tz-on :is(img, video, canvas, iframe, .internal-embed.image-embed) {
-  filter: invert(1) hue-rotate(180deg);
-}
 
 /* View panel: the colour dot on the trail chips */
 .acv-section-writing .acv-swatch { width: 10px; height: 10px; border-radius: 50%; }
@@ -24258,20 +24251,6 @@ body.ac-glow-caret[data-ac-caret="stars"][data-ac-caret] .cm-content .ac-hot,
 body.ac-glow-caret[data-ac-caret="fireflies"][data-ac-caret] .cm-content .ac-hot,
 body.ac-glow-caret[data-ac-caret="embers"][data-ac-caret] .cm-content .ac-hot,
 body.ac-glow-caret[data-ac-caret="snow"][data-ac-caret] .cm-content .ac-hot { animation-name: ac-hot-royal; }
-/* a light page shown dark is inverted by a filter: these are the same dark-page colours, seen through it */
-body[data-ac-caret="light"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(43, 36, 81); --ac-hot-g: rgba(94, 79, 179, 0.85); }
-body[data-ac-caret="sakura"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(18, 6, 10); --ac-hot-b: rgb(93, 32, 52); --ac-hot-c: rgb(174, 95, 125); --ac-hot-g: rgba(160, 55, 95, 0.85); }
-body[data-ac-caret="stars"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(9, 5, 0); --ac-hot-b: rgb(56, 27, 0); --ac-hot-c: rgb(154, 99, 7); --ac-hot-g: rgba(95, 45, 0, 0.9); }
-body[data-ac-caret="fireflies"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 9, 0); --ac-hot-b: rgb(0, 33, 0); --ac-hot-c: rgb(55, 103, 0); --ac-hot-g: rgba(1, 56, 0, 0.9); }
-body[data-ac-caret="embers"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(22, 11, 0); --ac-hot-b: rgb(168, 69, 0); --ac-hot-c: rgb(255, 119, 91); --ac-hot-g: rgba(224, 89, 9, 0.95); }
-body[data-ac-caret="snow"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(0, 30, 50); --ac-hot-c: rgb(57, 91, 163); --ac-hot-g: rgba(3, 58, 98, 0.9); }
-body[data-ac-caret="ink"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(32, 26, 59); --ac-hot-c: rgb(88, 71, 147); --ac-hot-g: rgba(53, 43, 98, 0.6); }
-body[data-ac-caret="pen"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(10, 20, 30); --ac-hot-b: rgb(40, 82, 121); --ac-hot-c: rgb(81, 104, 178); --ac-hot-g: rgba(76, 142, 199, 0.6); }
-body[data-ac-caret="gold"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(9, 5, 0); --ac-hot-b: rgb(77, 37, 0); --ac-hot-c: rgb(158, 100, 9); --ac-hot-g: rgba(102, 47, 0, 0.95); }
-body[data-ac-caret="aurora"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 7, 2); --ac-hot-b: rgb(0, 67, 23); --ac-hot-c: rgb(115, 87, 202); --ac-hot-g: rgba(0, 78, 23, 0.85); }
-body[data-ac-caret="firebird"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(15, 8, 0); --ac-hot-b: rgb(162, 68, 0); --ac-hot-c: rgb(255, 116, 151); --ac-hot-g: rgba(237, 92, 32, 0.95); }
-body[data-ac-caret="cosmos"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(67, 62, 137); --ac-hot-c: rgb(154, 62, 170); --ac-hot-g: rgba(133, 103, 238, 0.95); }
-
 /* 5.81: the music stage */
 .ac-concert { position: fixed; z-index: 60; min-width: 340px; min-height: 190px; border-radius: 20px; overflow: hidden; resize: both; background: radial-gradient(90% 90% at 50% 100%, #14121c 0%, #0a0b11 62%); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5); }
 .ac-concert canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
@@ -24287,3 +24266,35 @@ body[data-ac-caret="cosmos"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0
 .ac-concert-b svg { width: 14px; height: 14px; }
 .ac-concert-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: 88%; padding: 8px 16px; border-radius: 999px; background: rgba(20, 19, 28, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); color: #eae5f4; font-size: 13px; text-align: center; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
 .ac-concert-note.is-on { opacity: 1; pointer-events: auto; }
+
+/* 5.82: night while you type, drawn as ordinary light text on a near-black page (no filter) */
+.view-content.ac-tz-night .ac-tz-on { --text-normal: #e9e3d6; --text-muted: #a9a397; --text-faint: #7d786f; --background-primary: #0a0b11; }
+.view-content.ac-tz-night .ac-tz-on .cm-content:not(#ac-i):not(#ac-j) { color: #e9e3d6; caret-color: #fff; }
+.view-content.ac-tz-night .ac-tz-on .cm-content :not(#ac-i):not(#ac-j):not(input, svg, svg *, img, video, canvas, iframe, .ac-ahead) { color: inherit; background: none; border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }
+.view-content.ac-tz-night .ac-tz-on .cm-line:not(#ac-i):not(#ac-j):not(.HyperMD-header)::before,
+.view-content.ac-tz-night .ac-tz-on .cm-line:not(#ac-i):not(#ac-j):not(.HyperMD-header)::after { background: none; }
+.view-content.ac-tz-night .ac-tz-on .cm-content :is(.HyperMD-header, .cm-strong):not(#ac-i):not(#ac-j):not(#ac-k) { color: #fff4dc; }
+.view-content.ac-tz-night .ac-tz-on .cm-content :is(.cm-hmd-internal-link, .cm-link, .cm-url, a):not(#ac-i):not(#ac-j):not(#ac-k) { color: #d9b36c; }
+.view-content.ac-tz-night .ac-tz-on .cm-content :is(.cm-inline-code, .HyperMD-codeblock, .callout, .cm-highlight, mark):not(#ac-i):not(#ac-j):not(#ac-k) { background: rgba(255, 255, 255, 0.07); }
+.view-content.ac-tz-night .ac-tz-on .inline-title:not(#ac-i):not(#ac-j) { color: #fff4dc; background: none; }
+.view-content.ac-tz-night .ac-tz-on .cm-sizer > :not(.cm-contentContainer):not(.inline-title) { opacity: 0.35; }
+body[data-ac-caret="light"] .ac-tz-night .cm-content { --ac-hot-a: #FFFFFF; --ac-hot-b: #D9D2FF; --ac-hot-g: rgba(170, 155, 255, 0.85); }
+body[data-ac-caret="sakura"] .ac-tz-night .cm-content { --ac-hot-a: #FFF3F7; --ac-hot-b: #FFC2D6; --ac-hot-c: #C97A98; --ac-hot-g: rgba(255, 150, 190, 0.85); }
+body[data-ac-caret="stars"] .ac-tz-night .cm-content { --ac-hot-a: #FFFBEA; --ac-hot-b: #FFE29A; --ac-hot-c: #C99236; --ac-hot-g: rgba(255, 205, 90, 0.9); }
+body[data-ac-caret="fireflies"] .ac-tz-night .cm-content { --ac-hot-a: #F6FFDC; --ac-hot-b: #D8FF8A; --ac-hot-c: #8FBF3E; --ac-hot-g: rgba(190, 245, 90, 0.9); }
+body[data-ac-caret="embers"] .ac-tz-night .cm-content { --ac-hot-a: #FFF4D0; --ac-hot-b: #FF9C45; --ac-hot-c: #E8482C; --ac-hot-g: rgba(255, 120, 40, 0.95); }
+body[data-ac-caret="snow"] .ac-tz-night .cm-content { --ac-hot-a: #FFFFFF; --ac-hot-b: #CDEBFF; --ac-hot-c: #86A8F0; --ac-hot-g: rgba(160, 215, 255, 0.9); }
+body[data-ac-caret="ink"] .ac-tz-night .cm-content { --ac-hot-a: #FFFFFF; --ac-hot-b: #E4DEFF; --ac-hot-c: #B7A6F2; --ac-hot-g: rgba(210, 200, 255, 0.6); }
+body[data-ac-caret="pen"] .ac-tz-night .cm-content { --ac-hot-a: #E4EEF8; --ac-hot-b: #8FB9E0; --ac-hot-c: #7F96E0; --ac-hot-g: rgba(67, 133, 190, 0.6); }
+body[data-ac-caret="gold"] .ac-tz-night .cm-content { --ac-hot-a: #FFFBE8; --ac-hot-b: #FFD774; --ac-hot-c: #C98F34; --ac-hot-g: rgba(255, 200, 90, 0.95); }
+body[data-ac-caret="aurora"] .ac-tz-night .cm-content { --ac-hot-a: #F0FFFA; --ac-hot-b: #7CF7CB; --ac-hot-c: #A88CFF; --ac-hot-g: rgba(90, 255, 200, 0.85); }
+body[data-ac-caret="firebird"] .ac-tz-night .cm-content { --ac-hot-a: #FFF8DC; --ac-hot-b: #FFA13E; --ac-hot-c: #F0375A; --ac-hot-g: rgba(255, 110, 50, 0.95); }
+body[data-ac-caret="cosmos"] .ac-tz-night .cm-content { --ac-hot-a: #FFFFFF; --ac-hot-b: #B9B4FF; --ac-hot-c: #E68AF6; --ac-hot-g: rgba(150, 120, 255, 0.95); }
+/* the glow of a fresh letter changes in small steps: the eye sees the same, the browser redraws far less */
+body.ac-glow-caret .cm-content .ac-hot.ac-hot { animation-timing-function: steps(9, end); }
+.modal.artcraft-view-modal .acv-tap { cursor: pointer; }
+.modal.artcraft-view-modal.artcraft-view-modal.artcraft-view-modal .acv-seg.acv-switch button.acv-chip.is-on { background: linear-gradient(180deg, #eba35c, #d9843a); border-color: transparent; box-shadow: none; }
+.modal.artcraft-view-modal.artcraft-view-modal.artcraft-view-modal .acv-seg.acv-switch button.acv-chip:focus-visible { box-shadow: 0 0 0 2px rgba(217, 132, 58, 0.45); }
+/* the close button of Obsidian 1.16 */
+.modal .modal-header-button.ac-close { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; z-index: 30; }
+.modal.artcraft-view-modal .modal-header-button.ac-close { top: 44px; right: 18px; }

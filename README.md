@@ -55,6 +55,18 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.82.0
+
+**Sharp and smooth while you write.** With the typing zoom and "Lights off while typing" the page used to pass through a colour filter and was stretched as a picture, so letters looked soft and typing stuttered. Now the night page is drawn as plain light text at its real size. Each light is also prepared in idle moments, so the first letters no longer hitch.
+
+**Your words stay clean.** When there is text above the line, gold, petals and stars fly ahead into the light instead of over the sentences you have already written.
+
+**Finer embers.** Thin threads of fire and sparks that draw their own arcs.
+
+**Real switches.** In the View panel every On/Off is one switch, and a click anywhere on its line turns it over.
+
+**Obsidian 1.16:** the close button is back in the plugin's windows.
+
 ## What's new in 5.81.0
 
 **Every Pro light is royal now.** The seven older lights are drawn anew:
