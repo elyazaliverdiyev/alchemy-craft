@@ -24270,7 +24270,8 @@ body.ac-glow-caret[data-ac-caret="snow"][data-ac-caret] .cm-content .ac-hot { an
 /* 5.82: night while you type, drawn as ordinary light text on a near-black page (no filter) */
 .view-content.ac-tz-night .ac-tz-on { --text-normal: #e9e3d6; --text-muted: #a9a397; --text-faint: #7d786f; --background-primary: #0a0b11; }
 .view-content.ac-tz-night .ac-tz-on .cm-content:not(#ac-i):not(#ac-j) { color: #e9e3d6; caret-color: #fff; }
-.view-content.ac-tz-night .ac-tz-on .cm-content :not(#ac-i):not(#ac-j):not(input, svg, svg *, img, video, canvas, iframe, .ac-ahead) { color: inherit; background: none; border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }
+.view-content.ac-tz-night .ac-tz-on .cm-content :not(#ac-i):not(#ac-j):not(input, svg, svg *, img, video, canvas, iframe, .ac-ahead) { color: inherit; background: none; box-shadow: none; }
+.view-content.ac-tz-night .ac-tz-on .cm-content :is(hr, td, th, .callout, .HyperMD-quote):not(#ac-i):not(#ac-j):not(#ac-k) { border-color: rgba(255, 255, 255, 0.14); }
 .view-content.ac-tz-night .ac-tz-on .cm-line:not(#ac-i):not(#ac-j):not(.HyperMD-header)::before,
 .view-content.ac-tz-night .ac-tz-on .cm-line:not(#ac-i):not(#ac-j):not(.HyperMD-header)::after { background: none; }
 .view-content.ac-tz-night .ac-tz-on .cm-content :is(.HyperMD-header, .cm-strong):not(#ac-i):not(#ac-j):not(#ac-k) { color: #fff4dc; }
@@ -24298,3 +24299,59 @@ body.ac-glow-caret .cm-content .ac-hot.ac-hot { animation-timing-function: steps
 /* the close button of Obsidian 1.16 */
 .modal .modal-header-button.ac-close { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; z-index: 30; }
 .modal.artcraft-view-modal .modal-header-button.ac-close { top: 44px; right: 18px; }
+
+/* 5.83: the fox with a face that feels. data-emo is set for a moment by what happens around her */
+svg.ac-fox .fox-lid { transform-box: view-box; transform: translateY(-1.5px); transition: transform 0.16s ease-out; }
+svg.ac-fox .fox-brow { transition: transform 0.18s ease-out; transform-origin: 50% 50%; }
+svg.ac-fox .fox-gem-stone { fill: var(--fox-gem, #8a7cf6); transition: fill 0.6s ease; }
+svg.ac-fox .fox-gem-glow { fill: var(--fox-gem, #8a7cf6); opacity: 0.09; transition: fill 0.6s ease, opacity 0.4s ease; }
+svg.ac-fox .fox-m-flat, svg.ac-fox .fox-m-laugh, svg.ac-fox .fox-eyes-love, svg.ac-fox .fox-eyes-star, svg.ac-fox .fox-tear, svg.ac-fox .fox-eye-wink { display: none; }
+svg.ac-fox[data-acc="scarf"] .fox-gem, svg.ac-fox[data-acc="book"] .fox-gem, svg.ac-fox[data-acc="cup"] .fox-gem { display: none; }
+/* laughing: closed happy eyes and an open mouth */
+svg.ac-fox:is(.is-happy, .is-pet, [data-emo="joy"], [data-emo="love"], [data-emo="wow"]) .fox-m-smile { display: none; }
+svg.ac-fox:is(.is-happy, .is-pet, [data-emo="joy"], [data-emo="love"]) .fox-m-laugh { display: inline; }
+svg.ac-fox[data-emo="joy"] .fox-eyes { display: none; }
+svg.ac-fox[data-emo="joy"] .fox-eyes-happy { display: inline; }
+svg.ac-fox[data-emo="joy"] .fox-blush { opacity: 0.95; }
+/* in love */
+svg.ac-fox[data-emo="love"] .fox-eyes, svg.ac-fox[data-emo="love"] .fox-eyes-happy { display: none; }
+svg.ac-fox[data-emo="love"] .fox-eyes-love { display: inline; transform-origin: 50% 50%; animation: acFoxPulse 0.7s ease-in-out 4; }
+svg.ac-fox[data-emo="love"] .fox-blush { opacity: 1; }
+/* amazed: stars in the eyes, brows up, a round mouth */
+svg.ac-fox[data-emo="wow"] .fox-mouth-open { display: inline; }
+svg.ac-fox[data-emo="wow"] .fox-eyes-star { display: inline; transform-origin: 50% 50%; animation: acFoxPulse 0.6s ease-in-out 4; }
+svg.ac-fox[data-emo="wow"] .fox-brow { transform: translateY(-2px); }
+svg.ac-fox[data-emo="wow"] .fox-gem-glow { opacity: 0.26; }
+/* sly: half closed lids, one brow up */
+svg.ac-fox[data-emo="sly"] .fox-lid { transform: translateY(4.6px); }
+svg.ac-fox[data-emo="sly"] .fox-brow.l { transform: translateY(1.3px) rotate(9deg); }
+svg.ac-fox[data-emo="sly"] .fox-brow.r { transform: translateY(-1.6px) rotate(-6deg); }
+/* proud: chin up, eyes almost closed */
+svg.ac-fox[data-emo="proud"] .fox-lid { transform: translateY(6.4px); }
+svg.ac-fox[data-emo="proud"] .fox-brow { transform: translateY(-1.4px); }
+svg.ac-fox[data-emo="proud"] .fox-head { rotate: -5deg; }
+svg.ac-fox[data-emo="proud"] .fox-gem-glow { opacity: 0.2; }
+/* focused with you: brows a little down */
+svg.ac-fox[data-emo="keen"] .fox-lid { transform: translateY(2.4px); }
+svg.ac-fox[data-emo="keen"] .fox-brow.l { transform: translateY(1.5px) rotate(12deg); }
+svg.ac-fox[data-emo="keen"] .fox-brow.r { transform: translateY(1.5px) rotate(-12deg); }
+/* sad: inner ends of the brows up, a flat mouth, ears down, one tear */
+svg.ac-fox[data-emo="sad"] .fox-m-smile { display: none; }
+svg.ac-fox[data-emo="sad"] .fox-m-flat, svg.ac-fox[data-emo="sad"] .fox-tear { display: inline; }
+svg.ac-fox[data-emo="sad"] .fox-tear { animation: acFoxTear 1.5s ease-in 2; }
+svg.ac-fox[data-emo="sad"] .fox-lid { transform: translateY(2.2px); }
+svg.ac-fox[data-emo="sad"] .fox-brow.l { transform: translateY(-0.6px) rotate(-20deg); }
+svg.ac-fox[data-emo="sad"] .fox-brow.r { transform: translateY(-0.6px) rotate(20deg); }
+svg.ac-fox[data-emo="sad"] .fox-ear.l { rotate: -20deg; }
+svg.ac-fox[data-emo="sad"] .fox-ear.r { rotate: 20deg; }
+/* a wink */
+svg.ac-fox[data-emo="wink"] .fox-eye.l { display: none; }
+svg.ac-fox[data-emo="wink"] .fox-eye-wink { display: inline; }
+svg.ac-fox[data-emo="wink"] .fox-brow.r { transform: translateY(-1.5px); }
+@keyframes acFoxPulse { 0%, 100% { scale: 1; } 50% { scale: 1.16; } }
+@keyframes acFoxTear { 0% { opacity: 0; translate: 0 -1px; } 25% { opacity: 1; } 100% { opacity: 0; translate: -1px 6px; } }
+/* she is larger when she sits alone in the corner, there is something to look at now */
+.artcraft-floating-dock.has-fox .ac-fox-host.is-mini svg.ac-fox { width: 32px; height: 37px; bottom: -4px; left: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  svg.ac-fox .fox-eyes-love, svg.ac-fox .fox-eyes-star, svg.ac-fox .fox-tear { animation: none; }
+}

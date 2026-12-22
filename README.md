@@ -55,6 +55,16 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.83.0
+
+**A new fox, with a character.** Drawn anew: combed fur, green eyes, a white-tipped tail and a stone on her neck that takes the colour of your writing light. She has feelings now: keen when you write in one breath, amazed at the finale of a light, proud of a finished task, in love when you pet her for long, sad when you throw a page away, sly when nothing happens. Her idle movements also cost much less, so the whole window is calmer.
+
+**Effects fly the way you like.** Above the words, as before, or ahead into the light. One click in View → Writing → Light, or the command "Writing effects: above the words or ahead".
+
+**Fixed**
+- Grey stripes at the sides of the night page.
+- Letters were soft for a second or two after you started typing. They are sharp from the start.
+
 ## What's new in 5.82.0
 
 **Sharp and smooth while you write.** With the typing zoom and "Lights off while typing" the page used to pass through a colour filter and was stretched as a picture, so letters looked soft and typing stuttered. Now the night page is drawn as plain light text at its real size. Each light is also prepared in idle moments, so the first letters no longer hitch.
