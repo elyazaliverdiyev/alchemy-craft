@@ -259,6 +259,15 @@ footer a { color: #6d5848; text-decoration: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .tier .steam path, .brand i, .caret.idle { animation: none; }
 }
+.propick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:center;margin:30px auto 14px;max-width:920px;text-align:left}
+.propics{display:grid;gap:18px}
+.propick figure{margin:0}
+.propick img{display:block;width:100%;border-radius:14px;border:1px solid rgba(87,59,38,.18)}
+.propick figcaption{margin-top:8px;font-size:14px;color:#6d5641}
+.propick ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.propick li{font-size:15px;line-height:1.45;color:#6d5641}
+.propick li b{display:block;color:#2b1d12;font-size:16px}
+@media(max-width:760px){.propick{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -313,7 +322,7 @@ footer a { color: #6d5848; text-decoration: none; }
       <div class="reveal"><s>A diagram tool</s><b>Algorithms</b><small>Build Mermaid flowcharts by clicking, then walk through them.</small></div>
       <div class="reveal"><s>A reading app</s><b>Reading page</b><small>Paper, grain, calm type, a reading width for any monitor.</small></div>
       <div class="reveal"><s>A habit tracker</s><b>Path</b><small>Goals with progress rings, today's cards, a weekly review.</small></div>
-      <div class="reveal"><s>A focus timer</s><b>Focus</b><small>Timer, soundscapes and a little fox who keeps you company.</small></div>
+      <div class="reveal"><s>A focus timer</s><b>Focus</b><small>Timer, 16 background sounds, an equalizer that moves to your music, and a little fox.</small></div>
     </div>
   </div>
 </section>
@@ -380,8 +389,8 @@ footer a { color: #6d5848; text-decoration: none; }
     <h2 class="reveal" style="margin-top:12px">A page that is calm to read.</h2>
     <p class="lead reveal">The plugin started as a reading room. That part is still its heart.</p>
     <div class="reading">
-      <div class="reveal"><b>Paper and grain</b><p>Book, Magazine, Minimal, Notebook and Night styles, in reading view and Live Preview.</p></div>
-      <div class="reveal"><b>Any monitor</b><p>Text size and reading width modes, including a portrait screen.</p></div>
+      <div class="reveal"><b>Paper and grain</b><p>Alchemy, Book, Magazine, Minimal, Notebook and Night styles, in reading view and Live Preview.</p></div>
+      <div class="reveal"><b>Day and night</b><p>Turns dark together with Obsidian. Text size and reading width for any monitor, including a portrait screen.</p></div>
       <div class="reveal"><b>Read aloud</b><p>System voices read the note and highlight the spoken word. Offline.</p></div>
       <div class="reveal"><b>Key sentences</b><p>The sentences that carry the note are underlined as they scroll into view.</p></div>
     </div>
@@ -397,7 +406,20 @@ footer a { color: #6d5848; text-decoration: none; }
   <div class="wrap center">
     <div class="kicker">The roastery</div>
     <h2 style="margin-top:12px;color:#2b1d12">Everything above is free.<br>Pro is a cup of coffee.</h2>
-    <p class="lead">Pro adds the Library and Noir night looks, 12 ambient soundscapes, the music equalizer and the 8-colour graph. Mostly, it keeps the project brewing.</p>
+    <p class="lead">Pro is the beautiful part on top: how the page looks and how writing feels. It also keeps the project brewing.</p>
+
+    <div class="propick">
+      <div class="propics"><figure><img src="media/pen.gif" alt="A quill writes a line with light, the letters glow and cool down" loading="lazy"><figcaption>A quill that writes with light</figcaption></figure><figure><img src="media/dust.gif" alt="A pasted paragraph lands on the page and raises fine dust" loading="lazy"><figcaption>Pasted text lands with weight</figcaption></figure></div>
+      <ul>
+        <li><b>Five royal page styles</b> Royal, Manuscript, Atelier, Library, Silk</li>
+        <li><b>Six fine papers</b> Cotton, Ivory, Parchment, Washi, Linen and Noir with gold flecks</li>
+        <li><b>A living pen</b> A quill or a fountain pen at the caret, wet ink, letters that heat up and cool</li>
+        <li><b>Seven more writing lights</b> Sakura, Stars, Fireflies, Embers, Snow, Ink, Fountain pen</li>
+        <li><b>The living library</b> Lit shelves, books you turn in 3D, covers, quotes, a reading streak</li>
+        <li><b>Side shelf and tools</b> Pinned notes in colour groups, flowcharts and whiteboards inside a note, one-click note structure</li>
+      </ul>
+    </div>
+    <p class="paynote">Not sure? The plugin has a 60-second Pro test drive. No card, no account.</p>
 
     <div class="tiers" id="tiers">
       <div class="tier" data-name="Warm Cappuccino" data-price="$4.99 / year" data-url="https://elyaz.gumroad.com/l/yclzu">
@@ -462,7 +484,7 @@ footer a { color: #6d5848; text-decoration: none; }
     <div class="wrap" style="max-width:820px">
       <div class="kicker" style="color:#9a5b23">Questions</div>
       <h2 style="margin:12px 0 18px;color:#2b1d12">Fair questions.</h2>
-      <details><summary>Is it really free?</summary><p>Yes. Boards, whiteboard, algorithms, bookshelf, Path, the typing zoom and the reading page are free and MIT licensed. Pro is optional.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes. Boards, whiteboard, algorithms, a bookshelf, Path, the timer, all 16 background sounds, the equalizer, six page styles, the dark theme and the glowing caret are free and MIT licensed. Pro is optional and adds the looks and effects listed above.</p></details>
       <details><summary>Will it slow Obsidian down?</summary><p>The physics only runs while something moves, then it sleeps. If anything feels slow on your machine, open an issue with your setup.</p></details>
       <details><summary>Does it work with my Kanban boards and canvases?</summary><p>Yes. Boards read the same <code>## heading</code> + task format as the Kanban plugin, and the whiteboard opens normal <code>.canvas</code> files. Files are only written when you change something.</p></details>
       <details><summary>The page zooms while I type. Can I turn it off?</summary><p>Yes. In the View panel, under "While you write", pick the zoom strength or turn it off, choose the caret trail (light, sakura, stars, fireflies, embers, snow, ink) and switch "lights off while typing" on or off. The same switches are in the plugin settings.</p></details>

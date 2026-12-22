@@ -1,6 +1,6 @@
 # Alchemy Craft
 
-**A beautiful place to read and write in Obsidian, with a little living physics.** A caret that glows while you write, eleven page styles from book to terminal, a home library with 3D books you can read and mark, Trello-style boards, a Miro-style whiteboard and flowcharts you can walk through. Everything stays plain Markdown and `.canvas` in your vault.
+**A beautiful place to read and write in Obsidian, with a little living physics.** A caret that glows while you write, eleven page styles from a plain book to a royal manuscript, a home library, background sounds with an equalizer that moves to your music, Trello-style boards, a Miro-style whiteboard and flowcharts you can walk through. Everything stays plain Markdown and `.canvas` in your vault.
 
 Thank you to the first 500 people who installed it, and to everyone who bought a coffee. ☕
 
@@ -18,18 +18,32 @@ Thank you to the first 500 people who installed it, and to everyone who bought a
 
 | | |
 |---|---|
-| **Write with light.** The caret glows while you type and throws a soft beam with drifting dust ahead of your words; stop, and it fades. Eight looks: Light, Sakura, Stars, Fireflies, Embers, Snow, Ink, Fountain pen. A quiet typing counter can greet your milestones and keep your records. | ![Caret](media/caret.gif) |
-| **A home library.** Your books stand on lit shelves in a warm room: a lamp switch, LED strips that breathe, light that follows the hour. Hover a book and it leaves the shelf to turn in 3D; take it in your hands, turn it, and roll the wheel to bring it closer. Carry books between shelves, sort them by status or by your own collections, set a yearly goal and keep a reading streak. Real covers, found in the book's own language or pasted from the web. | |
+| **Write with light.** The caret glows while you type and throws a soft beam with drifting dust ahead of your words; stop, and it fades. Light is free. Pro adds Sakura, Stars, Fireflies, Embers, Snow, Ink and Fountain pen, a living quill, and a typing counter with your records. | ![Quill](media/pen.gif) |
+| **A home library.** Free: a bookshelf for your books and book files. Pro: a living room. Your books stand on lit shelves in a warm room: a lamp switch, LED strips that breathe, light that follows the hour. Hover a book and it leaves the shelf to turn in 3D; take it in your hands, turn it, and roll the wheel to bring it closer. Carry books between shelves, sort them by status or by your own collections, set a yearly goal and keep a reading streak. Real covers, found in the book's own language or pasted from the web. | |
 | **Read and mark books inside Obsidian.** EPUB, FB2 and PDF open as a real two-page book that remembers your place. Jump to any page, make the text larger with the mouse wheel, select words to mark them in four colours with margin notes, and collect quotes on one wall. | |
-| **A page that reads like a book.** Eleven text styles (Alchemy, Book, Magazine, Minimal, Notebook, Night, Studio, Letter, Terminal, Scholar, Vivid), each with its own touches: drop caps, pull quotes, washi tape, an airmail border, torn or scalloped sheet edges. One calm, readable line at every width. | ![Stream](media/stream.gif) |
-| **Text lands with weight.** Paste or drop a block and it settles like a stone set down in a dusty room: a soft ring, fine dust along the floor, two small clouds. | ![Dust](media/dust.gif) |
+| **A page that reads like a book.** Free: Alchemy, Book, Magazine, Minimal, Notebook, Night. Pro: Royal, Manuscript, Atelier, Library, Silk, with gold initials, red rubrics and seals, plus six fine papers and sheet edges. One calm, readable line at every width. | ![Stream](media/stream.gif) |
+| **Text lands with weight (Pro).** Paste or drop a block and it settles like a stone set down in a dusty room: a soft ring, fine dust along the floor, two small clouds. | ![Dust](media/dust.gif) |
 | **Boards that feel alive.** Your own lists (`## headings`, the Kanban plugin format), labels, WIP limits with a fill meter, covers, due dates, repeating cards, templates, archive. Cards hang on pins and sway; a full list throws a card back. | ![Board](media/board.gif) |
 | **Algorithms on a clothesline.** Every Mermaid flowchart in your vault hangs as a blueprint. Edit one by clicking its steps: next step, a fork, a link. | ![Workshop](media/workshop.gif) |
 | **Walk through a flowchart.** It asks the questions, you click the answers, the path lights up. Made for the moment the situation is happening. | ![Walk through](media/walk.gif) |
 | **A Miro-style whiteboard.** Stickies, shapes, connectors (pull one into empty space and a sticky grows), frames, a pen, pictures. Saved as Obsidian `.canvas`. | ![Whiteboard](media/whiteboard.gif) |
 | **Your Path.** Cards tagged `#goal` with progress rings, everything due today from all boards, a weekly review, and XP as coins falling into a jar. | ![Path](media/path.gif) |
-| **Calm tabs and a side shelf.** Open notes as quiet tabs, pin the ones you always need to a side shelf like in a browser, and gather them into colour groups. | |
-| **Small things done well.** Finished tasks show their date in small grey type with no emoji. Structure this note turns a wall of text into sections and lists offline, with a preview, a backup and Undo. | |
+| **Sounds that move.** Rain, a fireplace, a night train and 13 more background sounds, and an equalizer in ten looks that follows whatever your computer plays: a browser, Spotify, a game. On Windows it hears speakers and USB headsets with no microphone. Free. | |
+| **Dark by itself.** Switch Obsidian to its dark scheme and the pages, panels and sidebars follow. Free. | |
+| **Calm tabs and a side shelf.** Open notes as quiet tabs. Pro: pin the ones you always need to a side shelf like in a browser, and gather them into colour groups. | |
+| **Small things done well.** Finished tasks show their date in small grey type with no emoji. Structure this note (Pro) turns a wall of text into sections and lists offline, with a preview, a backup and Undo. | |
+
+## Free and Pro
+
+| Free, forever | Pro ($4.99 a year, $9.99 once) |
+|---|---|
+| Boards, whiteboard, algorithms, Path, bookshelf | The living 3D library with covers, quotes and a reading streak |
+| Six page styles, three papers, the dark theme | Five royal styles, six fine papers, sheet edges |
+| The glowing caret and the typing zoom | Seven more lights, the quill, the heat of the letters, flow light, paste dust |
+| Focus timer, 16 background sounds, the equalizer | The side shelf with colour groups, typing records |
+| Reading aloud, focus modes, sketches | Flowcharts and whiteboards inside a note, Structure this note |
+
+You can try Pro for 60 seconds from inside the plugin, with no card and no account. Pro is sold on the [website](https://elyazaliverdiyev.github.io/alchemy-craft/#panel-checkout).
 
 ## Install
 
@@ -38,6 +52,19 @@ Settings → Community plugins → Browse → search **"Alchemy Craft"** → Ins
 Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
+
+## What's new in 5.78.0
+
+**A calm first minute.** A new user used to meet three windows in a row. Now it is one, with three short steps: pick a page, write with light, choose a room. Everything can be clicked, and Skip, Esc or a click outside closes it. Run "Show the welcome" to see it again.
+
+**The sound window, in order.** Sounds are grouped into Nature, Places, Noise and Tones, the equalizer has its own section, and the rare device settings are folded away. It now has a dark version.
+
+**The Pro window tells the truth.** Sounds and the equalizer were listed there as Pro, but they are free. It now names what Pro really adds.
+
+## What's new in 5.77.0
+
+- **The dark palette is free and automatic**, together with Obsidian's dark scheme.
+- **The equalizer hears USB speakers and headsets** on Windows, with no microphone and no virtual cable.
 
 ## What's new in 5.72.0
 
@@ -231,7 +258,7 @@ Nothing from your notes is sent anywhere. The free part needs no account.
 
 - Tested in Obsidian 1.15 and 1.8.10 on Windows. Not tested on macOS, Linux or mobile.
 - The equalizer hears PC audio (speakers and USB headsets, no microphone needed) on Windows. Not tested on macOS or Linux.
-- In Obsidian's dark scheme the plugin turns dark by itself, free. A few studio windows and the paper boards stay light on purpose.
+- In Obsidian's dark scheme the plugin turns dark by itself, free. A few studio windows and the paper boards stay light.
 - The key sentence marker works in reading view only. The related notes block works in reading view and in Live Preview.
 - `CHANGES-5.5.0.md` lists what was checked, what was not, and what is left for the author.
 
