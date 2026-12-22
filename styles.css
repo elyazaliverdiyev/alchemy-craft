@@ -24041,3 +24041,9 @@ body.theme-dark .ac-flow-aura, body[data-ac-ink="dark"] .ac-flow-aura { --ac-flo
 .acr-sieve { cursor: default; }
 .acr-sieve.is-leaving { animation: acr-sieve-out 0.18s ease both; }
 @keyframes acr-sieve-out { to { opacity: 0; } }
+
+/* ===== 5.76.2: the light windows keep their light buttons and cards in Obsidian's dark scheme ===== */
+body.theme-dark.theme-dark.theme-dark :is(.artcraft-wide-craft-modal, .artcraft-capsule-modal) :is(button.mod-cta, .artcraft-rpg-stamp-note-btn),
+body.theme-dark.theme-dark.theme-dark :is(.artcraft-wide-craft-modal, .artcraft-capsule-modal) :is(button.mod-cta, .artcraft-rpg-stamp-note-btn) * { color: #2f6b0e; }
+.theme-dark.theme-dark .artcraft-creator-os-modal .artcraft-rpg-card { background: #ffffff; }
+.theme-dark.theme-dark.theme-dark .artcraft-wide-craft-modal .rpg-card-kicker-pill.is-voice, .theme-dark.theme-dark.theme-dark .artcraft-wide-craft-modal .rpg-card-kicker-pill.is-voice * { color: #2f6b0e; }

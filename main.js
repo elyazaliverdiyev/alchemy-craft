@@ -21574,14 +21574,20 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       const files = this.app.vault.getMarkdownFiles().filter((f) => !f.path.startsWith("Alchemy Craft/") && f.stat.size < 400000);
       const live = new Set(files.map((f) => f.path));
       let changed = false;
+      // 5.76.2: "a === b" inside code used to be taken for a ==highlight==; an older index is built anew
+      if (idx["#v"] !== 2) {
+        idx = { "#v": 2 };
+        changed = true;
+      }
+      const noCode = (t) => t.replace(/^[ \t>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t>]*\1[^\n]*$|(?![\s\S]))/gm, "").replace(/(`+)[^\n]*?\1/g, " ");
       Object.keys(idx).forEach((k) => {
-        if (!live.has(k)) {
+        if (k !== "#v" && !live.has(k)) {
           delete idx[k];
           changed = true;
         }
       });
       const stale = files.filter((f) => !idx[f.path] || idx[f.path].m !== f.stat.mtime);
-      const re = /==([^=\n]{12,320}?)==|<mark class="acm[^"]*">([^<\n]{12,320}?)<\/mark>/g;
+      const re = /(?<![=!<>])==(?!=)([^=\n]{12,320}?)==(?!=)|<mark class="acm[^"]*">([^<\n]{12,320}?)<\/mark>/g;
       for (let i = 0; i < stale.length; i += 32) {
         const batch = stale.slice(i, i + 32);
         const texts = await Promise.all(batch.map((f) => this.app.vault.cachedRead(f).catch(() => "")));
@@ -21590,7 +21596,8 @@ Object.assign(AlchemyFlowPlugin.prototype, {
           if (txt && txt.indexOf("==") >= 0) {
             re.lastIndex = 0;
             let m;
-            while ((m = re.exec(txt))) h.push((m[1] || m[2]).trim());
+            const clean = noCode(txt);
+            while ((m = re.exec(clean))) h.push((m[1] || m[2]).trim());
           }
           idx[batch[k].path] = h.length ? { m: batch[k].stat.mtime, h } : { m: batch[k].stat.mtime };
           changed = true;
@@ -30389,27 +30396,64 @@ class AcgShelfModal extends Modal {
     };
     this.raf = requestAnimationFrame(loop);
   }
+  // 5.76.2: forty charts drawn in one go froze the window for more than a second. Only the charts in sight
+  // are drawn, one per frame, the rest as they are scrolled to; a drawn chart is kept for the next opening
   async thumbs() {
     const { MarkdownRenderer } = require("obsidian");
-    for (const th of Array.from(this.wall.querySelectorAll(".acg-thumb"))) {
-      if (!this.wall.isConnected) return;
+    const kept = (this.plugin._acgThumbs = this.plugin._acgThumbs || new Map());
+    const keyOf = (th) => (document.body.classList.contains("theme-dark") ? "d|" : "l|") + th.dataset.code;
+    const show = (th, holder, svg) => {
+      holder.empty();
+      const m = holder.createDiv({ cls: "mermaid" });
+      m.appendChild(svg);
+      th.addClass("is-ready");
+    };
+    const draw = async (th) => {
       const holder = th.createDiv({ cls: "acg-thumb-in" });
+      const key = keyOf(th);
+      if (kept.has(key)) return show(th, holder, kept.get(key).cloneNode(true));
       try {
         await MarkdownRenderer.render(this.app, "```mermaid\n" + th.dataset.code + "\n```", holder, "", this.comp);
       } catch (_) {}
       for (let k = 0; k < 60 && !holder.querySelector(".mermaid svg"); k++) await new Promise((r) => setTimeout(r, 50));
       const svg = holder.querySelector(".mermaid svg");
-      holder.querySelectorAll(".pele-zoom").forEach((z) => z.remove());
-      if (svg) {
-        svg.removeAttribute("width");
-        svg.removeAttribute("height");
-        svg.style.maxWidth = "100%";
-        svg.style.maxHeight = "100%";
-        th.addClass("is-ready");
+      if (!svg) return;
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      svg.style.maxWidth = "100%";
+      svg.style.maxHeight = "100%";
+      if (kept.size > 120) kept.delete(kept.keys().next().value);
+      kept.set(key, svg.cloneNode(true));
+      // only the drawing itself goes on the card: other plugins hang zoom buttons on a rendered chart
+      show(th, holder, svg);
+    };
+    const queue = [];
+    let busy = false;
+    const pump = async () => {
+      if (busy) return;
+      busy = true;
+      while (queue.length && this.wall.isConnected) {
+        await draw(queue.shift());
+        await new Promise((r) => setTimeout(r, 16));
       }
-    }
+      busy = false;
+    };
+    if (this._thumbIO) this._thumbIO.disconnect();
+    this._thumbIO = new IntersectionObserver(
+      (es) => {
+        es.forEach((e) => {
+          if (!e.isIntersecting) return;
+          this._thumbIO.unobserve(e.target);
+          queue.push(e.target);
+        });
+        pump();
+      },
+      { rootMargin: "260px" }
+    );
+    this.wall.querySelectorAll(".acg-thumb").forEach((th) => this._thumbIO.observe(th));
   }
   onClose() {
+    if (this._thumbIO) this._thumbIO.disconnect();
     cancelAnimationFrame(this.raf);
     this.comp.unload();
     this.contentEl.empty();
@@ -33711,7 +33755,16 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   setupCalmTabs() {
     const on = () => this.settings.calmTabs !== false;
     document.body.toggleClass("ac-calm-tabs", on());
-    this.register(() => document.body.removeClass("ac-calm-tabs"));
+    this.register(() => {
+      document.body.removeClass("ac-calm-tabs");
+      // the tabs go back to Obsidian's own icons
+      document.querySelectorAll(".ac-tab-glyph").forEach((x) => x.remove());
+      document.querySelectorAll(".ac-tab-has-glyph, .ac-tab-pinned").forEach((x) => x.removeClasses(["ac-tab-has-glyph", "ac-tab-pinned"]));
+    });
+    // 5.76.2: Obsidian redraws a tab's icon on its own (a deferred tab loading, a mode switch, a rename) and
+    // wipes our glyph out of it; the header kept "has glyph", so the svg stayed hidden and a pinned tab went
+    // blank. Now the tab bar is watched, and the run touches the DOM only when something really differs, so
+    // its own writes never wake the watcher again
     const run = () => {
       if (!on()) return;
       this.app.workspace.iterateRootLeaves((leaf) => {
@@ -33721,19 +33774,26 @@ Object.assign(AlchemyFlowPlugin.prototype, {
         const g = acNoteGlyph(name);
         const pinned = this.acLeafPinned(leaf);
         const icon = h.querySelector(".workspace-tab-header-inner-icon");
-        let gl = h.querySelector(".ac-tab-glyph");
-        if (!gl && icon) gl = icon.createSpan({ cls: "ac-tab-glyph" });
-        if (gl) {
-          gl.className = "ac-tab-glyph";
-          gl.removeAttribute("style");
-          if (g || pinned) acShelfFill(gl, name);
-          else gl.setText("");
-        }
-        h.toggleClass("ac-tab-has-glyph", !!(gl && gl.textContent));
-        h.toggleClass("ac-tab-pinned", pinned);
+        const want = !!(g || pinned) && !!name;
+        let gl = icon ? icon.querySelector(":scope > .ac-tab-glyph") : null;
+        h.querySelectorAll(".ac-tab-glyph").forEach((x) => x !== gl && x.remove());
+        if (want && icon) {
+          const key = name + "|" + (pinned ? 1 : 0);
+          if (!gl) gl = icon.createSpan({ cls: "ac-tab-glyph" });
+          if (gl.dataset.k !== key) {
+            gl.className = "ac-tab-glyph";
+            gl.removeAttribute("style");
+            gl.empty();
+            acShelfFill(gl, name);
+            gl.dataset.k = key;
+          }
+        } else if (gl) gl.remove();
+        const has = !!(want && gl && gl.isConnected && gl.textContent);
+        if (h.hasClass("ac-tab-has-glyph") !== has) h.toggleClass("ac-tab-has-glyph", has);
+        if (h.hasClass("ac-tab-pinned") !== pinned) h.toggleClass("ac-tab-pinned", pinned);
         const title = h.querySelector(".workspace-tab-header-inner-title");
         if (title && g && title.textContent.indexOf(g) !== -1) title.textContent = acTitleRest(name);
-        h.setAttribute("aria-label", name);
+        if (h.getAttribute("aria-label") !== name) h.setAttribute("aria-label", name);
       });
     };
     let t = 0;
@@ -33745,7 +33805,39 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.registerEvent(this.app.workspace.on("active-leaf-change", soon));
     this.registerEvent(this.app.workspace.on("file-open", soon));
     this.registerEvent(this.app.vault.on("rename", () => setTimeout(run, 200)));
-    this.app.workspace.onLayoutReady(() => setTimeout(run, 300));
+    this.app.workspace.onLayoutReady(() => {
+      setTimeout(run, 300);
+      if (typeof MutationObserver === "undefined") return;
+      // watch only the tab bars, never the editors under them, so typing costs nothing here
+      let raf = 0;
+      const seen = new WeakSet();
+      const mo = new MutationObserver((list) => {
+        if (!on() || raf) return;
+        if (list.every((m) => {
+          const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+          return !el || (el.closest && el.closest(".ac-tab-glyph"));
+        })) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          run();
+        });
+      });
+      const watchBars = () => {
+        const root = this.app.workspace.rootSplit && this.app.workspace.rootSplit.containerEl;
+        if (!root) return;
+        root.querySelectorAll(".workspace-tab-header-container").forEach((c) => {
+          if (seen.has(c)) return;
+          seen.add(c);
+          mo.observe(c, { childList: true, subtree: true, characterData: true });
+        });
+      };
+      watchBars();
+      this.registerEvent(this.app.workspace.on("layout-change", () => setTimeout(watchBars, 60)));
+      this.register(() => {
+        mo.disconnect();
+        if (raf) cancelAnimationFrame(raf);
+      });
+    });
   },
 });
 {
@@ -43991,8 +44083,9 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     const S = AcgShelfModal.prototype;
     const _o = S.onOpen;
     S.onOpen = async function () {
-      const r = await _o.apply(this, arguments);
+      // calm from the first frame, not only after the charts are found
       this.modalEl.addClass("acg-calm");
+      const r = await _o.apply(this, arguments);
       watch(this, (m) => {
         acIconize(m.modalEl, ".acw-tabs button,.acg-new,button");
         // many charts share one heading ("A living algorithm…"): then the note's name leads, the heading goes under it
