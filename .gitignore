@@ -19,6 +19,7 @@
 !/media/*.mp4
 !/media/cover.jpg
 !/media/light.js
+!/media/music.mp3
 
 # background previews the plugin downloads in its gallery
 !/wallpapers/

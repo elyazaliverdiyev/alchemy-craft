@@ -19206,7 +19206,7 @@ body.theme-dark[data-ac-caret="ink"], body[data-ac-caret="ink"] .view-content.ac
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(14, 15, 28, 0.86), rgba(5, 6, 12, 0.97));
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(10, 11, 17, 0.96), rgba(6, 7, 11, 0.99));
   opacity: 0;
   transition: opacity 0.45s ease;
 }
@@ -19218,14 +19218,12 @@ body.theme-dark[data-ac-caret="ink"], body[data-ac-caret="ink"] .view-content.ac
   z-index: 1;
   transition: filter 0.45s ease;
 }
-body:not(.theme-dark) .view-content.ac-tz-dark > .ac-tz-on {
-  filter: invert(0.92) hue-rotate(180deg);
-}
-body:not(.theme-dark) .view-content.ac-tz-dark > .ac-tz-on :is(img, video, canvas, iframe, .internal-embed.image-embed) {
+.view-content.ac-tz-invert > .ac-tz-on {
   filter: invert(1) hue-rotate(180deg);
 }
-body.theme-dark .view-content.ac-tz-dark > .ac-tz-on {
-  filter: brightness(0.86) contrast(1.08);
+
+.view-content.ac-tz-invert > .ac-tz-on :is(img, video, canvas, iframe, .internal-embed.image-embed) {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 /* View panel: the colour dot on the trail chips */
@@ -24239,3 +24237,53 @@ body.ac-glow-caret[data-ac-caret="cosmos"][data-ac-caret] .cm-content .ac-hot { 
 @media (prefers-reduced-motion: reduce) {
   .acw-stage[data-st] .acw-ch { animation: none; }
 }
+
+/* 5.81: every Pro light cools through a third colour of its own */
+body[data-ac-caret="sakura"] { --ac-hot-c: #A8325F; }
+body[data-ac-ink="dark"][data-ac-caret="sakura"] { --ac-hot-c: #C97A98; }
+body[data-ac-caret="stars"] { --ac-hot-c: #9C6A00; }
+body[data-ac-ink="dark"][data-ac-caret="stars"] { --ac-hot-c: #C99236; }
+body[data-ac-caret="fireflies"] { --ac-hot-c: #3F7410; }
+body[data-ac-ink="dark"][data-ac-caret="fireflies"] { --ac-hot-c: #8FBF3E; }
+body[data-ac-caret="embers"] { --ac-hot-c: #A8281A; }
+body[data-ac-ink="dark"][data-ac-caret="embers"] { --ac-hot-c: #E8482C; }
+body[data-ac-caret="snow"] { --ac-hot-c: #3F6FC4; }
+body[data-ac-ink="dark"][data-ac-caret="snow"] { --ac-hot-c: #86A8F0; }
+body[data-ac-caret="pen"] { --ac-hot-c: #3E4F9A; }
+body[data-ac-ink="dark"][data-ac-caret="pen"] { --ac-hot-c: #7F96E0; }
+body[data-ac-caret="ink"] { --ac-hot-c: #4A3F6E; }
+body[data-ac-ink="dark"][data-ac-caret="ink"] { --ac-hot-c: #B7A6F2; }
+body.ac-glow-caret[data-ac-caret="sakura"][data-ac-caret] .cm-content .ac-hot,
+body.ac-glow-caret[data-ac-caret="stars"][data-ac-caret] .cm-content .ac-hot,
+body.ac-glow-caret[data-ac-caret="fireflies"][data-ac-caret] .cm-content .ac-hot,
+body.ac-glow-caret[data-ac-caret="embers"][data-ac-caret] .cm-content .ac-hot,
+body.ac-glow-caret[data-ac-caret="snow"][data-ac-caret] .cm-content .ac-hot { animation-name: ac-hot-royal; }
+/* a light page shown dark is inverted by a filter: these are the same dark-page colours, seen through it */
+body[data-ac-caret="light"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(43, 36, 81); --ac-hot-g: rgba(94, 79, 179, 0.85); }
+body[data-ac-caret="sakura"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(18, 6, 10); --ac-hot-b: rgb(93, 32, 52); --ac-hot-c: rgb(174, 95, 125); --ac-hot-g: rgba(160, 55, 95, 0.85); }
+body[data-ac-caret="stars"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(9, 5, 0); --ac-hot-b: rgb(56, 27, 0); --ac-hot-c: rgb(154, 99, 7); --ac-hot-g: rgba(95, 45, 0, 0.9); }
+body[data-ac-caret="fireflies"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 9, 0); --ac-hot-b: rgb(0, 33, 0); --ac-hot-c: rgb(55, 103, 0); --ac-hot-g: rgba(1, 56, 0, 0.9); }
+body[data-ac-caret="embers"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(22, 11, 0); --ac-hot-b: rgb(168, 69, 0); --ac-hot-c: rgb(255, 119, 91); --ac-hot-g: rgba(224, 89, 9, 0.95); }
+body[data-ac-caret="snow"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(0, 30, 50); --ac-hot-c: rgb(57, 91, 163); --ac-hot-g: rgba(3, 58, 98, 0.9); }
+body[data-ac-caret="ink"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(32, 26, 59); --ac-hot-c: rgb(88, 71, 147); --ac-hot-g: rgba(53, 43, 98, 0.6); }
+body[data-ac-caret="pen"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(10, 20, 30); --ac-hot-b: rgb(40, 82, 121); --ac-hot-c: rgb(81, 104, 178); --ac-hot-g: rgba(76, 142, 199, 0.6); }
+body[data-ac-caret="gold"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(9, 5, 0); --ac-hot-b: rgb(77, 37, 0); --ac-hot-c: rgb(158, 100, 9); --ac-hot-g: rgba(102, 47, 0, 0.95); }
+body[data-ac-caret="aurora"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 7, 2); --ac-hot-b: rgb(0, 67, 23); --ac-hot-c: rgb(115, 87, 202); --ac-hot-g: rgba(0, 78, 23, 0.85); }
+body[data-ac-caret="firebird"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(15, 8, 0); --ac-hot-b: rgb(162, 68, 0); --ac-hot-c: rgb(255, 116, 151); --ac-hot-g: rgba(237, 92, 32, 0.95); }
+body[data-ac-caret="cosmos"] .ac-tz-invert .cm-content { --ac-hot-a: rgb(0, 0, 0); --ac-hot-b: rgb(67, 62, 137); --ac-hot-c: rgb(154, 62, 170); --ac-hot-g: rgba(133, 103, 238, 0.95); }
+
+/* 5.81: the music stage */
+.ac-concert { position: fixed; z-index: 60; min-width: 340px; min-height: 190px; border-radius: 20px; overflow: hidden; resize: both; background: radial-gradient(90% 90% at 50% 100%, #14121c 0%, #0a0b11 62%); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5); }
+.ac-concert canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.ac-concert canvas:active { cursor: grabbing; }
+.ac-concert.is-full { min-width: 100vw; min-height: 100vh; border-radius: 0; border: 0; resize: none; }
+.ac-concert-bar { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
+.ac-concert:hover .ac-concert-bar { opacity: 1; }
+.ac-concert-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; }
+.ac-concert-bar button { pointer-events: auto; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(16, 16, 24, 0.72); color: #d9d4e6; font-size: 12.5px; box-shadow: none; cursor: pointer; }
+.ac-concert-chips button::before { content: ""; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--dot); }
+.ac-concert-chips button.is-on { background: #f4efe4; color: #1b160d; border-color: transparent; }
+.ac-concert-bar .ac-concert-b { width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ac-concert-b svg { width: 14px; height: 14px; }
+.ac-concert-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: 88%; padding: 8px 16px; border-radius: 999px; background: rgba(20, 19, 28, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); color: #eae5f4; font-size: 13px; text-align: center; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+.ac-concert-note.is-on { opacity: 1; pointer-events: auto; }

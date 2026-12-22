@@ -30,7 +30,7 @@ Try the lights with your own words on the [website](https://elyazaliverdiyev.git
 | **Walk through a flowchart.** It asks the questions, you click the answers, the path lights up. Made for the moment the situation is happening. | ![Walk through](media/walk.gif) |
 | **A Miro-style whiteboard.** Stickies, shapes, connectors (pull one into empty space and a sticky grows), frames, a pen, pictures. Saved as Obsidian `.canvas`. | ![Whiteboard](media/whiteboard.gif) |
 | **Your Path.** Cards tagged `#goal` with progress rings, everything due today from all boards, a weekly review, and XP as coins falling into a jar. | ![Path](media/path.gif) |
-| **Sounds that move.** Rain, a fireplace, a night train and 13 more background sounds, and an equalizer in ten looks that follows whatever your computer plays: a browser, Spotify, a game. On Windows it hears speakers and USB headsets with no microphone. Free. | |
+| **Sounds that move.** Rain, a fireplace, a night train and 13 more background sounds, and an equalizer in ten looks that follows whatever your computer plays: a browser, Spotify, a game. On Windows it hears speakers and USB headsets with no microphone. Free. Pro adds the music stage: a throne room of gold columns, a firebird's tail, a galaxy and a polar night, small in the dock or full screen, all with real springs and weight. | |
 | **Dark by itself.** Switch Obsidian to its dark scheme and the pages, panels and sidebars follow. Free. | |
 | **Calm tabs and a side shelf.** Open notes as quiet tabs. Pro: pin the ones you always need to a side shelf like in a browser, and gather them into colour groups. | |
 | **Small things done well.** Finished tasks show their date in small grey type with no emoji. Structure this note (Pro) turns a wall of text into sections and lists offline, with a preview, a backup and Undo. | |
@@ -54,6 +54,23 @@ Settings → Community plugins → Browse → search **"Alchemy Craft"** → Ins
 Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
+
+## What's new in 5.81.0
+
+**Every Pro light is royal now.** The seven older lights are drawn anew:
+- **Sakura**: a bough draws itself, its buds open, petals glide down on the air.
+- **Stars**: constellations and the turning rings of an astrolabe.
+- **Fireflies**: ferns uncurl, and the fireflies slowly learn to blink together.
+- **Embers**: tongues of flame, sparks with tails, curling ash.
+- **Snow**: branching crystals and frost ferns.
+- **Ink**: ink opening in water and brush circles.
+- **Fountain pen**: copperplate flourishes with thick and thin strokes.
+
+**The music stage (Pro).** Four equalizers with weight: Throne room, Firebird, Galaxy, Polar night. They play in the dock, or large in a window you can move, resize and open full screen. Open it from the sound window or with the command "Music stage".
+
+**Lights off is truly dark.** "Lights off while typing" used to invert the paper, so cream paper turned muddy brown. Now any paper becomes the same calm near-black.
+
+**Radiance** is a small sunrise ahead of the caret; nothing lies on your words any more. The dragon is gone: at the peak of the heat each light has its own finale.
 
 ## What's new in 5.80.0
 
