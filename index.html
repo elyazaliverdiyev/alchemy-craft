@@ -352,7 +352,7 @@ footer a { color: #6d5848; text-decoration: none; }
       <div class="reveal"><s>Miro or Excalidraw</s><b>Whiteboard</b><small>Stickies, shapes, connectors, a pen. Saved as <code>.canvas</code>.</small></div>
       <div class="reveal"><s>A diagram tool</s><b>Algorithms</b><small>Build Mermaid flowcharts by clicking, then walk through them.</small></div>
       <div class="reveal"><s>A reading app</s><b>Reading page</b><small>Paper, grain, calm type, a reading width for any monitor.</small></div>
-      <div class="reveal"><s>A habit tracker</s><b>Path</b><small>Goals with progress rings, today's cards, a weekly review.</small></div>
+      <div class="reveal"><s>A book tracker</s><b>Home library</b><small>Your books on shelves, EPUB, FB2 and PDF opened as a real book, quotes in one place.</small></div>
       <div class="reveal"><s>A focus timer</s><b>Focus</b><small>Timer, 16 background sounds, an equalizer that moves to your music, and a little fox.</small></div>
     </div>
   </div>
@@ -383,17 +383,11 @@ footer a { color: #6d5848; text-decoration: none; }
       </div>
     </div>
 
-    <div class="duo">
+    <div class="duo" style="grid-template-columns:minmax(0,1fr)">
       <div class="box">
         <h3>A bookshelf with weight</h3>
         <p class="hint">Pull a book up or sideways: the others lean and knock like dominoes.</p>
         <div class="shelf" id="shelf"><div class="plank"></div></div>
-      </div>
-      <div class="box jarbox">
-        <h3>A jar of XP</h3>
-        <p class="hint">Every finished task drops a coin. Tap the jar, or the button.</p>
-        <div class="jarwrap" id="jarWrap"><canvas id="jar"></canvas></div>
-        <div class="jarbar"><div class="xp"><span id="xp">0</span><small>XP</small></div><button class="btn small gold" id="coinBtn">Finish a task +10</button></div>
       </div>
     </div>
   </div>
@@ -515,7 +509,7 @@ footer a { color: #6d5848; text-decoration: none; }
     <div class="wrap" style="max-width:820px">
       <div class="kicker" style="color:#9a5b23">Questions</div>
       <h2 style="margin:12px 0 18px;color:#2b1d12">Fair questions.</h2>
-      <details><summary>Is it really free?</summary><p>Yes. Boards, whiteboard, algorithms, a bookshelf, Path, the timer, all 16 background sounds, ten equalizers, six page styles, the dark theme and the glowing caret are free and MIT licensed. Pro is optional and adds the lights, looks and effects listed above.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes. Boards, whiteboard, algorithms, a bookshelf, the timer, all 16 background sounds, ten equalizers, six page styles, the dark theme and the glowing caret are free and MIT licensed. Pro is optional and adds the lights, looks and effects listed above.</p></details>
       <details><summary>Will it slow Obsidian down?</summary><p>The physics only runs while something moves, then it sleeps. If anything feels slow on your machine, open an issue with your setup.</p></details>
       <details><summary>Does it work with my Kanban boards and canvases?</summary><p>Yes. Boards read the same <code>## heading</code> + task format as the Kanban plugin, and the whiteboard opens normal <code>.canvas</code> files. Files are only written when you change something.</p></details>
       <details><summary>The page zooms while I type. Can I turn it off?</summary><p>Yes. In the View panel, under "While you write", pick the zoom strength or turn it off, choose the light and switch "lights off while typing" on or off. The same switches are in the plugin settings.</p></details>
@@ -902,77 +896,6 @@ footer a { color: #6d5848; text-decoration: none; }
   shelf.addEventListener("pointerup", letGo);
   shelf.addEventListener("pointercancel", letGo);
 
-  /* ---------- the jar: coins with gravity ---------- */
-  const jar = $("#jar"), jw = $("#jarWrap"), jx = jar.getContext("2d");
-  let coins = [], W = 0, H = 0, jarRaf = 0, xp = 0;
-  const fitJar = () => { const r = jw.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; jar.width = W * d; jar.height = H * d; jx.setTransform(d, 0, 0, d, 0, 0); drawJar(); };
-  const geo = () => { const jwid = Math.min(220, W * 0.7); return { l: W / 2 - jwid / 2, r: W / 2 + jwid / 2, b: H - 10, t: 34 }; };
-  function drawJar() {
-    const g = geo();
-    jx.clearRect(0, 0, W, H);
-    // glass
-    jx.fillStyle = "rgba(185,173,255,0.06)";
-    jx.strokeStyle = "rgba(220,214,255,0.45)";
-    jx.lineWidth = 2.5;
-    jx.beginPath();
-    jx.moveTo(g.l + 14, g.t); jx.lineTo(g.l + 6, g.t + 14); jx.lineTo(g.l, g.t + 30); jx.lineTo(g.l, g.b - 16);
-    jx.quadraticCurveTo(g.l, g.b, g.l + 16, g.b); jx.lineTo(g.r - 16, g.b); jx.quadraticCurveTo(g.r, g.b, g.r, g.b - 16);
-    jx.lineTo(g.r, g.t + 30); jx.lineTo(g.r - 6, g.t + 14); jx.lineTo(g.r - 14, g.t);
-    jx.fill(); jx.stroke();
-    jx.fillStyle = "rgba(245,197,66,0.75)";
-    jx.fillRect(g.l + 8, g.t - 8, g.r - g.l - 16, 7);
-    coins.forEach((c) => {
-      jx.save(); jx.translate(c.x, c.y); jx.rotate(c.rot);
-      const gr = jx.createRadialGradient(-3, -4, 1, 0, 0, c.r);
-      gr.addColorStop(0, "#fff2b3"); gr.addColorStop(0.55, "#f5c542"); gr.addColorStop(1, "#b07d12");
-      jx.fillStyle = gr; jx.beginPath(); jx.arc(0, 0, c.r, 0, 7); jx.fill();
-      jx.strokeStyle = "rgba(120,80,10,0.55)"; jx.lineWidth = 1.2; jx.beginPath(); jx.arc(0, 0, c.r * 0.68, 0, 7); jx.stroke();
-      jx.restore();
-    });
-    // glass shine
-    jx.strokeStyle = "rgba(255,255,255,0.18)"; jx.lineWidth = 5; jx.beginPath(); jx.moveTo(g.l + 14, g.t + 40); jx.lineTo(g.l + 14, g.b - 30); jx.stroke();
-  }
-  function jarLoop() {
-    const g = geo();
-    let awake = false;
-    for (let it = 0; it < 2; it++) {
-      coins.forEach((c) => {
-        c.vy += 0.35; c.x += c.vx; c.y += c.vy; c.rot += c.vx * 0.05;
-        if (c.y > g.b - c.r - 2) { c.y = g.b - c.r - 2; c.vy *= -0.32; c.vx *= 0.9; }
-        if (c.y > g.t + 30) {
-          if (c.x < g.l + c.r + 2) { c.x = g.l + c.r + 2; c.vx *= -0.4; }
-          if (c.x > g.r - c.r - 2) { c.x = g.r - c.r - 2; c.vx *= -0.4; }
-        }
-      });
-      for (let i = 0; i < coins.length; i++) for (let j = i + 1; j < coins.length; j++) {
-        const a = coins[i], b = coins[j];
-        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, m = a.r + b.r;
-        if (d < m) {
-          const o = (m - d) / 2, nx = dx / d, ny = dy / d;
-          a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
-          const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-          if (rv < 0) { const imp = -rv * 0.6; a.vx -= imp * nx * 0.5; a.vy -= imp * ny * 0.5; b.vx += imp * nx * 0.5; b.vy += imp * ny * 0.5; }
-        }
-      }
-    }
-    coins.forEach((c) => { if (Math.abs(c.vx) + Math.abs(c.vy) > 0.15) awake = true; });
-    drawJar();
-    jarRaf = awake ? requestAnimationFrame(jarLoop) : 0;
-  }
-  function addCoin() {
-    const g = geo();
-    if (coins.length > 70) coins.shift();
-    coins.push({ x: W / 2 + (Math.random() - 0.5) * 40, y: -10, vx: (Math.random() - 0.5) * 2.2, vy: 2, r: 11 + Math.random() * 3, rot: Math.random() * 6 });
-    xp += 10; $("#xp").textContent = xp;
-    if (!jarRaf) jarRaf = requestAnimationFrame(jarLoop);
-  }
-  addEventListener("resize", fitJar);
-  fitJar();
-  $("#coinBtn").addEventListener("click", addCoin);
-  jw.addEventListener("click", addCoin);
-  const jarIO = new IntersectionObserver((es) => { if (es[0].isIntersecting) { jarIO.disconnect(); for (let i = 0; i < 6; i++) setTimeout(addCoin, 200 + i * 260); } }, { threshold: 0.5 });
-  jarIO.observe(jw);
-
   /* ---------- rooms gallery ---------- */
   const rooms = [
     ["board.mp4", "Boards that feel alive", "Lists, labels, WIP limits, covers.", "Your own lists in a normal note, the same format the Kanban plugin uses. Labels, due dates, WIP limits with a fill meter, covers, repeating cards and templates."],
@@ -980,7 +903,6 @@ footer a { color: #6d5848; text-decoration: none; }
     ["walk.gif", "Walk through a flowchart", "It asks, you answer.", "Made for the moment a situation is happening: an upset customer, a hard morning, a decision. The path lights up as you click your answers."],
     ["whiteboard.gif", "A Miro-style whiteboard", "Stickies, shapes, connectors, a pen.", "An endless board saved as a normal Obsidian .canvas file. Pull a connector into empty space and a new sticky grows there."],
     ["library.mp4", "A living library", "Your books on lit shelves.", "Books stand on real shelves in a warm room. Take one, and it turns in the air in 3D. The simple shelf is free, the living room is Pro."],
-    ["path.gif", "Your Path", "Goals, today, a weekly review.", "Cards tagged #goal with progress rings, everything due today from all boards, and XP falling as coins into a jar."],
   ];
   const tabs = $("#tabs"), screen = $("#screen"), cap = $("#screenCap");
   let cur = 0, timer = 0;

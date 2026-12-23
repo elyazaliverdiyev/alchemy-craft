@@ -1,15 +1,17 @@
 {
   "id": "artcraft-reader",
   "name": "Alchemy Craft",
-  "version": "5.83.0",
+  "version": "5.84.0",
   "minAppVersion": "1.5.0",
-  "description": "Beautiful reading and writing: page styles, a glowing caret, focus modes, background sounds with an equalizer that moves to your music, plus Trello-style boards, a Miro-style whiteboard and walkable flowcharts.",
+  "description": "Write with light: a glowing caret, letters that burn and cool, beautiful page styles, a home library, sounds with an equalizer that moves to your music, boards, a whiteboard and walkable flowcharts.",
   "author": "Elyaz Aliverdiyev",
   "authorUrl": "https://elyazaliverdiyev.github.io/alchemy-craft/",
   "isDesktopOnly": false,
   "fundingUrl": {
     "Buy the fox a coffee (any amount)": "https://elyaz.gumroad.com/l/coffee",
-    "Support the project (Pro, $4.99)": "https://elyazaliverdiyev.github.io/alchemy-craft/#panel-checkout",
-    "Telegram (@StratAlchemy)": "https://t.me/StratAlchemy"
+    "Pro forever, $9.99 once": "https://elyaz.gumroad.com/l/nxwnrl",
+    "Pro for a year, $4.99": "https://elyaz.gumroad.com/l/yclzu",
+    "Patron, $19: Pro forever and 3 keys for friends": "https://elyaz.gumroad.com/l/roastery",
+    "See what Pro does": "https://elyazaliverdiyev.github.io/alchemy-craft/#panel-checkout"
   }
 }

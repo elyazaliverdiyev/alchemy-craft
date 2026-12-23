@@ -4926,11 +4926,6 @@ class AlchemyFlowPlugin extends Plugin {
       callback: () => this.startProTestDrive60s(),
     });
     this.addCommand({
-      id: "open-life-rpg-quest-blockchain",
-      name: "Open quest log",
-      callback: () => this.openQuestChainModal(),
-    });
-    this.addCommand({
       id: "open-bio-flow-readiness",
       name: "Open energy and focus tracker",
       callback: () => this.openBioFlowModal(),
@@ -8982,7 +8977,6 @@ class AlchemyFlowPlugin extends Plugin {
         { act: "exlibris-png", icon: "camera", title: isRu ? "Экспорт Экслибриса (PNG)" : "Export Ex-Libris PNG" },
         { act: "wax-seal", icon: "stamp", title: isRu ? "Капсула времени (Сургуч)" : "Time Capsule Seal" },
         { act: "two-page", icon: "columns", title: isRu ? "Разворот на 2 страницы" : "2-Page Side-by-Side" },
-        { act: "quest-chain", icon: "chain", title: isRu ? "Путь: цели и итог недели" : "Path: goals and the week" },
         { act: "sketchpad", icon: "palette", title: isRu ? "Быстрый скетч (в место курсора)" : "Quick sketch (at the cursor)" },
         { act: "insert-algo", icon: "chain", title: isRu ? "Схема-алгоритм в заметку · Pro" : "Flowchart into the note · Pro" },
         { act: "insert-board", icon: "columns", title: isRu ? "Доска в заметку · Pro" : "Whiteboard into the note · Pro" },
@@ -16191,7 +16185,7 @@ class LifeRpgQuestChainModal extends Modal {
                   de: "Neuen täglichen Quest hinzufügen..."
                 }, this.plugin)
               }" />
-              <button class="rpg-add-quest-btn mod-cta">${i18n({ en: "+ Add (+40 XP)", ru: "+ Добавить (+40 XP)", zh: "+ 添加 (+40 XP)", ja: "+ 追加 (+40 XP)", es: "+ Añadir (+40 XP)", de: "+ Hinzufügen (+40 XP)" }, this.plugin)}</button>
+              <button class="rpg-add-quest-btn mod-cta">${i18n({ en: "+ Add", ru: "+ Добавить", zh: "+ 添加", ja: "+ 追加", es: "+ Añadir", de: "+ Hinzufügen" }, this.plugin)}</button>
             </div>
           </div>
 
@@ -16326,12 +16320,12 @@ class LifeRpgQuestChainModal extends Modal {
           <div class="artcraft-rpg-footer-actions">
             <button class="artcraft-rpg-stamp-note-btn mod-cta" data-act="log-sprint-now">
               ${sicraftIcon('zap')} <span>${i18n({
-                en: "+ Log 90-Min Deep Work Sprint (+60 XP)",
-                ru: "+ Записать 90-мин спринт Deep Work (+60 XP)",
-                zh: "+ 记录 90 分钟深度工作冲刺 (+60 XP)",
-                ja: "+ 90分ディープワークを記録 (+60 XP)",
-                es: "+ Registrar sprint de 90 min (+60 XP)",
-                de: "+ 90-Min Deep-Work-Sprint buchen (+60 XP)"
+                en: "+ Log 90-Min Deep Work Sprint",
+                ru: "+ Записать 90-мин спринт Deep Work",
+                zh: "+ 记录 90 分钟深度工作冲刺",
+                ja: "+ 90分ディープワークを記録",
+                es: "+ Registrar sprint de 90 min",
+                de: "+ 90-Min Deep-Work-Sprint buchen"
               }, this.plugin)}</span>
             </button>
           </div>
@@ -16621,12 +16615,12 @@ class BioRhythmFlowModal extends Modal {
         <div class="artcraft-rpg-footer-actions">
           <button class="artcraft-rpg-stamp-note-btn mod-cta" data-act="log-bio">
             ${sicraftIcon('check')} <span>${i18n({
-              en: "Save Flow Check-In to Note (+20 XP)",
-              ru: "Записать состояние потока в заметку (+20 XP)",
-              zh: "将心流状态记录至笔记 (+20 XP)",
-              ja: "フロー状態をノートに記録 (+20 XP)",
-              es: "Guardar estado de flujo en la nota (+20 XP)",
-              de: "Flow-Status in Notiz speichern (+20 XP)"
+              en: "Save Flow Check-In to Note",
+              ru: "Записать состояние потока в заметку",
+              zh: "将心流状态记录至笔记",
+              ja: "フロー状態をノートに記録",
+              es: "Guardar estado de flujo en la nota",
+              de: "Flow-Status in Notiz speichern"
             }, this.plugin)}</span>
           </button>
         </div>
@@ -16767,12 +16761,12 @@ class CreativeMarginSketchModal extends Modal {
         }, this.plugin)}" />
         <button class="artcraft-rpg-stamp-note-btn mod-cta" data-act="embed">
           ${sicraftIcon('spark')} <span>${i18n({
-            en: "Embed Sketch in Note (+30 XP)",
-            ru: "Вставить скетч в заметку (+30 XP)",
-            zh: "嵌入草图至笔记 (+30 XP)",
-            ja: "スケッチをノートに挿入 (+30 XP)",
-            es: "Insertar boceto en la nota (+30 XP)",
-            de: "Skizze in Notiz einfügen (+30 XP)"
+            en: "Embed Sketch in Note",
+            ru: "Вставить скетч в заметку",
+            zh: "嵌入草图至笔记",
+            ja: "スケッチをノートに挿入",
+            es: "Insertar boceto en la nota",
+            de: "Skizze in Notiz einfügen"
           }, this.plugin)}</span>
         </button>
       </div>
@@ -17158,7 +17152,7 @@ class CreatorOsStudioModal extends Modal {
           <div class="artcraft-rpg-footer-actions">
             <button class="sketch-tool-btn" data-act="copy-apag">${sicraftIcon('copy')} <span>${i18n({ en: "Copy Post", ru: "Скопировать текст", zh: "复制帖文", ja: "投稿をコピー", es: "Copiar", de: "Kopieren" }, this.plugin)}</span></button>
             <button class="artcraft-rpg-stamp-note-btn mod-cta" data-act="insert-apag">
-              ${sicraftIcon('send')} <span>${i18n({ en: "Insert into Note (+40 XP)", ru: "Вставить в заметку (+40 XP)", zh: "插入至笔记 (+40 XP)", ja: "ノートに挿入 (+40 XP)", es: "Insertar en nota (+40 XP)", de: "In Notiz einfügen (+40 XP)" }, this.plugin)}</span>
+              ${sicraftIcon('send')} <span>${i18n({ en: "Insert into Note", ru: "Вставить в заметку", zh: "插入至笔记", ja: "ノートに挿入", es: "Insertar en nota", de: "In Notiz einfügen" }, this.plugin)}</span>
             </button>
           </div>
         `;
@@ -17583,12 +17577,12 @@ class AutopilotInterruptModal extends Modal {
       <div class="artcraft-rpg-levers-box">
         <div class="rpg-card-kicker">${escHtml(rpg.oneMonthBoss)}</div>
         <textarea class="rpg-input-area autopilot-ans" rows="3" placeholder="${i18n({
-          en: "Write one brief sentence to lock in your focus (+30 XP)...",
-          ru: "Напишите одну короткую фразу для фиксации внимания (+30 XP)...",
-          zh: "写下一句简短反思以锁定注意力 (+30 XP)...",
-          ja: "集中を取り戻すための短い一言を記入 (+30 XP)...",
-          es: "Escribe una frase breve para fijar tu atención (+30 XP)...",
-          de: "Schreibe einen kurzen Satz zur Fokus-Kalibrierung (+30 XP)..."
+          en: "Write one brief sentence to lock in your focus...",
+          ru: "Напишите одну короткую фразу для фиксации внимания...",
+          zh: "写下一句简短反思以锁定注意力...",
+          ja: "集中を取り戻すための短い一言を記入...",
+          es: "Escribe una frase breve para fijar tu atención...",
+          de: "Schreibe einen kurzen Satz zur Fokus-Kalibrierung..."
         }, this.plugin)}"></textarea>
       </div>
       <div class="artcraft-rpg-footer-actions" style="justify-content: space-between; align-items: center;">
@@ -17599,7 +17593,7 @@ class AutopilotInterruptModal extends Modal {
         <div style="display:inline-flex;gap:8px;">
           <button class="sketch-tool-btn" data-act="close">${i18n({ en: "Later", ru: "Позже", zh: "稍后", ja: "後で", es: "Luego", de: "Später" }, this.plugin)}</button>
           <button class="artcraft-rpg-stamp-note-btn mod-cta" data-act="commit">
-            ${sicraftIcon('chain')} <span>${i18n({ en: "Sign in SHA-256 (+30 XP)", ru: "Подписать в SHA-256 (+30 XP)", zh: "SHA-256 签名记录 (+30 XP)", ja: "SHA-256 に署名 (+30 XP)", es: "Firmar en SHA-256 (+30 XP)", de: "In SHA-256 signieren (+30 XP)" }, this.plugin)}</span>
+            ${sicraftIcon('chain')} <span>${i18n({ en: "Sign in SHA-256", ru: "Подписать в SHA-256", zh: "SHA-256 签名记录", ja: "SHA-256 に署名", es: "Firmar en SHA-256", de: "In SHA-256 signieren" }, this.plugin)}</span>
           </button>
         </div>
       </div>
@@ -18700,9 +18694,9 @@ const AC_PRESETS = {
       keySentenceMarker: false, sentenceFocus: true, colorizeNumbers: false, enableBentoGraph: false, hoverCards: false, chronoInkAging: false, spotlightFocus: false },
   },
   game: {
-    en: "Life as a game", ru: "Жизнь как игра",
-    dEn: "Quests, XP and streaks for the tasks in your notes, a task bar on every checklist and colourful headings.",
-    dRu: "Квесты, XP и серии за задачи в заметках, полоса прогресса у каждого чек-листа и яркие заголовки.",
+    en: "Bright and lively", ru: "Ярко и живо",
+    dEn: "A task bar on every checklist, colourful headings and live cards.",
+    dRu: "Полоса прогресса у каждого чек-листа, яркие заголовки и живые карточки.",
     set: { bookSpreadMode: false, surfaceMode: "white", noteStyle: "default", pageCards: true, showEqualizer: true, windChainFooter: true,
       keySentenceMarker: false, sentenceFocus: false, colorizeNumbers: true, enableBentoGraph: true, hoverCards: true, chronoInkAging: false, showTaskProgress: true },
   },
@@ -18796,16 +18790,6 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       })
     );
 
-    this.addCommand({
-      id: "share-week-card",
-      name: "Share card: my week",
-      callback: () => this.exportShareCard(7),
-    });
-    this.addCommand({
-      id: "share-month-card",
-      name: "Share card: my month",
-      callback: () => this.exportShareCard(30),
-    });
     this.addCommand({
       id: "choose-preset",
       name: "Choose a preset (Reader, Focus, Life as a game)",
@@ -20720,7 +20704,6 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       })
     );
     this.register(() => this.stopReadAloud());
-    this.addCommand({ id: "share-year-card", name: "Share card: my year (year in review)", callback: () => this.exportShareCard(365) });
     this.addCommand({
       id: "toggle-tidy-dock",
       name: "Dock: show all buttons / only the main ones",
@@ -41219,7 +41202,7 @@ class AcWelcomeModal extends Modal {
       ["kanban-square", L("Канбан", "Kanban"), L("Доски с карточками на прищепках", "Boards with cards on pins"), () => p.openRopeBoard()],
       ["git-fork", L("Алгоритмы", "Algorithms"), L("Схемы, по которым можно пройти", "Flowcharts you can walk through"), () => p.openAlgorithms()],
       ["headphones", L("Звук", "Sound"), L("Дождь, камин и эквалайзер под вашу музыку", "Rain, a fireplace and an equalizer for your music"), () => p.openSonicStudioModal()],
-      ["target", L("Путь", "Path"), L("Цели с кольцами и итог недели", "Goals with rings and the week in review"), () => p.openQuestChainModal()],
+      ["pen-tool", L("Черновик", "Scratch page"), L("Чистый лист, чтобы попробовать свет", "A clean page to try the lights on"), () => p.openWritingPlayground()],
     ].forEach(([ic, t, d, open]) => {
       const it = grid.createEl("button", { cls: "acw-map-it" });
       setIcon(it.createSpan({ cls: "acw-map-i" }), ic);
@@ -46157,6 +46140,17 @@ class AcStage {
     return _onload.apply(this, arguments);
   };
 }
+
+
+// ---------- 5.84: the Path (goals, XP, levels, achievements) is retired. Nothing is counted for it any more and
+// nothing pops up; what was collected before stays untouched in the settings file ----------
+Object.assign(AlchemyFlowPlugin.prototype, {
+  mineQuestBlock() {
+    return Promise.resolve(null);
+  },
+  checkQuestAchievements() {},
+  setupQuestWordTracking() {},
+});
 
 module.exports = AlchemyFlowPlugin;
 

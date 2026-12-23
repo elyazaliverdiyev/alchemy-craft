@@ -29,7 +29,6 @@ Try the lights with your own words on the [website](https://elyazaliverdiyev.git
 | **Algorithms on a clothesline.** Every Mermaid flowchart in your vault hangs as a blueprint. Edit one by clicking its steps: next step, a fork, a link. | ![Workshop](media/workshop.gif) |
 | **Walk through a flowchart.** It asks the questions, you click the answers, the path lights up. Made for the moment the situation is happening. | ![Walk through](media/walk.gif) |
 | **A Miro-style whiteboard.** Stickies, shapes, connectors (pull one into empty space and a sticky grows), frames, a pen, pictures. Saved as Obsidian `.canvas`. | ![Whiteboard](media/whiteboard.gif) |
-| **Your Path.** Cards tagged `#goal` with progress rings, everything due today from all boards, a weekly review, and XP as coins falling into a jar. | ![Path](media/path.gif) |
 | **Sounds that move.** Rain, a fireplace, a night train and 13 more background sounds, and an equalizer in ten looks that follows whatever your computer plays: a browser, Spotify, a game. On Windows it hears speakers and USB headsets with no microphone. Free. Pro adds the music stage: a throne room of gold columns, a firebird's tail, a galaxy and a polar night, small in the dock or full screen, all with real springs and weight. | |
 | **Dark by itself.** Switch Obsidian to its dark scheme and the pages, panels and sidebars follow. Free. | |
 | **Calm tabs and a side shelf.** Open notes as quiet tabs. Pro: pin the ones you always need to a side shelf like in a browser, and gather them into colour groups. | |
@@ -39,7 +38,7 @@ Try the lights with your own words on the [website](https://elyazaliverdiyev.git
 
 | Free, forever | Pro ($4.99 a year, $9.99 once) |
 |---|---|
-| Boards, whiteboard, algorithms, Path, bookshelf | The living 3D library with covers, quotes and a reading streak |
+| Boards, whiteboard, algorithms, bookshelf | The living 3D library with covers, quotes and a reading streak |
 | Six page styles, three papers, the dark theme | Five royal styles, six fine papers, sheet edges |
 | The glowing caret and the typing zoom | Eleven more lights, the miracle ray, burning letters, the quill, flow light, paste dust |
 | Focus timer, 16 background sounds, the equalizer | The side shelf with colour groups, typing records |
@@ -54,6 +53,12 @@ Settings → Community plugins → Browse → search **"Alchemy Craft"** → Ins
 Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
+
+## What's new in 5.84.0
+
+**Simpler.** Your Path is gone: goals, XP, levels, achievements and the share cards built on them. Nothing is counted for it any more and nothing pops up. What you had collected stays in your settings file.
+
+**Support, in plain words.** The Donate window of Obsidian now lists every option with its price: a coffee, Pro for a year, Pro forever, Patron.
 
 ## What's new in 5.83.0
 
