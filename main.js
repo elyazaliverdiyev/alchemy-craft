@@ -6315,7 +6315,7 @@ class AlchemyFlowPlugin extends Plugin {
 
   async recheckGumroadMembership() {
     const s = this.settings;
-    if (!s.isPro || s.proPlan !== "gumroad_year" || !s.proTxHash) return;
+    if (this._proGift || !s.isPro || s.proPlan !== "gumroad_year" || !s.proTxHash) return;
     if (s.proLastCheckAt && Date.now() - s.proLastCheckAt < 7 * 24 * 3600 * 1000) return;
     const lic = await checkGumroadLicence(s.proTxHash, false);
     if (!lic) return; // offline: try again next start
@@ -14086,6 +14086,10 @@ class AlchemyFlowPlugin extends Plugin {
       new Notice(L("Проба Pro уже идёт.", "The Pro trial is already running."));
       return;
     }
+    if (this._proGift) {
+      new Notice(this.proGiftLine());
+      return;
+    }
     if (this.settings.isPro) {
       new Notice(L("Pro у вас уже включён.", "You already have Pro."));
       return;
@@ -14227,6 +14231,7 @@ class AlchemyFlowPlugin extends Plugin {
         this.settings.proExpired = true;
       }
     }
+    this.startProGift();
     // Auto-detect Obsidian language if not explicitly chosen or if set to legacy auto
     if (!this.settings.uiLanguage || this.settings.uiLanguage === "auto" || !SUPPORTED_LANGS.includes(this.settings.uiLanguage)) {
       try {
@@ -14736,6 +14741,11 @@ class AlchemyFlowPlugin extends Plugin {
       await this.saveData({ ...this.settings, ...this.proTestDrivePrev });
       return;
     }
+    // the gift is the same: Pro is on in memory only, the file keeps the truth
+    if (this._proGift) {
+      await this.saveData({ ...this.settings, isPro: false });
+      return;
+    }
     await this.saveData(this.settings);
   }
 }
@@ -14765,7 +14775,7 @@ class AlchemyCraftProModal extends Modal {
     const L = (ru, en) => (isRu ? ru : en);
     const wrap = contentEl.createDiv({ cls: "acy" });
 
-    if (s.isPro && !this.plugin.proTestDriveActive) {
+    if (s.isPro && !this.plugin.proTestDriveActive && !this.plugin._proGift) {
       const tabs = wrap.createDiv({ cls: "acy-tabs" });
       const pane = wrap.createDiv();
       const show = (hub) => {
@@ -14798,15 +14808,16 @@ class AlchemyCraftProModal extends Modal {
     const chosen = () => plans.find((x) => x.id === this.selectedTier);
 
     root.createEl("h2", { text: "Alchemy Craft Pro" });
-    root.createEl("p", { cls: "acy-lead", text: L("Красота поверх бесплатной части: как выглядит страница и как ощущается письмо.", "The beauty on top of the free part: how the page looks and how writing feels.") });
+    root.createEl("p", { cls: "acy-lead", text: L("Место, куда хочется возвращаться. Страница тёплая, свет идёт рядом со словами, и садиться писать снова приятно.", "A place you want to come back to. The page is warm, light walks beside your words, and sitting down to write feels good again.") });
+    if (p._proGift) root.createDiv({ cls: "acy-gift", text: p.proGiftLine() });
     const perks = root.createEl("ul", { cls: "acy-perks" });
     [
-      L("Пять королевских стилей и шесть видов бумаги", "Five royal styles and six fine papers"),
-      L("Одиннадцать светов для письма, луч и горящие буквы", "Eleven writing lights, the ray and burning letters"),
-      L("Живая библиотека с 3D-книгами", "A living library with 3D books"),
-      L("Полка закреплённых заметок с группами", "A side shelf with colour groups"),
-      L("Музыкальная сцена: четыре царских эквалайзера", "The music stage: four royal equalizers"),
-      L("Схемы и доски в заметке, разметка одной кнопкой", "Flowcharts and boards in a note, one-click structure"),
+      L("Каждое слово загорается: одиннадцать светов и луч", "Every word lights up: eleven lights and the ray"),
+      L("Вечера без яркого экрана: ночные комнаты", "Evenings without a glaring screen: night rooms"),
+      L("Страница как хорошая бумага: пять стилей, шесть видов", "A page like good paper: five styles, six papers"),
+      L("Ваши книги рядом: живая 3D-библиотека", "Your books close by: a living 3D library"),
+      L("Музыку видно: четыре царских эквалайзера", "Music you can see: four royal equalizers"),
+      L("Мысли по местам: схемы и доски в заметке, полка", "Thoughts in their place: flowcharts and boards in a note, a side shelf"),
     ].forEach((x) => perks.createEl("li", { text: x }));
 
     const row = root.createDiv({ cls: "acy-plans" });
@@ -14831,7 +14842,7 @@ class AlchemyCraftProModal extends Modal {
     const under = root.createDiv({ cls: "acy-under", text: L("Карта, PayPal, Apple Pay. Откроется страница оплаты Gumroad.", "Card, PayPal, Apple Pay. The Gumroad checkout opens in your browser.") });
     const alt = root.createDiv({ cls: "acy-alt" });
     const crypto = alt.createEl("button", { text: L("Оплатить криптой в Telegram", "Pay with crypto in Telegram") });
-    if (!p.settings.isPro) {
+    if (!p.settings.isPro && !p._proGift) {
       const tryB = alt.createEl("button", { text: L("Сначала попробовать, 60 секунд", "Try it first, 60 seconds") });
       tryB.onclick = () => {
         this.close();
@@ -14863,6 +14874,9 @@ class AlchemyCraftProModal extends Modal {
         const digits = /^#?(IV)?\d{5,12}$/i.test(val);
         const ok = await this.verifyOnChain(val, digits ? "cryptobot" : AC_GUMROAD_KEY.test(val) ? "gumroad" : "promo", digits ? parseFloat(chosen().amount) : 0);
         if (!ok) return say(L("Не получилось подтвердить. Проверьте код и попробуйте ещё раз.", "This could not be confirmed. Check the code and try again."), "bad");
+        p._proGift = false;
+        p._trialLight = false;
+        p.settings.proGiftLight = false;
         Object.assign(p.settings, { isPro: true, proTxHash: val, proActivatedAt: Date.now(), proPlan: this.verifiedPlan || (digits ? chosen().plan : "1_year") });
         await p.saveSettings();
         this.stopWaiting();
@@ -37890,7 +37904,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       if (this.pgNeedPro(st ? (this.isRuUi() ? st.ru : st.en) : value)) return;
     }
     this.settings[key] = value;
-    if (key === "caretStyle" || key === "caretLook") this._trialLight = false;
+    if (key === "caretStyle" || key === "caretLook") {
+      this._trialLight = false;
+      this.settings.proGiftLight = false;
+    }
     if (key === "glowCaret") document.body.toggleClass("ac-glow-caret", !!value);
     if (key === "typingMeter" && !value && this._meter && this._meter.el) this._meter.el.removeClass("is-on");
     if (key === "caretStyle") document.body.dataset.acCaret = this.acCaretEffective();
@@ -41030,6 +41047,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     if (pr.pro && !this.settings.isPro && this.pgNeedPro(this.isRuUi() ? pr.ru : pr.en)) return;
     Object.assign(this.settings, pr.s);
     this._trialLight = false;
+    this.settings.proGiftLight = false;
     await this.saveSettings();
     document.body.toggleClass("ac-glow-caret", !!this.settings.glowCaret);
     document.body.dataset.acCaret = this.acCaretEffective();
@@ -41238,12 +41256,13 @@ class AcWelcomeModal extends Modal {
     const stage = pg2.createDiv({ cls: "acw-stage" });
     const line = stage.createDiv({ cls: "acw-line" });
     const cv = stage.createEl("canvas", { cls: "acw-cv" });
-    pg2.createDiv({ cls: "acw-note", text: L("Светящийся курсор бесплатный. Царские света и луч входят в Pro.", "The glowing caret is free. The royal lights and the ray are part of Pro.") });
+    pg2.createDiv({ cls: "acw-note", text: p._proGift ? p.proGiftLine() : L("Светящийся курсор бесплатный. Царские света и луч входят в Pro.", "The glowing caret is free. The royal lights and the ray are part of Pro.") });
     const tryB = pg2.createDiv({ cls: "acw-acts" }).createEl("button", {
-      text: p.settings.isPro ? L("Открыть черновик", "Open a scratch page") : L("Открыть черновик с Pro на 60 секунд", "Open a scratch page with 60 seconds of Pro"),
+      text: p._proGift ? L("Попробовать на своей странице", "Try it on a page of my own") : p.settings.isPro ? L("Открыть черновик", "Open a scratch page") : L("Открыть черновик с Pro на 60 секунд", "Open a scratch page with 60 seconds of Pro"),
     });
     tryB.onclick = async () => {
       this.close();
+      if (p._proGift) return p.showGiftNight();
       if (!p.settings.isPro && typeof p.startProTestDrive60s === "function") await p.startProTestDrive60s();
       await p.openWritingPlayground();
     };
@@ -46206,6 +46225,141 @@ Object.assign(AlchemyFlowPlugin.prototype, {
   },
   checkQuestAchievements() {},
   setupQuestWordTracking() {},
+});
+
+// ---------- 5.86: a gift instead of a stopwatch. All of Pro is open until the end of 3 January 2027, or for
+// seven days from the first start, whichever is later. No card, no key, nothing is sent anywhere. When it ends,
+// one quiet message; everything chosen meanwhile stays in the settings and comes back with Pro ----------
+const AC_GIFT_DAYS = 7;
+const AC_GIFT_NEW_YEAR = new Date(2027, 0, 4).getTime(); // midnight after 3 January, local time
+Object.assign(AlchemyFlowPlugin.prototype, {
+  startProGift() {
+    const s = this.settings;
+    this._proGift = false;
+    if (s.isPro) return;
+    if (!s.proGiftUntil) {
+      s.proGiftUntil = Math.max(AC_GIFT_NEW_YEAR, Date.now() + AC_GIFT_DAYS * 86400000);
+      s.proGiftLight = !!this._freshInstall; // a newcomer meets the gold light first
+      this._giftNew = !this._freshInstall;
+    }
+    if (Date.now() >= s.proGiftUntil) return;
+    this._proGift = true;
+    s.isPro = true;
+    this._trialLight = !!s.proGiftLight;
+  },
+  proGiftLine() {
+    const ru = this.isRuUi();
+    const lang = this.settings.uiLanguage || "en";
+    const day = new Date(this.settings.proGiftUntil - 60000).toLocaleDateString(lang, { day: "numeric", month: "long" });
+    if (lang === "zh") return `Pro 已全部开放，直到${day}。无需付款，无需密钥。`;
+    if (lang === "ja") return `${day}まで Pro のすべてを無料で使えます。カードもキーも不要です。`;
+    return ru ? `Весь Pro открыт для вас по ${day} включительно. Без карты и ключа.` : `All of Pro is open for you through ${day}. No card, no key.`;
+  },
+  proGiftNotice(title, text, buttons) {
+    const frag = document.createDocumentFragment();
+    frag.createEl("b", { cls: "ac-gift-t", text: title });
+    frag.createDiv({ cls: "ac-gift-x", text });
+    const row = frag.createDiv({ cls: "td-end-row ac-gift-row" });
+    if (this._trialNotice) this._trialNotice.hide();
+    const n = (this._trialNotice = new Notice(frag, 0));
+    buttons.forEach(([label, fn, cta]) => {
+      row.createEl("button", { text: label, cls: cta ? "mod-cta" : "" }).onclick = (e) => {
+        e.stopPropagation();
+        n.hide();
+        if (fn) fn();
+      };
+    });
+  },
+  // the best evening in one click: gold light, night room, the page leaning in. Someone who already chose
+  // a look of their own keeps it
+  async showGiftNight() {
+    const s = this.settings;
+    const L = (ru, en) => (this.isRuUi() ? ru : en);
+    const plain = (s.caretStyle || "light") === "light" && (s.caretLook || "beam") === "beam";
+    if (plain && s.isPro) {
+      await this.applyWritingPreset("royal");
+      new Notice(L("Начните печатать. Вернуть спокойный вид: Вид → Письмо → Тихий свет.", "Start typing. To go back: View → Writing → Quiet light."), 12000);
+    }
+    await this.openWritingPlayground();
+    // the click that brought us here may still hold the focus
+    window.setTimeout(() => {
+      const ed = this.app.workspace.activeEditor && this.app.workspace.activeEditor.editor;
+      if (ed && !document.querySelector(".modal-container")) ed.focus();
+    }, 350);
+  },
+  async endProGift() {
+    const s = this.settings;
+    if (this._proGift) {
+      this._proGift = false;
+      this._trialLight = false;
+      if (!s.proTxHash || s.proExpired) s.isPro = false;
+      document.body.dataset.acCaret = this.acCaretEffective();
+      this.applyBodyClasses();
+      this.createFloatingDock();
+    }
+    if (s.isPro || s.proGiftEnded || !s.proGiftUntil) return;
+    s.proGiftEnded = Date.now();
+    s.proGiftLight = false;
+    await this.saveSettings();
+    const L = (ru, en) => (this.isRuUi() ? ru : en);
+    this.proGiftNotice(
+      L("Подарок закончился. Спасибо, что писали с нами.", "The gift has ended. Thank you for writing with us."),
+      L("Заметки на месте, бесплатная часть остаётся с вами. То, что вы выбрали в Pro, сохранено и вернётся, если захотите.", "Your notes are untouched and the free part stays with you. What you chose in Pro is saved and comes back if you want it."),
+      [[L("Остаться на бесплатной", "Stay with the free version")], [L("Оставить себе навсегда, $9.99", "Keep it forever, $9.99"), () => new AlchemyCraftProModal(this.app, this).open(), true]]
+    );
+  },
+  setupProGift() {
+    const L = (ru, en) => (this.isRuUi() ? ru : en);
+    const check = () => {
+      if (this._unloaded || !this.settings.proGiftUntil) return;
+      if (Date.now() >= this.settings.proGiftUntil && (this._proGift || !this.settings.isPro)) this.endProGift();
+    };
+    this.app.workspace.onLayoutReady(() => {
+      window.setTimeout(async () => {
+        if (this._unloaded) return;
+        if (this._giftNew && this._proGift) {
+          this._giftNew = false;
+          await this.saveSettings();
+          this.proGiftNotice(
+            L("Подарок от лисы: пишите с удовольствием", "A gift from the fox: enjoy your writing"),
+            this.proGiftLine(),
+            [[L("Спасибо", "Thank you")], [L("Показать", "Show me"), () => this.showGiftNight(), true]]
+          );
+        }
+        check();
+      }, 4000);
+    });
+    this.registerInterval(window.setInterval(check, 60000));
+  },
+});
+{
+  const _onload = AlchemyFlowPlugin.prototype.onload;
+  AlchemyFlowPlugin.prototype.onload = async function () {
+    await _onload.apply(this, arguments);
+    this.setupProGift();
+  };
+}
+const AC_GIFT_I18N = {
+  "A place you want to come back to. The page is warm, light walks beside your words, and sitting down to write feels good again.": ["一个让你想回来的地方。页面温暖，光伴着文字前行，坐下来写作又成了享受。", "また戻ってきたくなる場所。あたたかいページ、言葉に寄り添う光。書くことが、また心地よくなります。"],
+  "Every word lights up: eleven lights and the ray": ["每个字都会发光：十一种光与光束", "一語ごとに灯る：11の光と光線"],
+  "Evenings without a glaring screen: night rooms": ["夜晚不再刺眼：夜间房间", "まぶしくない夜：夜の部屋"],
+  "A page like good paper: five styles, six papers": ["像好纸一样的页面：五种风格，六种纸", "上質な紙のようなページ：5つのスタイルと6つの紙"],
+  "Your books close by: a living 3D library": ["书就在身边：生动的 3D 书房", "本をそばに：生きた3Dライブラリ"],
+  "Music you can see: four royal equalizers": ["看得见的音乐：四款皇家均衡器", "目で見る音楽：4つの王室風イコライザー"],
+  "Thoughts in their place: flowcharts and boards in a note, a side shelf": ["思绪各归其位：笔记中的流程图与看板、侧边书架", "考えを整える：ノート内のフローチャートとボード、サイドシェルフ"],
+  "The gift has ended. Thank you for writing with us.": ["礼物已结束。感谢你与我们一起写作。", "プレゼント期間が終わりました。一緒に書いてくれてありがとう。"],
+  "Your notes are untouched and the free part stays with you. What you chose in Pro is saved and comes back if you want it.": ["你的笔记完好无损，免费部分照常使用。你在 Pro 中的选择已保存，需要时随时恢复。", "ノートはそのまま、無料の機能も使えます。Pro で選んだ設定は保存され、いつでも戻せます。"],
+  "Stay with the free version": ["继续使用免费版", "無料版のまま使う"],
+  "Keep it forever, $9.99": ["永久保留，$9.99", "ずっと使う、$9.99"],
+  "A gift from the fox: enjoy your writing": ["狐狸的礼物：享受写作", "キツネからの贈り物：書く時間を楽しんで"],
+  "Thank you": ["谢谢", "ありがとう"],
+  "Show me": ["看看", "見せて"],
+  "Try it on a page of my own": ["在我的页面上试试", "自分のページで試す"],
+  "Start typing. To go back: View → Writing → Quiet light.": ["开始输入吧。想恢复：视图 → 写作 → 安静之光。", "書き始めてください。戻すには：表示 → 執筆 → 静かな光。"],
+};
+Object.entries(AC_GIFT_I18N).forEach(([en, [zh, ja]]) => {
+  AC_I18N_DICT.zh[en] = zh;
+  AC_I18N_DICT.ja[en] = ja;
 });
 
 module.exports = AlchemyFlowPlugin;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alchemy Craft for Obsidian</title>
-<meta name="description" content="A free Obsidian plugin that lights up your writing. A ray walks ahead of the caret, letters burn and cool, gold leaf falls from the line. Plus boards, a whiteboard, flowcharts and a home library.">
+<meta name="description" content="Make your notes a place you want to come back to. A free Obsidian plugin that lights up your writing: a ray walks ahead of the caret, letters burn and cool, gold leaf falls from the line. Plus boards, a whiteboard, flowcharts and a home library.">
 <meta property="og:title" content="Alchemy Craft: write with light in Obsidian">
 <meta property="og:description" content="A ray ahead of the caret, letters that burn and cool, gold leaf, aurora and a cosmos over your words. Try it right on the page.">
 <meta property="og:image" content="https://elyazaliverdiyev.github.io/alchemy-craft/media/cover.jpg?v=585">
@@ -300,6 +300,11 @@ footer a { color: #6d5848; text-decoration: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .tier .steam path, .brand i, .caret.idle { animation: none; }
 }
+.gift { display: inline-block; margin: 0 auto 18px; padding: 10px 20px; border: 1px solid rgba(255, 215, 116, 0.42); border-radius: 999px; background: linear-gradient(180deg, rgba(172, 108, 34, 0.34), rgba(172, 108, 34, 0.16)); color: #f6e9cf; font-size: 15px; line-height: 1.4; text-decoration: none; }
+.gift[hidden] { display: none; }
+.gift b { color: #ffd774; }
+.gift:hover { border-color: #ffd774; }
+@media (max-width: 600px) { .gift { border-radius: 18px; font-size: 14px; } }
 </style>
 <link rel="stylesheet" href="media/fox.css">
 </head>
@@ -319,8 +324,9 @@ footer a { color: #6d5848; text-decoration: none; }
 
 <header class="hero wrap">
   <div class="kicker">A free plugin for Obsidian</div>
+  <a class="gift" id="gift" hidden href="obsidian://show-plugin?id=artcraft-reader"><b>A New Year gift.</b> All of Pro is open for everyone through January 3. No card, no key.</a>
   <h1>Write with <em>light.</em></h1>
-  <p class="sub">A ray walks ahead of your caret. Fresh letters burn, then cool into the page. Pick a light and type something: this is the plugin's own engine, running right here.</p>
+  <p class="sub">Make your notes a place you want to come back to. Light walks beside your words, the page turns warm, and sitting down to write feels good again. Pick a light and type: this is the plugin's own engine, running right here.</p>
   <div class="cta">
     <a class="btn gold" href="obsidian://show-plugin?id=artcraft-reader">Install in Obsidian</a>
     <a class="btn" href="#panel-checkout">See Pro</a>
@@ -442,7 +448,7 @@ footer a { color: #6d5848; text-decoration: none; }
   <div class="wrap center">
     <div class="kicker">The roastery</div>
     <h2 style="margin-top:12px;color:#2b1d12">The plugin is free.<br>The magic is a cup of coffee.</h2>
-    <p class="lead">Pro is the beautiful part on top: how writing feels and how the page looks. It also keeps the project brewing.</p>
+    <p class="lead">Pro is for the evenings when you want to sit down and write, just because it feels good. It also keeps the project brewing.</p>
 
     <div class="cards4" id="cards4"></div>
     <ul class="prolist">
@@ -455,7 +461,7 @@ footer a { color: #6d5848; text-decoration: none; }
       <li><b>The living library</b> Lit shelves, books you turn in 3D, covers, quotes, a reading streak</li>
       <li><b>Shelf, desk and quill</b> Pinned notes in colour groups, a chapter candle, a quill at the caret, one-click note structure</li>
     </ul>
-    <p class="paynote">Not sure? Try Pro for 60 seconds inside the plugin. No card, no account.</p>
+    <p class="paynote">Not sure? Live with all of Pro for seven days first. It opens by itself when you install the plugin. No card, no account.</p>
 
     <div class="tiers" id="tiers">
       <div class="tier" data-name="Warm Cappuccino" data-price="$4.99 / year" data-url="https://elyaz.gumroad.com/l/yclzu?wanted=true">
@@ -979,5 +985,6 @@ footer a { color: #6d5848; text-decoration: none; }
   });
 })();
 </script>
+<script>if (Date.now() < new Date(2027, 0, 4).getTime()) document.getElementById("gift").hidden = false;</script>
 </body>
 </html>

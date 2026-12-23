@@ -1,6 +1,6 @@
 # Alchemy Craft
 
-**Write with light in Obsidian.** A ray walks ahead of your caret, fresh letters burn and cool into the page, and gold leaf, northern lights or a small cosmos rise from the line. Around it is a calm place to read and work: eleven page styles from a plain book to a royal manuscript, a home library, background sounds with an equalizer that moves to your music, Trello-style boards, a Miro-style whiteboard and flowcharts you can walk through. Everything stays plain Markdown and `.canvas` in your vault.
+**Make your notes a place you want to come back to.** Write with light: a ray walks ahead of your caret, fresh letters burn and cool into the page, and gold leaf, northern lights or a small cosmos rise from the line. Around it is a calm place to read and work: eleven page styles from a plain book to a royal manuscript, a home library, background sounds with an equalizer that moves to your music, Trello-style boards, a Miro-style whiteboard and flowcharts you can walk through. Everything stays plain Markdown and `.canvas` in your vault.
 
 Thank you to the first 500 people who installed it, and to everyone who bought a coffee. ☕
 
@@ -44,7 +44,7 @@ Try the lights with your own words on the [website](https://elyazaliverdiyev.git
 | Focus timer, 16 background sounds, the equalizer | The side shelf with colour groups, typing records |
 | Reading aloud, focus modes, sketches | Flowcharts and whiteboards inside a note, Structure this note |
 
-You can try Pro for 60 seconds from inside the plugin, with no card and no account. Pro is sold on the [website](https://elyazaliverdiyev.github.io/alchemy-craft/#panel-checkout).
+All of Pro is open for the first seven days (for everyone through January 3, 2027), with no card and no account. Pro is sold on the [website](https://elyazaliverdiyev.github.io/alchemy-craft/#panel-checkout).
 
 ## Install
 
@@ -53,6 +53,14 @@ Settings → Community plugins → Browse → search **"Alchemy Craft"** → Ins
 Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
+
+## What's new in 5.86.0
+
+**A New Year gift.** All of Pro is open for everyone through January 3, 2027. No card, no key, nothing to sign up for. After that, every newcomer gets seven days of Pro from the first start, instead of the old 60 seconds. When the gift ends, one quiet message says so; your notes are untouched, the free part stays, and what you chose in Pro is saved in case you come back.
+
+**The best evening in one click.** "Show me" in the gift message and "Try it on a page of my own" in the welcome turn on gold light, a night room and a gentle zoom. "Quiet light" in View → Writing brings the calm page back.
+
+**Fixed: a white page at night.** With the standard page and paper grain, "Lights off while typing" could leave the sheet white under pale letters. Checked in all eleven styles and nine papers.
 
 ## What's new in 5.85.0
 

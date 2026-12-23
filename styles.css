@@ -24383,3 +24383,16 @@ svg.ac-fox[data-emo="wink"] .fox-brow.r { transform: translateY(-1.5px); }
 .view-content[data-ac-night="velvet"] { --nt-room: #15090d; --nt-sheet: #2b151c; --nt-fog: 26, 11, 16; --nt-ink: #f6e6df; --nt-glow: 184, 56, 74; --nt-grain: 0.07; }
 .view-content[data-ac-night="twilight"] { --nt-room: #0e0c18; --nt-sheet: #1f1a31; --nt-fog: 17, 14, 29; --nt-ink: #ece7f7; --nt-glow: 122, 84, 224; }
 .view-content[data-ac-night="black"] { --nt-room: #06070a; --nt-sheet: #0a0b11; --nt-fog: 6, 7, 10; --nt-glow: 60, 60, 90; --nt-grain: 0.02; }
+
+/* 5.86: at night the paper grain and page ornaments step aside too, or the sheet stays white under pale letters */
+.view-content.ac-tz-dark .ac-tz-on:not(#ac-i) .cm-sizer:not(#ac-i)::before,
+.view-content.ac-tz-dark .ac-tz-on:not(#ac-i) .cm-sizer:not(#ac-i)::after { content: none; }
+
+/* ===== 5.86.0: the gift ===== */
+.modal.acy-modal .acy .acy-gift { margin: 14px 0 0; padding: 11px 15px; border: 1px solid color-mix(in srgb, var(--acy-accent) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--acy-accent) 12%, transparent); color: var(--acy-ink); font-size: 14px; line-height: 1.45; }
+.ac-gift-t { display: block; font-size: 14.5px; line-height: 1.35; }
+.ac-gift-x { margin-top: 5px; font-size: 13px; line-height: 1.45; opacity: 0.86; }
+.ac-gift-row.ac-gift-row { flex-wrap: wrap; margin-top: 12px; }
+.ac-gift-row.ac-gift-row button:not(#ac-i) { height: auto; min-height: 32px; padding: 7px 13px; border: 1px solid rgba(255, 240, 220, 0.24); border-radius: 9px; background: transparent; color: inherit; font-size: 13px; font-weight: 600; white-space: normal; text-align: center; box-shadow: none; }
+.ac-gift-row.ac-gift-row button.mod-cta:not(#ac-i) { border-color: transparent; background: linear-gradient(180deg, #f2b27a, #dc8c50); color: #2a1608; }
+.ac-gift-row.ac-gift-row button:not(#ac-i):hover { filter: brightness(1.1); }
