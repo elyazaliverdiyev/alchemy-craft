@@ -19,6 +19,8 @@
 !/media/*.mp4
 !/media/cover.jpg
 !/media/light.js
+!/media/fox.js
+!/media/fox.css
 !/media/music.mp3
 
 # background previews the plugin downloads in its gallery

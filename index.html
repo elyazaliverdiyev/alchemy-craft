@@ -135,6 +135,10 @@ body[data-ac-heat="2"] .lit .ch, body[data-ac-heat="3"] .lit .ch { animation-dur
 .concert button { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 1; transition: opacity 0.4s; }
 .concert.on button { opacity: 0; }
 .concert.on:hover button, .concert button:focus-visible { opacity: 1; }
+.tipjar.tipjar { position: relative; padding-left: 132px; margin-top: 44px; }
+.tipfox { position: absolute; left: 12px; bottom: 4px; width: 100px; cursor: pointer; }
+.tipfox svg { display: block; width: 100%; height: auto; overflow: visible; }
+@media (max-width: 480px) { .tipjar.tipjar { padding-top: 96px; padding-left: 20px; margin-top: 60px; justify-content: center; text-align: center; } .tipfox { left: 50%; margin-left: -50px; top: -32px; bottom: auto; } }
 .prolist { list-style: none; margin: 34px auto 0; padding: 0; max-width: 980px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 30px; text-align: left; }
 @media (max-width: 860px) { .prolist { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
 .prolist li { font-size: 15px; line-height: 1.45; color: #6d5641; }
@@ -286,6 +290,7 @@ footer a { color: #6d5848; text-decoration: none; }
   .tier .steam path, .brand i, .caret.idle { animation: none; }
 }
 </style>
+<link rel="stylesheet" href="media/fox.css">
 </head>
 <body>
 
@@ -322,7 +327,7 @@ footer a { color: #6d5848; text-decoration: none; }
   <div class="facts"><span>Free core, MIT licence</span><span>No account</span><span>Works offline</span><span>Your files stay yours</span></div>
 
   <div class="video reveal">
-    <video src="media/film.mp4" poster="media/cover.jpg" controls muted playsinline preload="metadata"></video>
+    <video src="media/film.mp4?v=583" poster="media/cover.jpg" controls muted playsinline preload="metadata"></video>
   </div>
 </header>
 
@@ -497,7 +502,8 @@ footer a { color: #6d5848; text-decoration: none; }
       <a class="btn brew" id="coBtn" href="https://elyaz.gumroad.com/l/nxwnrl?wanted=true">Brew it ☕</a>
     </div>
     <div class="tipjar">
-      <span>☕ <b>Just say thanks.</b> Buy the fox a coffee, any amount.</span>
+      <span class="tipfox" id="tipFox" aria-hidden="true"></span>
+      <span><b>Just say thanks.</b> Buy the fox a coffee, any amount.</span>
       <span><a class="pill" href="https://elyaz.gumroad.com/l/coffee">$3</a> <a class="pill" href="https://elyaz.gumroad.com/l/coffee">$5</a> <a class="pill" href="https://elyaz.gumroad.com/l/coffee">$10</a> <a class="pill" href="https://elyaz.gumroad.com/l/coffee">Your amount</a></span>
     </div>
     <p class="paynote">Roastery patrons get their 3 gift keys from the author on Telegram. Inside Obsidian you can also pay with a @CryptoBot invoice in Telegram.</p>
@@ -533,6 +539,7 @@ footer a { color: #6d5848; text-decoration: none; }
 </div>
 
 <script src="media/light.js?v=582"></script>
+<script src="media/fox.js"></script>
 <script>
 (() => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -998,6 +1005,21 @@ footer a { color: #6d5848; text-decoration: none; }
   }
   const roomsIO = new IntersectionObserver((es) => { if (es[0].isIntersecting) { roomsIO.disconnect(); show(0); } }, { threshold: 0.2 });
   roomsIO.observe(screen);
+
+  /* ---------- the fox: the plugin's own drawing. She watches the pointer, blinks, and loves to be petted ---------- */
+  if (typeof putFox === "function") {
+    const fox = putFox($("#tipFox"), { acc: "cup", gem: "#e2b04a" });
+    const parts = fox.querySelectorAll(".fox-pupil-shine, .fox-eye ellipse");
+    let t = 0;
+    const feel = (e, ms) => { clearTimeout(t); fox.dataset.emo = e; t = setTimeout(() => delete fox.dataset.emo, ms); };
+    addEventListener("pointermove", (e) => {
+      const r = fox.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height * 0.45, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 260);
+      parts.forEach((n) => n.setAttribute("transform", `translate(${((dx / d) * 1.5 * k).toFixed(2)} ${((dy / d) * 1.2 * k).toFixed(2)})`));
+    }, { passive: true });
+    $("#tipFox").addEventListener("pointerenter", () => feel("love", 2600));
+    $$(".tipjar .pill").forEach((p) => p.addEventListener("pointerenter", () => feel("joy", 1800)));
+    if (!still) setInterval(() => { if (fox.dataset.emo) return; fox.classList.add("is-blink"); setTimeout(() => fox.classList.remove("is-blink"), 140); }, 3600);
+  }
 
   /* ---------- the roastery: tilt, steam, pour ---------- */
   const tiers = $$(".tier");

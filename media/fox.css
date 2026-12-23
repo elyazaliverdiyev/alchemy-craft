@@ -1,0 +1,163 @@
+svg.ac-fox g.fx.fx{transform-box:view-box;transform-origin:0 0}
+/* Parts that turn and bend from a natural pivot */
+svg.ac-fox g {
+  transform-box: fill-box;
+}
+svg.ac-fox .fox-all { transform-origin: 50% 100%; }
+svg.ac-fox .fox-head { transform-origin: 50% 90%; transition: translate 0.25s ease-out; }
+svg.ac-fox .fox-ear.l { transform-origin: 80% 95%; transition: rotate 0.2s ease-out; }
+svg.ac-fox .fox-ear.r { transform-origin: 20% 95%; transition: rotate 0.2s ease-out; }
+svg.ac-fox .fox-tail { transform-origin: 5% 90%; }
+svg.ac-fox .fox-eyes { transform-origin: 50% 50%; transition: transform 0.07s linear; }
+svg.ac-fox .fox-eye ellipse,
+svg.ac-fox .fox-pupil-shine { transition: transform 0.12s ease-out; }
+
+/* Hidden until a mood or event needs them */
+svg.ac-fox .fox-eyes-happy,
+svg.ac-fox .fox-eyes-sleep,
+svg.ac-fox .fox-glasses,
+svg.ac-fox .fox-mouth-open,
+svg.ac-fox .fox-headphones,
+svg.ac-fox .fox-umbrella,
+svg.ac-fox .fox-leaf,
+svg.ac-fox .fox-cup,
+svg.ac-fox .fox-book,
+svg.ac-fox .fox-scarf,
+svg.ac-fox .fox-zzz {
+  display: none;
+}
+svg.ac-fox .fox-blush { opacity: 0.45; transition: opacity 0.3s; }
+
+svg.ac-fox[data-acc="headphones"] .fox-headphones,
+svg.ac-fox[data-acc="umbrella"] .fox-umbrella,
+svg.ac-fox[data-acc="leaf"] .fox-leaf,
+svg.ac-fox[data-acc="cup"] .fox-cup,
+svg.ac-fox[data-acc="book"] .fox-book,
+svg.ac-fox[data-acc="scarf"] .fox-scarf {
+  display: inline;
+}
+svg.ac-fox.is-focus .fox-glasses { display: inline; }
+
+/* Moods */
+svg.ac-fox.is-blink .fox-eyes { transform: scaleY(0.12); }
+svg.ac-fox.is-happy .fox-eyes,
+svg.ac-fox.is-pet .fox-eyes { display: none; }
+svg.ac-fox.is-happy .fox-eyes-happy,
+svg.ac-fox.is-pet .fox-eyes-happy { display: inline; }
+svg.ac-fox.is-happy .fox-blush,
+svg.ac-fox.is-pet .fox-blush { opacity: 0.85; }
+svg.ac-fox.is-perk .fox-ear.l { rotate: 7deg; }
+svg.ac-fox.is-perk .fox-ear.r { rotate: -7deg; }
+svg.ac-fox.is-yawn .fox-mouth { display: none; }
+svg.ac-fox.is-yawn .fox-mouth-open { display: inline; }
+svg.ac-fox.is-sleep .fox-eyes,
+svg.ac-fox.is-sleep .fox-eyes-happy,
+svg.ac-fox.is-sleep .fox-glasses { display: none; }
+svg.ac-fox.is-sleep .fox-eyes-sleep,
+svg.ac-fox.is-sleep .fox-zzz { display: inline; }
+svg.ac-fox.is-sleep .fox-ear.l { rotate: -14deg; }
+svg.ac-fox.is-sleep .fox-ear.r { rotate: 14deg; }
+
+/* Idle life: slow breathing and a lazy tail. Faster with music. Everything stops while she sleeps,
+   except the drifting z's, and for people who asked their system for less motion. */
+svg.ac-fox .fox-body,
+svg.ac-fox .fox-head { animation: acFoxBreathe 3.8s ease-in-out infinite; }
+svg.ac-fox .fox-tail { animation: acFoxTail 3.2s ease-in-out infinite; }
+svg.ac-fox.is-music .fox-tail { animation-duration: 0.9s; }
+svg.ac-fox.is-music .fox-head { animation: acFoxSway 1.8s ease-in-out infinite; }
+svg.ac-fox.is-sleep .fox-body,
+svg.ac-fox.is-sleep .fox-head,
+svg.ac-fox.is-sleep .fox-tail { animation: none; }
+svg.ac-fox .fox-zzz text { animation: acFoxZ 2.6s ease-in-out infinite; }
+svg.ac-fox .fox-zzz .z2 { animation-delay: 1.3s; }
+svg.ac-fox .fox-steam { animation: acFoxSteam 2.2s ease-in-out infinite; }
+svg.ac-fox .fox-steam.s2 { animation-delay: 1.1s; }
+@keyframes acFoxBreathe { 0%, 100% { translate: 0 0; } 50% { translate: 0 0.7px; } }
+@keyframes acFoxTail { 0%, 100% { rotate: -5deg; } 50% { rotate: 7deg; } }
+@keyframes acFoxSway { 0%, 100% { rotate: -3deg; } 50% { rotate: 3deg; } }
+@keyframes acFoxZ { 0% { opacity: 0; translate: 0 2px; } 40% { opacity: 1; } 100% { opacity: 0; translate: 3px -5px; } }
+@keyframes acFoxSteam { 0% { opacity: 0; translate: 0 1px; } 50% { opacity: 0.9; } 100% { opacity: 0; translate: 0 -3px; } }
+@media (prefers-reduced-motion: reduce) {
+  svg.ac-fox .fox-body, svg.ac-fox .fox-head, svg.ac-fox .fox-tail, svg.ac-fox .fox-zzz text, svg.ac-fox .fox-steam { animation: none; }
+}
+
+svg.ac-fox .fox-curl { opacity: 0; transition: opacity 0.4s ease; transform-origin: 50% 100%; pointer-events: none; }
+svg.ac-fox.is-curl .fox-all { opacity: 0; }
+svg.ac-fox.is-curl .fox-all,
+svg.ac-fox.is-curl .fox-all * { animation-play-state: paused; }
+svg.ac-fox.is-curl .fox-curl { opacity: 1; }
+svg.ac-fox .fox-ground { transition: transform 0.4s ease; }
+svg.ac-fox.is-curl .fox-ground { transform: scaleX(1.35); }
+svg.ac-fox .fox-curl-breathe { transform-origin: 50% 100%; }
+svg.ac-fox.is-curl .fox-curl-breathe { animation: acFoxCurlBreathe 4.4s ease-in-out infinite; }
+svg.ac-fox .fox-curl-headwrap { transform-origin: 20% 90%; }
+svg.ac-fox .fox-curl-ear.l { transform-origin: 80% 95%; }
+svg.ac-fox .fox-curl-ear.r { transform-origin: 20% 95%; }
+svg.ac-fox .fox-curl-tip { transform-origin: 100% 50%; }
+svg.ac-fox .fox-curl-happy,
+svg.ac-fox .fox-curl-peek,
+svg.ac-fox .fox-curl-z { display: none; }
+svg.ac-fox.is-happy .fox-curl-eyes,
+svg.ac-fox.is-peek .fox-curl-eyes { display: none; }
+svg.ac-fox.is-happy:not(.is-peek) .fox-curl-happy { display: inline; }
+svg.ac-fox.is-peek .fox-curl-peek { display: inline; }
+svg.ac-fox.is-curl .fox-curl-z { display: inline; }
+svg.ac-fox.is-curl .fox-curl-z text { animation: acFoxZ 2.8s ease-in-out infinite; }
+svg.ac-fox.is-curl .fox-curl-z .z2 { animation-delay: 1.4s; }
+svg.ac-fox.is-peek .fox-curl-z { display: none; }svg.ac-fox .fox-curl{opacity:0}svg.ac-fox .fox-fly{display:none}
+/* 5.83: the fox with a face that feels. data-emo is set for a moment by what happens around her */
+svg.ac-fox .fox-lid { transform-box: view-box; transform: translateY(-1.5px); transition: transform 0.16s ease-out; }
+svg.ac-fox .fox-brow { transition: transform 0.18s ease-out; transform-origin: 50% 50%; }
+svg.ac-fox .fox-gem-stone { fill: var(--fox-gem, #8a7cf6); transition: fill 0.6s ease; }
+svg.ac-fox .fox-gem-glow { fill: var(--fox-gem, #8a7cf6); opacity: 0.16; transition: fill 0.6s ease, opacity 0.4s ease; }
+svg.ac-fox .fox-m-flat, svg.ac-fox .fox-m-laugh, svg.ac-fox .fox-eyes-love, svg.ac-fox .fox-eyes-star, svg.ac-fox .fox-tear, svg.ac-fox .fox-eye-wink { display: none; }
+svg.ac-fox[data-acc="scarf"] .fox-gem, svg.ac-fox[data-acc="book"] .fox-gem, svg.ac-fox[data-acc="cup"] .fox-gem { display: none; }
+/* laughing: closed happy eyes and an open mouth */
+svg.ac-fox:is(.is-happy, .is-pet, [data-emo="joy"], [data-emo="love"], [data-emo="wow"]) .fox-m-smile { display: none; }
+svg.ac-fox:is(.is-happy, .is-pet, [data-emo="joy"], [data-emo="love"]) .fox-m-laugh { display: inline; }
+svg.ac-fox[data-emo="joy"] .fox-eyes { display: none; }
+svg.ac-fox[data-emo="joy"] .fox-eyes-happy { display: inline; }
+svg.ac-fox[data-emo="joy"] .fox-blush { opacity: 0.95; }
+/* in love */
+svg.ac-fox[data-emo="love"] .fox-eyes, svg.ac-fox[data-emo="love"] .fox-eyes-happy { display: none; }
+svg.ac-fox[data-emo="love"] .fox-eyes-love { display: inline; transform-origin: 50% 50%; animation: acFoxPulse 0.7s ease-in-out 4; }
+svg.ac-fox[data-emo="love"] .fox-blush { opacity: 1; }
+/* amazed: stars in the eyes, brows up, a round mouth */
+svg.ac-fox[data-emo="wow"] .fox-mouth-open { display: inline; }
+svg.ac-fox[data-emo="wow"] .fox-eyes-star { display: inline; transform-origin: 50% 50%; animation: acFoxPulse 0.6s ease-in-out 4; }
+svg.ac-fox[data-emo="wow"] .fox-brow { transform: translateY(-2px); }
+svg.ac-fox[data-emo="wow"] .fox-gem-glow { opacity: 0.6; }
+/* sly: half closed lids, one brow up */
+svg.ac-fox[data-emo="sly"] .fox-lid { transform: translateY(4.6px); }
+svg.ac-fox[data-emo="sly"] .fox-brow.l { transform: translateY(1.3px) rotate(9deg); }
+svg.ac-fox[data-emo="sly"] .fox-brow.r { transform: translateY(-1.6px) rotate(-6deg); }
+/* proud: chin up, eyes almost closed */
+svg.ac-fox[data-emo="proud"] .fox-lid { transform: translateY(6.4px); }
+svg.ac-fox[data-emo="proud"] .fox-brow { transform: translateY(-1.4px); }
+svg.ac-fox[data-emo="proud"] .fox-head { rotate: -5deg; }
+svg.ac-fox[data-emo="proud"] .fox-gem-glow { opacity: 0.5; }
+/* focused with you: brows a little down */
+svg.ac-fox[data-emo="keen"] .fox-lid { transform: translateY(2.4px); }
+svg.ac-fox[data-emo="keen"] .fox-brow.l { transform: translateY(1.5px) rotate(12deg); }
+svg.ac-fox[data-emo="keen"] .fox-brow.r { transform: translateY(1.5px) rotate(-12deg); }
+/* sad: inner ends of the brows up, a flat mouth, ears down, one tear */
+svg.ac-fox[data-emo="sad"] .fox-m-smile { display: none; }
+svg.ac-fox[data-emo="sad"] .fox-m-flat, svg.ac-fox[data-emo="sad"] .fox-tear { display: inline; }
+svg.ac-fox[data-emo="sad"] .fox-tear { animation: acFoxTear 1.5s ease-in 2; }
+svg.ac-fox[data-emo="sad"] .fox-lid { transform: translateY(2.2px); }
+svg.ac-fox[data-emo="sad"] .fox-brow.l { transform: translateY(-0.6px) rotate(-20deg); }
+svg.ac-fox[data-emo="sad"] .fox-brow.r { transform: translateY(-0.6px) rotate(20deg); }
+svg.ac-fox[data-emo="sad"] .fox-ear.l { rotate: -20deg; }
+svg.ac-fox[data-emo="sad"] .fox-ear.r { rotate: 20deg; }
+/* a wink */
+svg.ac-fox[data-emo="wink"] .fox-eye.l { display: none; }
+svg.ac-fox[data-emo="wink"] .fox-eye-wink { display: inline; }
+svg.ac-fox[data-emo="wink"] .fox-brow.r { transform: translateY(-1.5px); }
+@keyframes acFoxPulse { 0%, 100% { scale: 1; } 50% { scale: 1.16; } }
+@keyframes acFoxTear { 0% { opacity: 0; translate: 0 -1px; } 25% { opacity: 1; } 100% { opacity: 0; translate: -1px 6px; } }
+/* she is larger when she sits alone in the corner, there is something to look at now */
+.artcraft-floating-dock.has-fox .ac-fox-host.is-mini svg.ac-fox { width: 32px; height: 37px; bottom: -4px; left: -3px; }
+@media (prefers-reduced-motion: reduce) {
+  svg.ac-fox .fox-eyes-love, svg.ac-fox .fox-eyes-star, svg.ac-fox .fox-tear { animation: none; }
+}
+
