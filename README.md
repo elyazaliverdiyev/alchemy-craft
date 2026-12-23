@@ -54,6 +54,12 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.85.0
+
+**Night rooms.** "Lights off while typing" is no longer one flat black. The page becomes a lit sheet in a darker room, with a hairline edge, a breath of paper grain and a soft glow around the line you write. Lines far from the caret step back into the dusk, and backlinks hide until you stop.
+
+Choose the room in View → Writing → Zoom → Night colour: **Midnight** and **Black** are free; **Candle and parchment**, **Green library**, **Red velvet** and **Twilight** are Pro. "Matches the light" (Pro) picks the room for you: gold gets candlelight, firebird gets velvet, fireflies get the green library, cosmos gets twilight.
+
 ## What's new in 5.84.0
 
 **Simpler.** Your Path is gone: goals, XP, levels, achievements and the share cards built on them. Nothing is counted for it any more and nothing pops up. What you had collected stays in your settings file.

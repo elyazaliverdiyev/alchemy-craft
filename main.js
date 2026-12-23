@@ -31070,6 +31070,17 @@ const AC_CARET_STYLES = [
   { id: "ink", ru: "Чернила", en: "Ink", dot: "#3B3452" },
   { id: "pen", ru: "Перо", en: "Fountain pen", dot: "#205EA6" },
 ];
+// 5.85: the room that opens around the page when the lights go off. "auto" picks the one that suits the light
+const AC_NIGHTS = [
+  { id: "auto", ru: "Под свет", en: "Matches the light", dot: "linear-gradient(135deg, #7a5524, #2a4a38 50%, #3b2f66)", pro: true },
+  { id: "midnight", ru: "Полночь", en: "Midnight", dot: "#1c2333" },
+  { id: "candle", ru: "Свечи и пергамент", en: "Candle and parchment", dot: "#5a4122", pro: true },
+  { id: "library", ru: "Зелёная библиотека", en: "Green library", dot: "#1f4433", pro: true },
+  { id: "velvet", ru: "Бордовый бархат", en: "Red velvet", dot: "#56202e", pro: true },
+  { id: "twilight", ru: "Сумерки", en: "Twilight", dot: "#3a3064", pro: true },
+  { id: "black", ru: "Чёрный", en: "Black", dot: "#07080c" },
+];
+const AC_NIGHT_FOR = { gold: "candle", embers: "candle", stars: "candle", firebird: "velvet", sakura: "velvet", fireflies: "library", aurora: "midnight", snow: "midnight", light: "midnight", pen: "midnight", cosmos: "twilight", ink: "twilight" };
 const acCaretStyle = () => document.body.dataset.acCaret || "light";
 
 class AcBeam {
@@ -31889,6 +31900,11 @@ class AcLight {
     if (cur && this.energy > 0.02 && !(st === "ink" && !this.dark && !/ray|flare/.test(this.lookFn ? this.lookFn() : ""))) {
       let e = Math.min(1, this.energy);
       if (st === "embers") e *= 0.85 + 0.15 * Math.sin(this.t * 0.9) * Math.sin(this.t * 0.37);
+      // at night the light also falls softly on the sheet around the line
+      if (acTzDarkOn && this.W > 600) {
+        c.globalAlpha = Math.min(1, e) * 0.13;
+        c.drawImage(acGlowSprite(base, false), cur.x - cur.h * 9, cur.y - cur.h * 7.5, cur.h * 21, cur.h * 15);
+      }
       this.beam(cur.x, cur.y, cur.h, e, S, base, add, k, this.level, true, true);
     }
     // ---- the note's name being written out with the same light
@@ -37614,12 +37630,21 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       const v = ink ? (getComputedStyle(ink).color.match(/[\d.]+/g) || [0, 0, 0]).map(Number) : [0, 0, 0];
       acTzInvert = (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255 <= 0.55;
       if (painted.length) return;
+      // where the sheet stands inside the page, so the room can carry it on below the last line
+      const sz = el.querySelector(".cm-sizer");
+      if (sz) {
+        const a = el.getBoundingClientRect();
+        const b = sz.getBoundingClientRect();
+        const z = a.width / (el.offsetWidth || a.width) || 1;
+        cam.sheet = [(b.left - a.left) / z, (b.right - a.left) / z];
+      }
       [el, ...el.querySelectorAll(".cm-editor, .cm-scroller, .cm-sizer, .cm-contentContainer, .cm-content")].forEach((n) => {
         const cs = getComputedStyle(n);
         const clear = /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(cs.backgroundColor) && cs.backgroundImage === "none";
         if (clear) return;
         painted.push([n, n.style.background, n.style.boxShadow]);
-        n.style.setProperty("background", "#0a0b11", "important");
+        // 5.85: the sheet itself is drawn by the room behind (.ac-tz-host::before), lighter than the room, with a hairline edge
+        n.style.setProperty("background", "transparent", "important");
         n.style.setProperty("box-shadow", "none", "important");
       });
     };
@@ -37627,6 +37652,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       if (cam.dark === on) return;
       cam.dark = on;
       const host = cam.el && cam.el.parentElement;
+      if (on && host) host.dataset.acNight = this.acNight();
       if (on) paint();
       else unpaint(0);
       if (host) {
@@ -37680,6 +37706,7 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     this.register(() => {
       if (cam.raf) cancelAnimationFrame(cam.raf);
       release();
+      if (cam.sheetEl) cam.sheetEl.remove();
     });
     const view = () => {
       try {
@@ -37776,6 +37803,18 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       if (tr !== cam.tr) {
         cam.tr = tr;
         el.style.setProperty("transform", tr);
+        const host = el.parentElement;
+        if (host && cam.sheet) {
+          // on an element of its own: set on the page, these would restyle every line of it on every frame
+          let sh = cam.sheetEl;
+          if (!sh || sh.parentElement !== host) {
+            if (sh) sh.remove();
+            sh = cam.sheetEl = createDiv({ cls: "ac-tz-sheet" });
+            host.prepend(sh);
+          }
+          sh.style.setProperty("--ac-sl", (el.offsetLeft + cam.tx + cam.sheet[0] * cam.s).toFixed(1) + "px");
+          sh.style.setProperty("--ac-sr", (el.offsetLeft + cam.tx + cam.sheet[1] * cam.s).toFixed(1) + "px");
+        }
       }
       cam.raf = requestAnimationFrame(loop);
     };
@@ -37823,7 +37862,20 @@ Object.assign(AlchemyFlowPlugin.prototype, {
     return st === "light" || this.settings.isPro ? st : "light";
   },
 
+  // the night room in use now; without Pro it is midnight or black
+  acNight() {
+    const pro = typeof this.pgPro === "function" ? !!this.pgPro() : !!this.settings.isPro;
+    const id = this.settings.writingNight || "auto";
+    if (id === "black" || id === "midnight") return id;
+    if (!pro) return "midnight";
+    return id === "auto" ? AC_NIGHT_FOR[this.acCaretEffective()] || "midnight" : id;
+  },
+
   async setWritingOption(key, value, notify) {
+    if (key === "writingNight" && !this.settings.isPro) {
+      const nt = AC_NIGHTS.find((x) => x.id === value);
+      if (nt && nt.pro && this.pgNeedPro(this.isRuUi() ? nt.ru : nt.en)) return;
+    }
     if (key === "aheadTint" && value && !this.settings.isPro) {
       if (this.pgNeedPro(this.isRuUi() ? "Слова впереди" : "Words ahead")) return;
     }
@@ -37934,6 +37986,10 @@ Object.assign(AlchemyFlowPlugin.prototype, {
       [!!s.typingDark, L("Темнота при наборе: вкл", "Lights off while typing: on"), () => this.setWritingOption("typingDark", true)],
       [!s.typingDark, L("Выкл", "Off"), () => this.setWritingOption("typingDark", false)],
     ]);
+    if (s.typingDark) {
+      const nt = s.writingNight || (s.isPro ? "auto" : "midnight");
+      chips(AC_NIGHTS.map((x) => [nt === x.id, L(x.ru, x.en) + (x.pro ? " · Pro" : ""), () => this.setWritingOption("writingNight", x.id), x.dot])).dataset.acvLabel = L("Цвет ночи", "Night colour");
+    }
     chips([
       [s.pasteDust !== false, L("Пыль при вставке: вкл · Pro", "Dust when text lands: on · Pro"), () => this.setWritingOption("pasteDust", true)],
       [s.pasteDust === false, L("Выкл", "Off"), () => this.setWritingOption("pasteDust", false)],
@@ -43562,7 +43618,7 @@ Object.assign(AC_ROYAL, { sakura: 1, stars: 1, fireflies: 1, embers: 1, snow: 1,
 const AC_VIEW_GROUPS = [
   { id: "light", icon: "sparkles", ru: "Свет курсора", en: "The caret's light", dru: "Свечение, стиль и вид света", den: "Glow, style and look", re: /^(luminous caret|светящийся курсор|light style|стиль света|caret look|вид курсора|words ahead|слова впереди|effects fly|эффекты летят)/i },
   { id: "pen", icon: "feather", ru: "Перо", en: "The quill", dru: "Перо у курсора и чернильница", den: "A pen at the caret, and its inkwell", re: /^(quill at the caret|перо у курсора|inkwell|чернильница)/i },
-  { id: "camera", icon: "zoom-in", ru: "Приближение и темнота", en: "Zoom and darkness", dru: "Страница наклоняется к словам", den: "The page leans in to your words", re: /^(zoom|приближение|steps back after|отъезжает через|lights off while typing|темнота при наборе)/i },
+  { id: "camera", icon: "zoom-in", ru: "Приближение и темнота", en: "Zoom and darkness", dru: "Страница наклоняется к словам", den: "The page leans in to your words", re: /^(zoom|приближение|steps back after|отъезжает через|lights off while typing|темнота при наборе|night colour|цвет ночи)/i },
   { id: "effects", icon: "flame", ru: "Живые эффекты", en: "Living effects", dru: "Пыль, нагрев, закалка, аура", den: "Dust, heat, tempering, aura", re: /^(dust when text lands|пыль при вставке|heat|разогрев|finale at the peak|салют на пике|note name written in light|название пишется светом|tempered sentences|закалка|steady rhythm aura|аура)/i },
   { id: "desk", icon: "lamp-desk", ru: "Письменный стол", en: "The writing desk", dru: "Машинка, свеча главы, печать", den: "Typewriter, chapter candle, seal", re: /^(typewriter|печатная машинка|chapter candle|свеча главы|a seal on|печать на)/i },
   { id: "count", icon: "gauge", ru: "Счёт и рекорды", en: "Counts and records", dru: "Счётчик печати и ваши рекорды", den: "The typing meter and your records", re: /^(typing meter|счётчик печати|my typing records|мои рекорды)/i },
