@@ -653,6 +653,11 @@ class AcLight {
     if (cur && this.energy > 0.02 && !(st === "ink" && !this.dark && !/ray|flare/.test(this.lookFn ? this.lookFn() : ""))) {
       let e = Math.min(1, this.energy);
       if (st === "embers") e *= 0.85 + 0.15 * Math.sin(this.t * 0.9) * Math.sin(this.t * 0.37);
+      // at night the light also falls softly on the sheet around the line
+      if (acTzDarkOn && this.W > 600) {
+        c.globalAlpha = Math.min(1, e) * 0.13;
+        c.drawImage(acGlowSprite(base, false), cur.x - cur.h * 9, cur.y - cur.h * 7.5, cur.h * 21, cur.h * 15);
+      }
       this.beam(cur.x, cur.y, cur.h, e, S, base, add, k, this.level, true, true);
     }
     // ---- the note's name being written out with the same light

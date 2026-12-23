@@ -7,7 +7,7 @@
 <meta name="description" content="A free Obsidian plugin that lights up your writing. A ray walks ahead of the caret, letters burn and cool, gold leaf falls from the line. Plus boards, a whiteboard, flowcharts and a home library.">
 <meta property="og:title" content="Alchemy Craft: write with light in Obsidian">
 <meta property="og:description" content="A ray ahead of the caret, letters that burn and cool, gold leaf, aurora and a cosmos over your words. Try it right on the page.">
-<meta property="og:image" content="https://elyazaliverdiyev.github.io/alchemy-craft/media/cover.jpg">
+<meta property="og:image" content="https://elyazaliverdiyev.github.io/alchemy-craft/media/cover.jpg?v=585">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230a0b11%22/%3E%3Cpath d=%22M10 11L29 5V27L10 21Z%22 fill=%22%23e2b04a%22 opacity=%22.75%22/%3E%3Crect x=%227%22 y=%228%22 width=%224%22 height=%2216%22 rx=%222%22 fill=%22%23fff%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -139,6 +139,17 @@ body[data-ac-heat="2"] .lit .ch, body[data-ac-heat="3"] .lit .ch { animation-dur
 .tipfox { position: absolute; left: 12px; bottom: 4px; width: 100px; cursor: pointer; }
 .tipfox svg { display: block; width: 100%; height: auto; overflow: visible; }
 @media (max-width: 480px) { .tipjar.tipjar { padding-top: 96px; padding-left: 20px; margin-top: 60px; justify-content: center; text-align: center; } .tipfox { left: 50%; margin-left: -50px; top: -32px; bottom: auto; } }
+/* each light opens its own night room, as in the plugin */
+.room { --sheet: #12161f; --glow: 104, 104, 220; --inkc: #eceaf0; --grain: 0.05; }
+.room[data-night="candle"] { --sheet: #2f2519; --glow: 172, 108, 34; --inkc: #f3e6cc; --grain: 0.08; }
+.room[data-night="library"] { --sheet: #162a20; --glow: 128, 128, 66; --inkc: #efe7d0; --grain: 0.06; }
+.room[data-night="velvet"] { --sheet: #2b151c; --glow: 184, 56, 74; --inkc: #f6e6df; --grain: 0.07; }
+.room[data-night="twilight"] { --sheet: #1f1a31; --glow: 122, 84, 224; --inkc: #ece7f7; }
+.lit.room:not(.day), .lcard.room { background: var(--sheet); color: var(--inkc); }
+.room::before, .room::after { content: ""; position: absolute; inset: 0; pointer-events: none; transition: opacity 0.5s; }
+.room::before { background: radial-gradient(70% 70% at 6% 0%, rgba(var(--glow), 0.28), transparent 70%), radial-gradient(60% 80% at 100% 100%, rgba(var(--glow), 0.22), transparent 72%); }
+.room::after { opacity: var(--grain); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.1 -.25'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.lit.day::before, .lit.day::after { opacity: 0; }
 .prolist { list-style: none; margin: 34px auto 0; padding: 0; max-width: 980px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 30px; text-align: left; }
 @media (max-width: 860px) { .prolist { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
 .prolist li { font-size: 15px; line-height: 1.45; color: #6d5641; }
@@ -315,7 +326,7 @@ footer a { color: #6d5848; text-decoration: none; }
     <a class="btn" href="#panel-checkout">See Pro</a>
   </div>
 
-  <div class="lit" id="lit">
+  <div class="lit room" id="lit">
     <div class="lit-line" id="litLine"></div>
     <canvas id="litFx"></canvas>
     <input id="litIn" aria-label="Type here to see the light" autocomplete="off" autocapitalize="sentences" spellcheck="false">
@@ -327,7 +338,7 @@ footer a { color: #6d5848; text-decoration: none; }
   <div class="facts"><span>Free core, MIT licence</span><span>No account</span><span>Works offline</span><span>Your files stay yours</span></div>
 
   <div class="video reveal">
-    <video src="media/film.mp4?v=583" poster="media/cover.jpg" controls muted playsinline preload="metadata"></video>
+    <video src="media/film.mp4?v=585" poster="media/cover.jpg?v=585" controls muted playsinline preload="metadata"></video>
   </div>
 </header>
 
@@ -437,6 +448,7 @@ footer a { color: #6d5848; text-decoration: none; }
     <ul class="prolist">
       <li><b>Eleven writing lights</b> The royal four above, and Sakura, Stars, Fireflies, Embers, Snow, Ink, Fountain pen</li>
       <li><b>The miracle ray</b> A cone of light with dust in it, and five more ways for the caret to shine</li>
+      <li><b>Night rooms</b> While you type, the page becomes a lit sheet in a dark room: candlelit parchment, a green library, red velvet or twilight, picked to match your light</li>
       <li><b>Letters with heat</b> The faster you write, the hotter they burn. At the very top the line bursts into a firework of its own light</li>
       <li><b>Five royal page styles</b> Royal, Manuscript, Atelier, Library, Silk, and six fine papers</li>
       <li><b>The music stage</b> Four royal equalizers with real weight, small in the dock or full screen, moving to anything your computer plays</li>
@@ -532,7 +544,7 @@ footer a { color: #6d5848; text-decoration: none; }
   </footer>
 </div>
 
-<script src="media/light.js?v=582"></script>
+<script src="media/light.js?v=585"></script>
 <script src="media/fox.js"></script>
 <script>
 (() => {
@@ -559,6 +571,7 @@ footer a { color: #6d5848; text-decoration: none; }
     ["pen", "Fountain pen", "#4385be", ["#e4eef8", "#8fb9e0", "#7f96e0", "rgba(67,133,190,.7)"], ["#1a4f8f", "#205ea6", "#3e4f9a", "rgba(32,94,166,.35)"], "Yours sincerely, ", "in blue ink"],
     ["snow", "Snow", "#7cc4f5", ["#ffffff", "#cdebff", "#8fc3ea", "rgba(160,215,255,.9)"], ["#2d8bd6", "#6db2e8", "#6db2e8", "rgba(120,195,245,.7)"], "The first snow ", "fell on a page"],
   ];
+  const NIGHT = { gold: "candle", embers: "candle", stars: "candle", firebird: "velvet", sakura: "velvet", fireflies: "library", cosmos: "twilight", ink: "twilight" };
   const lightOf = (id) => LIGHTS.find((x) => x[0] === id);
   const setInk = (el, id, day) => { const c = lightOf(id)[day ? 4 : 3]; ["--a", "--b", "--c", "--g"].forEach((v, i) => el.style.setProperty(v, c[i])); };
   // one stage: a box, the line in it and a canvas over both
@@ -617,6 +630,7 @@ footer a { color: #6d5848; text-decoration: none; }
       setInk(box, L[0], S.st.day);
       box.style.setProperty("--halo", L[2] + "2e");
       box.classList.toggle("day", S.st.day);
+      box.dataset.night = NIGHT[L[0]] || "midnight";
       S.fx.inkDark = !S.st.day;
       document.body.dataset.acCaret = L[0];
       $$("#litStyles button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === L[0]));
@@ -732,7 +746,8 @@ footer a { color: #6d5848; text-decoration: none; }
     const say = { gold: ["Gold leaf falls from the line", "Leaves of gold turn as they fall, and filigree draws itself above your words."], aurora: ["Northern lights over a word", "Curtains of green and violet rise from the letters and sway."], firebird: ["A firebird sleeps in this book", "Glowing plumes swing out of the line among curling sparks."], cosmos: ["Tonight I write a universe", "Nebulae, small galaxies and a shooting star now and then."] };
     ["gold", "aurora", "firebird", "cosmos"].forEach((id, n) => {
       const c = document.createElement("div");
-      c.className = "lcard";
+      c.className = "lcard room";
+      c.dataset.night = NIGHT[id] || "midnight";
       c.innerHTML = '<div class="l"></div><canvas></canvas><div class="d"><b>' + lightOf(id)[1] + "</b>" + say[id][1] + "</div>";
       $("#cards4").appendChild(c);
       setInk(c, id, false);
