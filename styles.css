@@ -24396,3 +24396,10 @@ svg.ac-fox[data-emo="wink"] .fox-brow.r { transform: translateY(-1.5px); }
 .ac-gift-row.ac-gift-row button:not(#ac-i) { height: auto; min-height: 32px; padding: 7px 13px; border: 1px solid rgba(255, 240, 220, 0.24); border-radius: 9px; background: transparent; color: inherit; font-size: 13px; font-weight: 600; white-space: normal; text-align: center; box-shadow: none; }
 .ac-gift-row.ac-gift-row button.mod-cta:not(#ac-i) { border-color: transparent; background: linear-gradient(180deg, #f2b27a, #dc8c50); color: #2a1608; }
 .ac-gift-row.ac-gift-row button:not(#ac-i):hover { filter: brightness(1.1); }
+
+/* 5.86.1 — the note title follows the sheet. Some themes (Minimal) size it in its own large em, so it
+   grew wider than the page and a centred title slid to the right. */
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-source-view.mod-cm6 .cm-sizer > :is(.inline-title, .metadata-container):not(#ac-i):not(#ac-j),
+html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-preview-sizer > .mod-header > :is(.inline-title, .metadata-container):not(#ac-i):not(#ac-j) {
+  width: auto; max-width: 100%; margin-left: 0; margin-right: 0;
+}
