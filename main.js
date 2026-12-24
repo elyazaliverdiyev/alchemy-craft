@@ -46362,6 +46362,948 @@ Object.entries(AC_GIFT_I18N).forEach(([en, [zh, ja]]) => {
   AC_I18N_DICT.ja[en] = ja;
 });
 
+// =========================================================================
+// 5.87: A LIVING SHELF (Pro). A spine is made from the book's own cover: its colours, a piece of its picture,
+// the title set the way real spines are. A book without a cover gets one drawn for it. The bookcase gets
+// rooms: papered walls and light scalloped shelves (the oak case stays as a room of its own). Covers stand
+// among the spines, and a book put back turns its spine to you and slides into its place.
+// Settings: `libraryRoom` (berry | rose | moon | lemon | oak), `libraryRealSpines` (default on).
+// =========================================================================
+const ACL_DUOS = [
+  ["#7a1f2b", "#f0d9a8"], ["#1f3b57", "#e9c46a"], ["#e6d3ae", "#8a2f23"], ["#2f5d50", "#f2e3c0"], ["#c8553d", "#fbe9d0"], ["#23233b", "#d9b8a0"],
+  ["#d99a2b", "#33231a"], ["#efe7d6", "#2a4d69"], ["#4a2c44", "#f3c9b5"], ["#6d8b74", "#fbf3dc"], ["#a9c5cf", "#21323d"], ["#141414", "#e2b866"],
+];
+const aclRgb = (hex) => {
+  const n = parseInt(String(hex).replace("#", ""), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const aclLum = (c) => {
+  const f = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+};
+const aclContrast = (a, b) => {
+  const x = aclLum(a), y = aclLum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+const aclCss = (c, a) => "rgba(" + c.map((v) => Math.round(v)).join(",") + "," + (a === undefined ? 1 : a) + ")";
+const aclMix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const aclRandom = (seed) => {
+  let r = seed >>> 0;
+  return () => {
+    r = (r + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(r ^ (r >>> 15), 1 | r);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+const ACL_SPINE_FONTS = ['"Palatino Linotype", "Book Antiqua", Georgia, serif', '"Bahnschrift Condensed", "Arial Narrow", "Avenir Next Condensed", sans-serif', 'Georgia, "Times New Roman", serif', '"Segoe UI Semibold", "Helvetica Neue", Arial, sans-serif'];
+const aclCut = (t) => String(t).split(/\s[—–-]\s|:\s|\s\(|\.\s/)[0].trim() || String(t);
+const aclSurname = (a) => String(a || "").split(",")[0].trim().split(/\s+/).pop() || "";
+
+// what the cover is made of: the colour at its spine side, its brightest other colour, how even that side is
+function aclPalette(img) {
+  const W = 40, H = 60;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const cx = cv.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(img, 0, 0, W, H);
+  const d = cx.getImageData(0, 0, W, H).data;
+  const count = (x0, x1) => {
+    const m = new Map();
+    for (let y = 0; y < H; y++)
+      for (let x = x0; x < x1; x++) {
+        const i = (y * W + x) * 4;
+        const k = ((d[i] >> 5) << 6) | ((d[i + 1] >> 5) << 3) | (d[i + 2] >> 5);
+        const e = m.get(k) || [0, 0, 0, 0];
+        e[0] += d[i];
+        e[1] += d[i + 1];
+        e[2] += d[i + 2];
+        e[3]++;
+        m.set(k, e);
+      }
+    return [...m.values()].map((e) => ({ c: [e[0] / e[3], e[1] / e[3], e[2] / e[3]], n: e[3] / (H * (x1 - x0)) })).sort((a, b) => b.n - a.n);
+  };
+  const edge = count(1, 7);
+  const all = count(0, W);
+  const bg = edge[0].c;
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const sat = (c) => Math.max(...c) - Math.min(...c);
+  const near = all.filter((e) => e.n > 0.012 && dist(e.c, bg) > 90);
+  near.sort((a, b) => Math.sqrt(b.n) * (60 + sat(b.c)) - Math.sqrt(a.n) * (60 + sat(a.c)));
+  const accent = near.length ? near[0].c : aclLum(bg) > 0.35 ? [42, 32, 26] : [240, 226, 196];
+  // the part of the edge that is close to the main colour
+  const calm = edge.reduce((s, e) => s + (dist(e.c, bg) < 60 ? e.n : 0), 0);
+  // the liveliest band of the picture, for a small piece of it on the spine
+  let best = 0, at = 0.3;
+  for (let y0 = 4; y0 < H - 22; y0 += 3) {
+    let v = 0;
+    for (let y = y0; y < y0 + 18; y += 2)
+      for (let x = 9; x < 31; x += 2) {
+        const i = (y * W + x) * 4;
+        v += Math.abs(d[i] - d[i + 4]) + Math.abs(d[i] - d[i + W * 4]) * 0.6 + sat([d[i], d[i + 1], d[i + 2]]) * 0.5;
+      }
+    if (v > best) {
+      best = v;
+      at = y0 / H;
+    }
+  }
+  return { bg, accent, calm, at };
+}
+function aclInk(bg, accent) {
+  if (accent && aclContrast(bg, accent) >= 4.2) return accent;
+  const l = [250, 245, 232], k = [28, 22, 18];
+  return aclContrast(bg, l) >= aclContrast(bg, k) ? l : k;
+}
+// a line of text along the spine, as large as the place allows, in one or two lines
+function aclSetTitle(cx, text, font, L, T, max) {
+  let s = Math.min(max || 99, T * 0.7);
+  cx.font = "700 " + s + "px " + font;
+  const w1 = cx.measureText(text).width;
+  if (w1 > L) s = (s * L) / w1;
+  let lines = [text];
+  const words = text.split(/\s+/);
+  if (T >= 30 && words.length > 1 && s < T * 0.42) {
+    let best = null;
+    for (let i = 1; i < words.length; i++) {
+      const p = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
+      const s0 = T * 0.4;
+      cx.font = "700 " + s0 + "px " + font;
+      const w = Math.max(...p.map((x) => cx.measureText(x).width));
+      const ss = Math.min(s0, (s0 * L) / w);
+      if (!best || ss > best.s) best = { s: ss, p };
+    }
+    if (best && best.s > s * 1.12) {
+      s = best.s;
+      lines = best.p;
+    }
+  }
+  const min = 8.5;
+  if (s < min) {
+    s = min;
+    cx.font = "700 " + s + "px " + font;
+    lines = lines.map((l) => {
+      if (cx.measureText(l).width <= L) return l;
+      while (l.length > 2 && cx.measureText(l + "…").width > L) l = l.slice(0, -1).trimEnd();
+      return l + "…";
+    });
+  }
+  return { s, lines };
+}
+function aclDrawSpine(b, w, h, img, pal) {
+  const K = 2.5;
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(w * K);
+  cv.height = Math.round(h * K);
+  const cx = cv.getContext("2d", { willReadFrequently: true });
+  cx.scale(K, K);
+  const H = b.h >>> 5;
+  const bg = pal.bg, ac = pal.accent;
+  const font = ACL_SPINE_FONTS[H % ACL_SPINE_FONTS.length];
+  const au = aclSurname(b.author);
+  cx.fillStyle = aclCss(bg);
+  cx.fillRect(0, 0, w, h);
+  const kind = !img ? ["cloth", "band", "cloth", "frame"][H % 4] : pal.calm < 0.5 ? "wrap" : w >= 27 && H % 3 !== 0 ? "photo" : H % 2 ? "band" : "plain";
+  let top = 9, bot = h - 9;
+  const rule = (y, t, c, a) => {
+    cx.fillStyle = aclCss(c, a === undefined ? 1 : a);
+    cx.fillRect(3, y, w - 6, t);
+  };
+  let ink = aclInk(bg, ac);
+  if (kind === "wrap") {
+    // the picture runs round the corner of the book (only its edge: a wider piece would cut the letters)
+    const sw = Math.min(img.width * 0.12, (img.height * w) / h);
+    cx.drawImage(img, 0, 0, sw, img.height, 0, 0, w, h);
+    const pc = aclContrast(bg, ac) > 2 && H % 2 ? ac : bg;
+    ink = aclInk(pc, pc === bg ? ac : bg);
+    const y0 = h * 0.1, y1 = h * 0.78;
+    cx.fillStyle = aclCss(pc, 0.94);
+    cx.fillRect(0, y0, w, y1 - y0);
+    rule(y0 + 2.5, 0.8, ink, 0.7);
+    rule(y1 - 3.3, 0.8, ink, 0.7);
+    top = y0 + 8;
+    bot = y1 - 8;
+  } else if (kind === "photo") {
+    // the whole width of the cover, so no word on it is cut
+    const ph = Math.min(h * 0.3, (w * img.height) / img.width);
+    const sw = img.width, sh = Math.min(img.height, (sw * ph) / w);
+    const y = H % 2 ? 0 : h - ph;
+    cx.drawImage(img, (img.width - sw) / 2, Math.max(0, Math.min(img.height - sh, img.height * pal.at - sh / 4)), sw, sh, 0, y, w, ph);
+    cx.fillStyle = aclCss(ac, 0.95);
+    cx.fillRect(0, H % 2 ? ph : y - 1.6, w, 1.6);
+    if (H % 2) top = ph + 9;
+    else bot = y - 9;
+  } else if (kind === "band") {
+    const bh = h * (0.17 + (H % 5) * 0.012);
+    cx.fillStyle = aclCss(ac);
+    cx.fillRect(0, 0, w, bh);
+    cx.fillRect(0, h - 12, w, 12);
+    if (au) {
+      let s = Math.min(w * 0.3, 10);
+      cx.font = "700 " + s + "px " + font;
+      const m = cx.measureText(au).width;
+      if (m > w - 5) s = (s * (w - 5)) / m;
+      if (s >= 5.2) {
+        cx.fillStyle = aclCss(aclInk(ac, bg));
+        cx.font = "700 " + s + "px " + font;
+        cx.textAlign = "center";
+        cx.textBaseline = "middle";
+        cx.fillText(au, w / 2, bh / 2);
+      }
+    }
+    top = bh + 8;
+    bot = h - 20;
+  } else if (kind === "cloth" || kind === "frame") {
+    [7, 10, h - 11, h - 8].forEach((y) => rule(y, 1, ac, 0.9));
+    if (kind === "frame") {
+      cx.strokeStyle = aclCss(ac, 0.75);
+      cx.lineWidth = 0.8;
+      cx.strokeRect(4, 17, w - 8, h - 34);
+    }
+    [25, h - 25].forEach((y) => {
+      cx.save();
+      cx.translate(w / 2, y);
+      cx.rotate(Math.PI / 4);
+      cx.fillStyle = aclCss(ac);
+      cx.fillRect(-2.6, -2.6, 5.2, 5.2);
+      cx.restore();
+    });
+    top = 34;
+    bot = h - 34;
+  } else {
+    rule(h - 16, 1, ink, 0.55);
+    bot = h - 22;
+  }
+  // the title, and the author when there is room for both
+  const title = aclCut(b.title);
+  const L = bot - top;
+  cx.fillStyle = aclCss(ink);
+  cx.textBaseline = "middle";
+  if (/^[぀-ヿ㐀-鿿가-힯・ー\s]+$/.test(title)) {
+    const ch = [...title.replace(/\s/g, "")];
+    const s = Math.min(w * 0.56, L / ch.length / 1.08);
+    cx.font = "700 " + s + "px 'Yu Mincho', 'Songti SC', serif";
+    cx.textAlign = "center";
+    let y = top + (L - ch.length * s * 1.08) / 2 + s / 2;
+    ch.forEach((c) => {
+      cx.fillText(c, w / 2, y);
+      y += s * 1.08;
+    });
+  } else {
+    // a Russian spine is read from the foot up, an English one from the head down
+    const up = /[Ѐ-ӿ]/.test(title);
+    let aus = 0, auw = 0;
+    if (au && kind !== "band" && L > 95) {
+      aus = Math.min(8.5, w * 0.28);
+      cx.font = "600 " + aus + "px " + font;
+      auw = cx.measureText(au).width;
+      if (auw > L * 0.4) auw = 0;
+    }
+    const t = aclSetTitle(cx, title, font, L - (auw ? auw + 9 : 0), w - 5, 23);
+    cx.save();
+    cx.translate(w / 2, (top + bot) / 2);
+    cx.rotate(up ? -Math.PI / 2 : Math.PI / 2);
+    cx.font = "700 " + t.s + "px " + font;
+    cx.textAlign = "center";
+    t.lines.forEach((l, i) => cx.fillText(l, auw ? (auw + 9) / 2 : 0, (i - (t.lines.length - 1) / 2) * t.s * 1.08 + 0.5));
+    if (auw) {
+      cx.globalAlpha = 0.85;
+      cx.font = "600 " + aus + "px " + font;
+      cx.textAlign = "left";
+      cx.fillText(au, -L / 2, 0.5);
+    }
+    cx.restore();
+  }
+  // use and light: paper fibre, a worn head and foot, the round of the spine
+  const rnd = aclRandom(b.h);
+  for (let i = 0; i < w * h * 0.05; i++) {
+    cx.fillStyle = rnd() > 0.5 ? "rgba(255,255,255,.055)" : "rgba(0,0,0,.06)";
+    cx.fillRect(rnd() * w, rnd() * h, 0.5, 1 + rnd() * 3);
+  }
+  [[0, 3], [h, h - 3]].forEach(([y0, y1]) => {
+    const g = cx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, "rgba(255,248,232,.3)");
+    g.addColorStop(1, "rgba(255,248,232,0)");
+    cx.fillStyle = g;
+    cx.fillRect(0, Math.min(y0, y1), w, 3);
+  });
+  const g = cx.createLinearGradient(0, 0, w, 0);
+  [[0, "rgba(0,0,0,.42)"], [0.09, "rgba(0,0,0,.08)"], [0.24, "rgba(255,255,255,.2)"], [0.42, "rgba(255,255,255,.03)"], [0.78, "rgba(0,0,0,.09)"], [1, "rgba(0,0,0,.4)"]].forEach(([o, c]) => g.addColorStop(o, c));
+  cx.fillStyle = g;
+  cx.fillRect(0, 0, w, h);
+  return cv.toDataURL("image/webp", 0.9);
+}
+// a cover for a book that has none: a small scene in two inks, the title and the author
+function aclDrawCover(b) {
+  const W = 400, H = 600;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const cx = cv.getContext("2d", { willReadFrequently: true });
+  const duo = ACL_DUOS[b.h % ACL_DUOS.length];
+  const bg = aclRgb(duo[0]), ac = aclRgb(duo[1]);
+  const mid = aclMix(bg, ac, 0.32), low = aclMix(bg, ac, 0.14);
+  const rnd = aclRandom(b.h);
+  cx.fillStyle = aclCss(bg);
+  cx.fillRect(0, 0, W, H);
+  cx.save();
+  cx.beginPath();
+  cx.rect(26, 262, W - 52, H - 288);
+  cx.clip();
+  const scene = (b.h >>> 9) % 4;
+  const disc = (x, y, q, c) => {
+    cx.fillStyle = aclCss(c);
+    cx.beginPath();
+    cx.arc(x, y, q, 0, 7);
+    cx.fill();
+  };
+  if (scene === 0) {
+    // a moon over the sea
+    cx.fillStyle = aclCss(low);
+    cx.fillRect(0, 262, W, H);
+    disc(200, 392, 74, ac);
+    for (let i = 0; i < 15; i++) {
+      const y = 440 + i * 10.5;
+      cx.fillStyle = aclCss(i % 2 ? mid : bg);
+      cx.beginPath();
+      cx.moveTo(0, y);
+      for (let x = 0; x <= W; x += 8) cx.lineTo(x, y + Math.sin(x / (34 + i * 3) + i * 1.7) * 5);
+      cx.lineTo(W, H);
+      cx.lineTo(0, H);
+      cx.fill();
+    }
+    cx.fillStyle = aclCss(ac, 0.75);
+    for (let i = 0; i < 16; i++) {
+      const y = 446 + i * 9, q = 12 + rnd() * 52;
+      cx.fillRect(200 - q / 2 + (rnd() - 0.5) * 24, y, q, 2.4);
+    }
+  } else if (scene === 1) {
+    // hills at dusk and a few trees
+    cx.fillStyle = aclCss(ac);
+    cx.fillRect(0, 262, W, H);
+    disc(272, 348, 36, aclMix(ac, [255, 255, 255], 0.45));
+    for (let k = 0; k < 4; k++) {
+      cx.fillStyle = aclCss(aclMix(ac, bg, 0.3 + k * 0.23));
+      const p = rnd() * 6, q = 58 + rnd() * 40;
+      const y = (x) => 392 + k * 44 + Math.sin(x / q + p) * 24 + Math.sin(x / 31 + p * 2) * 6;
+      cx.beginPath();
+      cx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 6) cx.lineTo(x, y(x));
+      cx.lineTo(W, H);
+      cx.fill();
+      if (k > 1)
+        for (let i = 0; i < 9; i++) {
+          const x = rnd() * W, t = 16 + rnd() * 24;
+          cx.beginPath();
+          cx.moveTo(x, y(x) - t);
+          cx.lineTo(x + t * 0.22, y(x) + 4);
+          cx.lineTo(x - t * 0.22, y(x) + 4);
+          cx.fill();
+        }
+    }
+  } else if (scene === 2) {
+    // a branch
+    cx.strokeStyle = aclCss(ac);
+    cx.lineWidth = 3;
+    cx.beginPath();
+    cx.moveTo(200, H - 20);
+    cx.bezierCurveTo(180, 500, 226, 400, 200, 286);
+    cx.stroke();
+    for (let i = 0; i < 13; i++) {
+      const t = i / 13, s = i % 2 ? 1 : -1, l = 88 - t * 50;
+      cx.save();
+      cx.translate(200 + Math.sin(t * 5.4) * 9, 548 - t * 250);
+      cx.scale(s, 1);
+      cx.rotate(-0.85 + t * 0.35);
+      cx.fillStyle = aclCss(i % 3 === 1 ? mid : ac);
+      cx.beginPath();
+      cx.moveTo(0, 0);
+      cx.quadraticCurveTo(l * 0.5, -l * 0.36, l, 0);
+      cx.quadraticCurveTo(l * 0.5, l * 0.2, 0, 0);
+      cx.fill();
+      cx.strokeStyle = aclCss(bg, 0.6);
+      cx.lineWidth = 1.4;
+      cx.beginPath();
+      cx.moveTo(4, 0);
+      cx.lineTo(l * 0.86, -1);
+      cx.stroke();
+      cx.restore();
+    }
+  } else {
+    // a door of arches with a light behind it
+    for (let i = 0; i < 7; i++) {
+      const q = 158 - i * 22;
+      cx.fillStyle = aclCss(i % 2 ? bg : i > 3 ? ac : mid);
+      cx.beginPath();
+      cx.moveTo(200 - q, H);
+      cx.lineTo(200 - q, 432);
+      cx.arc(200, 432, q, Math.PI, 0);
+      cx.lineTo(200 + q, H);
+      cx.fill();
+    }
+    disc(200, 440, 13, ac);
+  }
+  cx.restore();
+  cx.strokeStyle = aclCss(ac, 0.8);
+  cx.lineWidth = 2;
+  cx.strokeRect(17, 17, W - 34, H - 34);
+  const font = ACL_SPINE_FONTS[(b.h >>> 5) % 2 ? 0 : 2];
+  const words = aclCut(b.title).split(/\s+/);
+  let s = 58, lines = [];
+  for (; s > 20; s -= 2) {
+    cx.font = "700 " + s + "px " + font;
+    lines = [];
+    let l = "";
+    words.forEach((x) => {
+      const n = l ? l + " " + x : x;
+      if (l && cx.measureText(n).width > W - 84) {
+        lines.push(l);
+        l = x;
+      } else l = n;
+    });
+    lines.push(l);
+    if (lines.length * s * 1.08 < 138 && lines.every((x) => cx.measureText(x).width <= W - 78)) break;
+  }
+  cx.fillStyle = aclCss(ac);
+  cx.textAlign = "center";
+  cx.textBaseline = "middle";
+  const y0 = 138 - ((lines.length - 1) * s * 1.08) / 2;
+  lines.forEach((l, i) => cx.fillText(l, W / 2, y0 + i * s * 1.08));
+  const au = (b.author || "").split(",")[0].trim();
+  if (au) {
+    cx.font = "600 21px " + font;
+    const m = cx.measureText(au).width;
+    if (m > W - 90) cx.font = "600 " + (21 * (W - 90)) / m + "px " + font;
+    cx.fillText(au, W / 2, 232);
+  }
+  return cv.toDataURL("image/webp", 0.92);
+}
+
+// ---------- the rooms: wallpaper drawn from leaves, berries and flowers ----------
+const ACL_ROOMS = [
+  { id: "berry", ru: "Земляничный сад", en: "Strawberry garden", bg: "#33483a", leaf: ["#6f8a58", "#54714c", "#8a9c62"], vein: "#2c3e31", stem: "#8a8a58", fruit: "berry", petal: "#f0e4c4", eye: "#d9a441", wood: ["#f3dfbd", "#d9b98c", "#a98658"], dim: 0.12 },
+  { id: "rose", ru: "Гранатовая гостиная", en: "Pomegranate parlour", bg: "#4a1f2a", leaf: ["#8c6a4f", "#6f4a42", "#a5805a"], vein: "#3a1720", stem: "#a37d52", fruit: "pom", petal: "#e9b9a0", eye: "#f1d58a", wood: ["#e9c9a2", "#c79c6d", "#8d6540"], dim: 0.1 },
+  { id: "moon", ru: "Лунный сад", en: "Moonlit garden", bg: "#1c2942", leaf: ["#4d6485", "#3a4f70", "#6a7f9c"], vein: "#16213a", stem: "#7487a3", fruit: "star", petal: "#e8e4d2", eye: "#e6c36f", wood: ["#c9b08e", "#94775a", "#5d4836"], dim: 0.05 },
+  { id: "lemon", ru: "Лимонное утро", en: "Lemon morning", bg: "#dfe5d3", leaf: ["#8fa77c", "#a9ba8f", "#76916c"], vein: "#dfe5d3", stem: "#94a17c", fruit: "lemon", petal: "#ffffff", eye: "#e8b93c", wood: ["#fff6e4", "#e9d3ae", "#bf9c6c"], dim: 0.1 },
+  { id: "oak", ru: "Дубовый шкаф", en: "Oak bookcase" },
+];
+function aclWallSvg(R) {
+  const S = 360;
+  const rnd = aclRandom(20261224);
+  const put = (x, y, rot, s, body) => {
+    let o = "";
+    // a piece that crosses the edge of the tile comes back on the other side
+    for (const dx of [-S, 0, S])
+      for (const dy of [-S, 0, S]) {
+        if (x + dx < -90 || x + dx > S + 90 || y + dy < -90 || y + dy > S + 90) continue;
+        o += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}) rotate(${rot.toFixed(0)}) scale(${s.toFixed(2)})">${body}</g>`;
+      }
+    return o;
+  };
+  // a lobed leaf, half of it in shade
+  const leaf = (c) =>
+    `<path d="M0 0C6-10 12-9 15-19 21-16 24-19 28-27 34-21 39-22 46-26 50-18 58-14 74-12 62-6 60 0 76 8 62 10 55 13 48 22 42 17 36 18 28 24 25 16 20 15 14 17 11 8 5 8 0 0Z" fill="${c}"/>` +
+    `<path d="M0 0C24-3 50-4 74-12 62-6 60 0 76 8 62 10 55 13 48 22 42 17 36 18 28 24 25 16 20 15 14 17 11 8 5 8 0 0Z" fill="${R.vein}" opacity=".3"/>` +
+    `<path d="M0 0C24-3 48-4 68-5M16-2 24-15M32-3 41-18M48-4 57-13M20-1 27 13M37-2 46 13" fill="none" stroke="${R.vein}" stroke-width="1.5" stroke-linecap="round" opacity=".75"/>`;
+  const petal = `<path d="M0 0C-9-6-11-17 0-21 11-17 9-6 0 0Z" fill="${R.petal}"/><path d="M0-3V-14" stroke="${R.stem}" stroke-width=".8" opacity=".5"/>`;
+  const flower = [0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a})">${petal}</g>`).join("") + `<circle r="5" fill="${R.eye}"/><circle r="2" fill="${R.vein}" opacity=".45"/>`;
+  const cap = `<path d="M0-13C-4-20-11-18-14-13-8-14-6-10-3-9L0-5 3-9C6-10 8-14 14-13 11-18 4-20 0-13Z" fill="${R.leaf[2]}"/>`;
+  const seeds = [[-7, -4], [0, -5], [7, -4], [-4, 2], [4, 2], [0, 8], [-8, 2], [8, 2]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1" ry="1.6"/>`).join("");
+  const fruit = {
+    berry: `<path d="M0 17C-15 8-17-9-8-12-4-13-2-11 0-11 2-11 4-13 8-12 17-9 15 8 0 17Z" fill="#b8352f"/><path d="M4-11C15-10 15 7 0 17 6 6 8-3 4-11Z" fill="#7f1f22" opacity=".5"/><g fill="#f0cf8a">${seeds}</g>${cap}`,
+    pom: `<circle r="16" fill="#b5463a"/><path d="M0-16A16 16 0 0 1 0 16C8 6 8-6 0-16Z" fill="#7d2230" opacity=".55"/><path d="M-5-14-8-23-2-18 0-24 2-18 8-23 5-14Z" fill="#d98a4e"/><path d="M-9-2C-6 8 4 10 8 4 2 5-5 2-9-2Z" fill="#f2c9a0"/><g fill="#a32638"><circle cx="-4" cy="3" r="1.7"/><circle cx="0" cy="5" r="1.7"/><circle cx="4" cy="5" r="1.6"/></g>`,
+    star: `<path d="M9-14A16 16 0 1 0 14 7 13 13 0 0 1 9-14Z" fill="#e6c98a"/><path d="M12-9 13.5-5 17.5-4 14-2 13 2 11-2 7-3.5 11-5Z" fill="#f6ecd0"/>`,
+    lemon: `<path d="M0 20C-3 17-5 16-8 13-16 4-14-9-5-13L0-16 5-13C14-9 16 4 8 13 5 16 3 17 0 20Z" fill="#efc84a"/><path d="M4-13C14-9 16 4 8 13 5 16 3 17 0 20 7 8 9-4 4-13Z" fill="#d79f2c" opacity=".5"/><path d="M-7-5C-9 0-8 5-5 8" stroke="#fff3bd" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+  }[R.fruit];
+  let o = `<rect width="${S}" height="${S}" fill="${R.bg}"/>`;
+  // small leaves far behind
+  for (let i = 0; i < 26; i++) o += put(rnd() * S, rnd() * S, rnd() * 360, 0.42, `<path d="M0 0C12-13 34-13 48 0 34 11 12 11 0 0Z" fill="${R.leaf[1]}" opacity=".42"/>`);
+  // two vines that climb and meet themselves at the edge
+  const at = (x0, ph, y) => [x0 + Math.sin((y / S) * Math.PI * 2 + ph) * 44, y];
+  [[90, 0], [270, Math.PI]].forEach(([x0, ph], v) => {
+    const pts = [];
+    for (let y = -40; y <= S + 40; y += 10) pts.push(at(x0, ph, y).map((n) => n.toFixed(1)).join(" "));
+    o += `<path d="M${pts.join("L")}" fill="none" stroke="${R.stem}" stroke-width="4" stroke-linecap="round"/>`;
+    for (let i = 0; i < 6; i++) {
+      const [x, y] = at(x0, ph, i * 60 + 12 + v * 20);
+      o += put(x, y, i % 2 ? -28 + rnd() * 26 : 200 - rnd() * 26, 0.92 + rnd() * 0.22, leaf(R.leaf[(i + v) % 3]));
+    }
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = at(x0, ph, i * 120 + 50 + v * 34);
+      const s = i % 2 ? -1 : 1;
+      o += put(x + s * 38, y + 26, s * 14, 1.05, `<path d="M0-13C${-s * 4}-26 ${-s * 20}-32 ${-s * 36}-34" fill="none" stroke="${R.stem}" stroke-width="2.2"/>` + fruit);
+      o += put(x - s * 40, y - 22, rnd() * 70, 0.98, flower);
+    }
+  });
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">${o}</svg>`)}")`;
+}
+const aclScallop = (R) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="14" viewBox="0 0 36 14"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R.wood[1]}"/><stop offset="1" stop-color="${R.wood[2]}"/></linearGradient></defs><path d="M0 0H36V3C31 3 29 13 18 13S5 3 0 3Z" fill="url(#g)"/><path d="M0 3C5 3 7 12.5 18 12.5S31 3 36 3" fill="none" stroke="${R.wood[0]}" stroke-width="1" opacity=".55"/></svg>`)}")`;
+
+Object.assign(AlchemyFlowPlugin.prototype, {
+  aclRoom() {
+    return ACL_ROOMS.find((r) => r.id === this.settings.libraryRoom) || ACL_ROOMS[0];
+  },
+  aclRealSpines() {
+    return this.settings.libraryRealSpines !== false;
+  },
+  // which file of the vault stands behind a picture address: one list for all books, not a search for each
+  aclImageFile(url) {
+    let M = this._aclFiles;
+    if (!M || (!M.map.has(url) && Date.now() - M.at > 300)) {
+      M = this._aclFiles = { at: 0, map: new Map() };
+      this.app.vault.getFiles().forEach((f) => ACL_IMG_RE.test(f.extension) && M.map.set(this.app.vault.getResourcePath(f), f));
+      M.at = Date.now();
+    }
+    return M.map.get(url);
+  },
+  // the picture of a cover as an image a canvas may read (one from the vault or from the web)
+  aclCoverImage(b) {
+    if (!b.cover) return Promise.resolve(null);
+    const C = (this._aclImgs = this._aclImgs || new Map());
+    if (C.has(b.cover)) return C.get(b.cover);
+    const web = /^https?:\/\/(?!localhost)/.test(b.cover);
+    const lanes = (this._aclLoad = this._aclLoad || { web: { n: 0, wait: [] }, disk: { n: 0, wait: [] } });
+    const Q = web ? lanes.web : lanes.disk;
+    const job = (async () => {
+      // a few covers at a time, and the one asked for last goes first: it is the one on the screen
+      if (Q.n >= (web ? 5 : 16)) await new Promise((res) => Q.wait.push(res));
+      else Q.n++;
+      let bytes = null;
+      if (web) {
+        // a site that keeps silent does not hold the others
+        const r = await Promise.race([require("obsidian").requestUrl({ url: b.cover, throw: false }), new Promise((res) => setTimeout(res, 15000))]);
+        if (r && r.status < 400) bytes = r.arrayBuffer;
+      } else {
+        // straight from the address of the picture: many times faster than through the vault's own queue
+        bytes = await fetch(b.cover).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+        const f = !bytes && this.aclImageFile(b.cover);
+        if (f) bytes = await this.app.vault.readBinary(f);
+      }
+      if (!bytes || bytes.byteLength < 200) return null;
+      const svg = /\.svg(\?|$)/i.test(b.cover);
+      if (!svg && window.createImageBitmap) {
+        // unpacked and made small away from the page, so nothing stutters
+        const bm = await createImageBitmap(new Blob([bytes]), { resizeHeight: 420, resizeQuality: "medium" }).catch(() => null);
+        if (bm) {
+          const cv = document.createElement("canvas");
+          cv.width = bm.width;
+          cv.height = bm.height;
+          cv.getContext("2d", { willReadFrequently: true }).drawImage(bm, 0, 0);
+          bm.close();
+          return { img: cv, pal: aclPalette(cv) };
+        }
+      }
+      const url = URL.createObjectURL(new Blob([bytes], svg ? { type: "image/svg+xml" } : {}));
+      try {
+        const img = new Image();
+        await new Promise((res, rej) => {
+          img.onload = res;
+          img.onerror = rej;
+          img.src = url;
+        });
+        // a small copy is enough for a spine and keeps the memory light
+        const cv = document.createElement("canvas");
+        const k = Math.min(1, 420 / img.naturalHeight);
+        cv.width = Math.max(1, Math.round(img.naturalWidth * k));
+        cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+        cv.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0, cv.width, cv.height);
+        return { img: cv, pal: aclPalette(cv) };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    })()
+      .catch(() => null)
+      .then((x) => {
+        const next = Q.wait.pop();
+        if (next) next();
+        else Q.n--;
+        return x;
+      });
+    C.set(b.cover, job);
+    // the finished spine is kept, the big picture is not: only the last few stay in memory
+    if (C.size > 24) C.delete(C.keys().next().value);
+    // a cover that did not load is tried again the next time
+    job.then((x) => x || C.delete(b.cover));
+    return job;
+  },
+  aclSpineKey(b, w, h) {
+    return [b.cover, b.title, b.author, w, h].join("|");
+  },
+  async aclSpineArt(b, w, h) {
+    const C = (this._aclSpines = this._aclSpines || new Map());
+    const key = this.aclSpineKey(b, w, h);
+    if (C.has(key)) return C.get(key);
+    const got = await this.aclCoverImage(b);
+    return this.aclInTurn(() => {
+      if (C.has(key)) return C.get(key);
+      const duo = ACL_DUOS[b.h % ACL_DUOS.length];
+      const url = aclDrawSpine(b, w, h, got && got.img, got ? got.pal : { bg: aclRgb(duo[0]), accent: aclRgb(duo[1]), calm: 1, at: 0 });
+      if (got || !b.cover) C.set(key, url);
+      return url;
+    });
+  },
+  // drawing goes in small portions with a breath between them, so a big library opens without a jerk
+  aclInTurn(fn) {
+    return new Promise((res, rej) => {
+      const T = (this._aclTurns = this._aclTurns || []);
+      T.push([fn, res, rej]);
+      if (T.length > 1) return;
+      const go = () => {
+        const t0 = performance.now();
+        // the one asked for last is the one on the screen
+        do {
+          const [f, ok, no] = T[T.length - 1];
+          try {
+            ok(f());
+          } catch (e) {
+            no(e);
+          }
+          T.pop();
+        } while (T.length && performance.now() - t0 < 16);
+        if (T.length) setTimeout(go, 3);
+      };
+      setTimeout(go, 3);
+    });
+  },
+});
+const ACL_IMG_RE = /^(png|jpe?g|webp|gif|avif|bmp|svg)$/i;
+{
+  // what was just written to a book is known at once: Obsidian reads the note again a moment later, and until
+  // then a book carried to another shelf used to jump back to the old one
+  const _set = AlchemyFlowPlugin.prototype.aclSet;
+  AlchemyFlowPlugin.prototype.aclSet = async function (book, patch) {
+    const r = await _set.apply(this, arguments);
+    const F = (this._aclFresh = this._aclFresh || new Map());
+    const path = book.file.path;
+    F.set(path, { at: Date.now(), v: Object.assign({}, (F.get(path) || {}).v, { status: book.status, rating: book.rating, progress: book.progress, format: book.format }) });
+    return r;
+  };
+  const _books = AlchemyFlowPlugin.prototype.aclBooks;
+  AlchemyFlowPlugin.prototype.aclBooks = function () {
+    const list = _books.apply(this, arguments);
+    const F = this._aclFresh;
+    if (F && F.size) {
+      F.forEach((x, k) => Date.now() - x.at > 2500 && F.delete(k));
+      list.forEach((b) => F.has(b.file.path) && Object.assign(b, F.get(b.file.path).v));
+    }
+    // a drawn cover and its spine share one pair of colours
+    if (this.aclRealSpines()) list.forEach((b) => !b.cover && b.format !== "audio" && (b.color = ACL_DUOS[b.h % ACL_DUOS.length][0]));
+    return list;
+  };
+  const P = AcLibModal.prototype;
+  const real = (m) => m.plugin.aclRealSpines();
+
+  // a book is dressed when its shelf comes near, so a library of hundreds opens as fast as a small one
+  P.whenSeen = function (el, fn) {
+    if (!this.caseEl || !window.IntersectionObserver) return void fn();
+    if (this._seenRoot !== this.caseEl) {
+      if (this._seen) this._seen.disconnect();
+      this._seenRoot = this.caseEl;
+      this._seen = new IntersectionObserver(
+        (list) =>
+          list.forEach((x) => {
+            const f = x.isIntersecting && x.target._acSeen;
+            if (!f) return;
+            this._seen.unobserve(x.target);
+            x.target._acSeen = null;
+            f();
+          }),
+        { root: this.caseEl, rootMargin: "700px 0px" }
+      );
+    }
+    el._acSeen = fn;
+    this._seen.observe(el);
+  };
+  // every change on the shelf makes the window paint it anew, so changes are gathered and shown together
+  P.inOneGo = function (fn) {
+    const G = (this._go = this._go || []);
+    G.push(fn);
+    if (G.length > 1) return;
+    setTimeout(() => {
+      this._go = null;
+      G.forEach((f) => f());
+    }, 220);
+  };
+  // ---------- spines ----------
+  const _spine = P.spine;
+  P.spine = function (row, b, i, wid) {
+    const r = _spine.apply(this, arguments);
+    const el = row.lastElementChild;
+    if (!real(this) || !el || !el.classList.contains("acl-spine") || b.format === "audio") return r;
+    const h = 156 + ((b.h >>> 3) % 34);
+    el.style.setProperty("--hgt", h + "px");
+    const wear = (url) => {
+      el.style.setProperty("--art", 'url("' + url + '")');
+      el.addClass("is-real");
+    };
+    const p = this.plugin;
+    const ready = p._aclSpines && p._aclSpines.get(p.aclSpineKey(b, wid || 28, h));
+    if (ready) wear(ready);
+    else this.whenSeen(el, () => p.aclSpineArt(b, wid || 28, h).then((url) => this.inOneGo(() => wear(url))).catch(() => {}));
+    return r;
+  };
+  const _cover = P.coverInto;
+  P.coverInto = function (el, b) {
+    if (b.cover || b.format === "audio" || !real(this)) {
+      const r = _cover.apply(this, arguments);
+      const pic = real(this) && b.cover && b.format !== "audio" && el.querySelector("img");
+      // no internet, or the file is gone: a drawn cover instead of a torn picture
+      if (pic)
+        pic.addEventListener("error", () => {
+          const duo = ACL_DUOS[b.h % ACL_DUOS.length][0];
+          pic.src = aclDrawCover(Object.assign({}, b, { cover: "", color: duo }));
+        }, { once: true });
+      return r;
+    }
+    const p = this.plugin;
+    const D = (p._aclDrawn = p._aclDrawn || new Map());
+    const key = [b.title, b.author, b.color].join("|");
+    const draw = () => {
+      if (!D.has(key)) D.set(key, aclDrawCover(b));
+      return D.get(key);
+    };
+    el.style.setProperty("--c", b.color);
+    el.style.setProperty("--ink", acbInk(b.color));
+    el.addClass("has-img", "is-drawn");
+    const img = el.createEl("img", { attr: { alt: b.title, draggable: "false" } });
+    if (D.has(key) || !el.closest(".acl-face")) img.src = draw();
+    else this.whenSeen(el, () => p.aclInTurn(draw).then((url) => this.inOneGo(() => (img.src = url))).catch(() => {}));
+  };
+  // the book in the hands wears the same spine
+  const _stage = P.showStage;
+  P.showStage = function (b) {
+    const r = _stage.apply(this, arguments);
+    const f = this.stageObj && this.stageObj.querySelector(".acl-f-spine");
+    if (f && real(this) && b.format !== "audio") {
+      const d = parseFloat(this.stageObj.style.getPropertyValue("--d")) || 40;
+      const h = parseFloat(this.stageObj.style.getPropertyValue("--h")) || 500;
+      this.plugin
+        .aclSpineArt(b, Math.max(20, Math.round((d * 190) / h)), 190)
+        .then((url) => {
+          f.style.backgroundImage = 'url("' + url + '")';
+          f.addClass("is-real");
+        })
+        .catch(() => {});
+    }
+    return r;
+  };
+
+  // ---------- covers among the spines ----------
+  const _arr = P.arrange;
+  P.arrange = function (list, gid) {
+    const items = _arr.apply(this, arguments);
+    if (!real(this) || gid === "reading" || list.length < 4) return items;
+    let since = 3;
+    return items.map((it) => {
+      if (it.kind !== "spine") return it;
+      since++;
+      if (it.b.format === "audio" || since < (it.b.cover ? 6 : 11)) return it;
+      since = 0;
+      return { kind: "face", b: it.b, w: 138, small: true };
+    });
+  };
+  const _place = P.placeItem;
+  P.placeItem = function (rowEl, it) {
+    const r = _place.apply(this, arguments);
+    if (it.small && rowEl.lastElementChild) rowEl.lastElementChild.addClass("is-small");
+    return r;
+  };
+
+  // ---------- the room ----------
+  P.applyRoom = function () {
+    const R = this.plugin.aclRoom();
+    const k = this.caseEl;
+    if (!k) return;
+    const on = R.id !== "oak";
+    k.toggleClass("acl-room", on);
+    k.dataset.room = R.id;
+    if (!on) return;
+    R._svg = R._svg || aclWallSvg(R);
+    k.style.setProperty("--wall", R._svg);
+    k.style.setProperty("--scallop", aclScallop(R));
+    R.wood.forEach((c, i) => k.style.setProperty("--w" + i, c));
+    k.style.setProperty("--dim", String(k.classList.contains("is-dark") ? 0.62 : R.dim));
+  };
+  const _render = P.renderShelves;
+  P.renderShelves = function () {
+    const r = _render.apply(this, arguments);
+    this.applyRoom();
+    // a shelf that would hold nothing but a clock is not worth a shelf
+    if (!this.arranging && this.caseEl)
+      this.caseEl.querySelectorAll(".acl-section > .acl-shelf ~ .acl-shelf").forEach((x) => {
+        const kids = [...x.querySelectorAll(".acl-row > *")];
+        if (kids.length && kids.every((n) => String(n.dataset.key || "").startsWith("auto:"))) x.remove();
+      });
+    const acts = this.shelfView && this.shelfView.querySelector(".acl-acts");
+    if (acts && !acts.querySelector(".acl-roombtn")) {
+      const b = createEl("button", { cls: "acl-btn acl-roombtn", attr: { "aria-label": this.L("Комната: обои и полки", "Room: wallpaper and shelves") } });
+      require("obsidian").setIcon(b.createSpan({ cls: "acl-ic" }), "flower-2");
+      b.createSpan({ text: this.L("Комната", "Room") });
+      b.onclick = (e) => this.roomMenu(e);
+      const next = acts.querySelector(".acl-more") || acts.querySelector(".is-main");
+      if (next) next.before(b);
+      else acts.append(b);
+    }
+    return r;
+  };
+  P.roomMenu = function (e) {
+    const p = this.plugin;
+    const m = new Menu();
+    ACL_ROOMS.forEach((R) =>
+      m.addItem((it) =>
+        it
+          .setTitle(this.L(R.ru, R.en))
+          .setChecked(p.aclRoom().id === R.id)
+          .onClick(async () => {
+            p.settings.libraryRoom = R.id;
+            await p.saveSettings();
+            this.renderShelves();
+          })
+      )
+    );
+    m.addSeparator();
+    m.addItem((it) =>
+      it
+        .setTitle(this.L("Корешки из обложек", "Spines made from covers"))
+        .setChecked(real(this))
+        .onClick(async () => {
+          p.settings.libraryRealSpines = !real(this);
+          await p.saveSettings();
+          this.renderShelves();
+        })
+    );
+    m.showAtMouseEvent(e);
+  };
+
+  // ---------- a new book: its cover is found, it lies in your hands, then flies to the shelf ----------
+  const _add = P.addBook;
+  P.addBook = function () {
+    const r = _add.apply(this, arguments);
+    const p = this.plugin;
+    const box = [...document.querySelectorAll(".acl-add-modal")].pop();
+    const foot = box && box.querySelector(".modal-button-container");
+    if (!foot) return r;
+    const row = createEl("label", { cls: "acl-add-find" });
+    const cb = row.createEl("input", { type: "checkbox" });
+    cb.checked = p.settings.libraryAutoCover !== false;
+    row.createSpan({ text: this.L("Найти обложку по названию (Google Books, Open Library)", "Find the cover by the title (Google Books, Open Library)") });
+    foot.before(row);
+    cb.onchange = () => {
+      p.settings.libraryAutoCover = cb.checked;
+      p.saveSettings();
+    };
+    const folder = p.aclBookFolder() + "/";
+    const ref = this.app.vault.on("create", (f) => {
+      if (f.extension !== "md" || !f.path.startsWith(folder)) return;
+      this.app.vault.offref(ref);
+      this.welcomeBook(f, cb.checked).catch(() => {});
+    });
+    setTimeout(() => this.app.vault.offref(ref), 120000);
+    return r;
+  };
+  P.welcomeBook = async function (file, find) {
+    const p = this.plugin;
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const here = () => this.modalEl.isConnected && !this.stage && !this.reader && !this.busy;
+    const get = () => p.aclBooks().find((x) => x.file.path === file.path);
+    await wait(700);
+    let b = get();
+    if (!b || !here()) return;
+    if (find) {
+      const note = new Notice(this.L("Ищу обложку…", "Looking for the cover…"), 0);
+      // the catalogues are given ten seconds; a drawn cover is ready in any case
+      await Promise.race([p.aclFetchCover(b).catch(() => false), wait(10000)]);
+      note.hide();
+      const cover = b.cover;
+      await wait(400);
+      b = get() || b;
+      if (cover && !b.cover) b.cover = cover;
+    }
+    if (!here()) return;
+    this.renderShelves();
+    const el = [...this.caseEl.querySelectorAll("[data-key]")].find((x) => x.dataset.key === file.path);
+    if (!el) return;
+    el.scrollIntoView({ block: "nearest" });
+    await wait(60);
+    await this.openBook(b, el);
+    const btn = this.stage && this.stage.querySelector(".acl-stage-acts .acl-btn");
+    if (btn) {
+      const put = createEl("button", { cls: "acl-btn is-main", text: this.L("Поставить на полку", "Put it on the shelf") });
+      put.onclick = () => this.closeStage();
+      btn.removeClass("is-main");
+      btn.before(put);
+    }
+  };
+
+  // ---------- back to its place: the book turns its spine to you and slides in ----------
+  const _close = P.closeStage;
+  P.closeStage = async function () {
+    const st = this.stage, obj = this.stageObj;
+    let to = this.stageFrom;
+    // the shelves may have been drawn again meanwhile: the book finds its new place by its name
+    if (to && !to.isConnected) to = this.caseEl && [...this.caseEl.querySelectorAll("[data-key]")].find((x) => x.dataset.key === to.dataset.key);
+    if (!st || !obj || !to || this.busy || matchMedia("(prefers-reduced-motion: reduce)").matches) return _close.apply(this, arguments);
+    const { rx, ry, sc } = this.stageAngles();
+    this.busy = true;
+    if (this.stageStop) this.stageStop();
+    const face = to.classList.contains("acl-face");
+    const t = (face ? to.querySelector(".acl-cover") || to : to).getBoundingClientRect();
+    const o = obj.parentElement.getBoundingClientRect();
+    const dx = t.left + t.width / 2 - (o.left + o.width / 2), dy = t.top + t.height / 2 - (o.top + o.height / 2);
+    const k = t.height / obj.offsetHeight;
+    st.addClass("is-homing");
+    to.addClass("is-out");
+    this.shelfView.removeClass("is-dim");
+    const at = (s, a, b, z) => `scale(${s}) rotateX(${a}deg) rotateY(${b}deg) rotateZ(${z}deg)`;
+    const end = Math.round(ry / 360) * 360 + (face ? 0 : 90);
+    const a = obj.animate(
+      [
+        { transform: at(sc || 1, rx, ry, 0), easing: "cubic-bezier(.45,.05,.4,1)" },
+        { transform: at(k * 1.16, 5, ry + (end - ry) * 0.86, 3), offset: 0.68, easing: "cubic-bezier(.4,0,.5,1)" },
+        { transform: at(k, 0, end, 0) },
+      ],
+      { duration: 820, fill: "forwards" }
+    );
+    // the scene itself travels, so the eye stays in front of the book and it does not show its back at the edge
+    obj.parentElement.animate(
+      [
+        { transform: "translate(0, 0)", easing: "cubic-bezier(.45,.05,.4,1)" },
+        { transform: `translate(${dx * 0.92}px, ${dy - t.height * 0.45}px)`, offset: 0.68, easing: "cubic-bezier(.4,0,.5,1)" },
+        { transform: `translate(${dx}px, ${dy}px)` },
+      ],
+      { duration: 820, fill: "forwards" }
+    );
+    await a.finished.catch(() => {});
+    this.stage = null;
+    this.busy = false;
+    to.removeClass("is-out");
+    to.addClass("is-landed");
+    // its neighbours feel it
+    [to.previousElementSibling, to.nextElementSibling].forEach((n, i) => {
+      if (n && n.classList.contains("acl-spine")) n.animate([{ transform: "none" }, { transform: `translateX(${i ? 3 : -3}px) rotate(${i ? 1.6 : -1.6}deg)` }, { transform: "none" }], { duration: 420, easing: "ease-out" });
+    });
+    this.plugin.aclRustle();
+    st.remove();
+    setTimeout(() => to.removeClass("is-landed"), 700);
+  };
+}
+Object.entries({
+  "Room": ["房间", "部屋"],
+  "Room: wallpaper and shelves": ["房间：壁纸与书架", "部屋：壁紙と棚"],
+  "Strawberry garden": ["草莓花园", "いちごの庭"],
+  "Pomegranate parlour": ["石榴客厅", "ざくろの居間"],
+  "Moonlit garden": ["月光花园", "月夜の庭"],
+  "Lemon morning": ["柠檬清晨", "レモンの朝"],
+  "Oak bookcase": ["橡木书柜", "オークの本棚"],
+  "Spines made from covers": ["用封面制作书脊", "表紙から作る背表紙"],
+  "Find the cover by the title (Google Books, Open Library)": ["按书名查找封面（Google Books、Open Library）", "書名で表紙を探す（Google Books、Open Library）"],
+  "Looking for the cover…": ["正在查找封面…", "表紙を探しています…"],
+}).forEach(([en, [zh, ja]]) => {
+  AC_I18N_DICT.zh[en] = zh;
+  AC_I18N_DICT.ja[en] = ja;
+});
+
 module.exports = AlchemyFlowPlugin;
 
 /* nosourcemap */

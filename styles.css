@@ -24403,3 +24403,74 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-
 html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-content[data-type="markdown"] .markdown-preview-sizer > .mod-header > :is(.inline-title, .metadata-container):not(#ac-i):not(#ac-j) {
   width: auto; max-width: 100%; margin-left: 0; margin-right: 0;
 }
+
+/* ===== 5.87: a living shelf ===== */
+/* a spine made from the cover */
+.acl-spine.acl-spine.is-real.is-real:not(.fmt-audio) { background: var(--art) center / 100% 100% no-repeat; filter: none; border-radius: 2px 2px 1px 1px; }
+.acl-spine.is-real > :is(.acl-spine-title, .acl-spine-author, .acl-spine-stars), .acl-spine.is-real::before { visibility: hidden; }
+.acl-f-spine.is-real { background-size: 100% 100%; }
+.acl-f-spine.is-real > * { visibility: hidden; }
+.acl-calm .is-drawn { filter: none; }
+/* a cover standing among the spines */
+.acl-face.is-small { width: 118px; height: 176px; margin: 0 9px 0 7px; }
+.acl-face.is-small .acl-ribbon { display: none; }
+/* the room: paper on the wall, light wood, a scalloped edge */
+.acl-root .acl-case.acl-room.acl-room {
+  padding: 6px 0 0;
+  background: linear-gradient(rgba(0, 0, 0, var(--dim)), rgba(0, 0, 0, var(--dim))) local, var(--wall) 0 0 / 300px 300px local;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.acl-root .acl-case.acl-room.acl-room .acl-niche {
+  overflow: visible;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(255, 226, 170, 0.07) 0%, rgba(255, 226, 170, 0) 40%, rgba(12, 10, 6, 0) 62%, rgba(12, 10, 6, 0.34) 100%);
+  box-shadow: none;
+}
+.acl-root .acl-case.acl-room.acl-room .acl-led, .acl-root .acl-case.acl-room.acl-room .acl-niche::before { display: none; }
+.acl-root .acl-case.acl-room.acl-room .acl-row { justify-content: center; min-height: 212px; padding: 28px 30px 0; gap: 1px; }
+.acl-root .acl-case.acl-room.acl-room .acl-row::after { background: linear-gradient(180deg, rgba(255, 236, 200, 0.06), rgba(255, 236, 200, 0) 45%, rgba(20, 12, 4, 0.2) 100%); }
+.acl-root .acl-case.acl-room.acl-room .acl-spine, .acl-root .acl-case.acl-room.acl-room .acl-face .acl-cover { box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35), 7px 3px 10px rgba(8, 8, 4, 0.5); }
+.acl-root .acl-case.acl-room.acl-room .acl-board {
+  height: 15px;
+  margin: 0 0 12px;
+  background: linear-gradient(180deg, var(--w0) 0%, var(--w0) 38%, var(--w1) 46%, var(--w1) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 -1px 5px rgba(20, 12, 4, 0.35);
+}
+.acl-root .acl-case.acl-room.acl-room .acl-board::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 14px;
+  background: var(--scallop) center top / 36px 14px repeat-x;
+  filter: drop-shadow(0 7px 6px rgba(8, 8, 4, 0.5));
+}
+/* a name on a small paper tag */
+.acl-root .acl-case.acl-room.acl-room .acl-plaque {
+  top: 12px;
+  z-index: 4;
+  padding: 2px 14px 3px;
+  border-radius: 9px;
+  background: #fbf3e0;
+  color: #4a3423;
+  text-shadow: none;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 2px 5px rgba(20, 12, 4, 0.4), inset 0 0 0 1px rgba(120, 85, 45, 0.25);
+}
+.acl-root .acl-case.acl-room.acl-room .acl-plaque::before, .acl-root .acl-case.acl-room.acl-room .acl-plaque::after { display: none; }
+.acl-root .acl-case.acl-room.acl-room .acl-row-empty { padding: 5px 14px; border-radius: 9px; background: rgba(20, 16, 10, 0.5); color: #fbf0d8; }
+.acl-root .acl-case.acl-room.acl-room .acl-nook { margin: 0; }
+/* lights off: the wall sinks into the evening */
+.acl-root .acl-case.acl-room.acl-room.is-dark .acl-niche { background: none; }
+.acl-root .acl-case.acl-room.acl-room.is-dark :is(.acl-spine, .acl-face .acl-cover, .acl-decor) { filter: brightness(0.55); }
+.acl-root .acl-case.acl-room.acl-room.is-dark .acl-board { filter: brightness(0.5); }
+/* the way home; a book in the hands is not on the shelf (the entrance animation used to keep it there) */
+.acl-root .acl-case .acl-row :is(.acl-spine, .acl-face).is-out { animation: none; opacity: 0; transition: none; }
+.acl-stage.is-homing { background: transparent; transition: background 0.5s ease; }
+.acl-stage.is-homing :is(.acl-hint, .acl-stage-acts, .acl-rtop) { opacity: 0; transition: opacity 0.2s ease; }
+.acl-stage-acts { gap: 10px; }
+.acl-add-find { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: 13px; color: var(--text-muted); cursor: pointer; }

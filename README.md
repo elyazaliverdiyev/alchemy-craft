@@ -21,7 +21,7 @@ Try the lights with your own words on the [website](https://elyazaliverdiyev.git
 | | |
 |---|---|
 | **Write with light.** The caret glows while you type and throws a soft beam with drifting dust ahead of your words; stop, and it fades. Light is free. Pro adds the four royal lights (Royal gold, Aurora, Firebird, Cosmos) and Sakura, Stars, Fireflies, Embers, Snow, Ink and Fountain pen, the miracle ray, letters that get hotter the faster you write, a quill, and a typing counter with your records. | |
-| **A home library.** Free: a bookshelf for your books and book files. Pro: a living room. Your books stand on lit shelves in a warm room: a lamp switch, LED strips that breathe, light that follows the hour. Hover a book and it leaves the shelf to turn in 3D; take it in your hands, turn it, and roll the wheel to bring it closer. Carry books between shelves, sort them by status or by your own collections, set a yearly goal and keep a reading streak. Real covers, found in the book's own language or pasted from the web. | |
+| **A home library.** Free: a bookshelf for your books and book files. Pro: a living room. Your books stand on lit shelves in a warm room: a lamp switch, LED strips that breathe, light that follows the hour. Hover a book and it leaves the shelf to turn in 3D; take it in your hands, turn it, and roll the wheel to bring it closer. Carry books between shelves, sort them by status or by your own collections, set a yearly goal and keep a reading streak. Spines are made from the covers of your own books, and five rooms change the wallpaper and the shelves. Real covers, found in the book's own language or pasted from the web. | ![Library](media/library.gif) |
 | **Read and mark books inside Obsidian.** EPUB, FB2 and PDF open as a real two-page book that remembers your place. Jump to any page, make the text larger with the mouse wheel, select words to mark them in four colours with margin notes, and collect quotes on one wall. | |
 | **A page that reads like a book.** Free: Alchemy, Book, Magazine, Minimal, Notebook, Night. Pro: Royal, Manuscript, Atelier, Library, Silk, with gold initials, red rubrics and seals, plus six fine papers and sheet edges. One calm, readable line at every width. | ![Stream](media/stream.gif) |
 | **Text lands with weight (Pro).** Paste or drop a block and it settles like a stone set down in a dusty room: a soft ring, fine dust along the floor, two small clouds. | ![Dust](media/dust.gif) |
@@ -53,6 +53,18 @@ Settings → Community plugins → Browse → search **"Alchemy Craft"** → Ins
 Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/artcraft-reader/` and enable it. To get updates before they reach the directory, add `elyazaliverdiyev/alchemy-craft` in the BRAT plugin.
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
+
+## What's new in 5.87.0
+
+**A shelf that looks like yours (Pro).** The spines on the shelf are now made from the covers of your own books: their colours, a piece of their picture, the title and the author. Russian spines read from the foot up, English ones from the head down, Japanese and Chinese ones run in a column. Books stand close together, and some face you.
+
+**Five rooms (Pro).** The Room button changes the wallpaper and the shelves: Strawberry garden, Pomegranate parlour, Moonlit garden, Lemon morning, and the oak bookcase you know. If you liked the plain spines more, "Spines made from covers" in the same menu switches the new ones off.
+
+**A new book arrives.** Type a title and an author. The cover is looked up, the book comes into your hands, and "Put it on the shelf" sends it to its place, spine outward, between its neighbours. No camera needed. If the catalogues have no cover, the plugin draws one. The lookup has a checkbox in the same window.
+
+**Fixed**
+- A book carried to another shelf could jump back for a moment.
+- A cover that cannot be loaded (no internet, a deleted file) is now a drawn cover, not a torn picture.
 
 ## What's new in 5.86.0
 
@@ -326,7 +338,7 @@ The plugin works offline. It connects to the network only for these optional act
 - `api.gumroad.com`: checking a Gumroad licence key you paste, and once a week whether a yearly membership is still active.
 - `tsnnckbvxokjmbgfeqdj.supabase.co`: creating and checking a @CryptoBot (Telegram) invoice, redeeming a promo code.
 - `a.pool.opentimestamps.org`: only when you press "Anchor in Bitcoin" on a journal entry. Only the SHA-256 fingerprint of that one entry is sent, never its text. This is a free timestamp, not a payment.
-- `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org`, `www.wikidata.org`: only when you press "Covers" or "Find the cover" in the library. Only the book's title and author are sent (and your Google Books key, if you added one). Wikidata is asked only when you allow covers of other editions. The cover picture is downloaded and saved in your vault, next to your books.
+- `www.googleapis.com`, `openlibrary.org`, `covers.openlibrary.org`, `www.wikidata.org`: when you press "Covers" or "Find the cover" in the library, and when you add a book by its title with "Find the cover by the title" ticked (it is ticked by default; untick it and nothing is asked). Only the book's title and author are sent (and your Google Books key, if you added one). Wikidata is asked only when you allow covers of other editions. The cover picture is downloaded and saved in your vault, next to your books. If a note of yours has a web address as its cover, the picture is loaded from that address when the shelf is shown.
 - `raw.githubusercontent.com`: background previews (this repository, `wallpapers/thumbs`) when you open the background gallery, and one background picture from the Recordly repository when you click it. Nothing is sent, only downloaded.
 
 Nothing from your notes is sent anywhere. The free part needs no account.
