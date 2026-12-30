@@ -24474,3 +24474,8 @@ html body.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-flow.ac-pg .workspace-leaf-
 .acl-stage.is-homing :is(.acl-hint, .acl-stage-acts, .acl-rtop) { opacity: 0; transition: opacity 0.2s ease; }
 .acl-stage-acts { gap: 10px; }
 .acl-add-find { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
+
+/* Obsidian makes every element that sits next to its app container a no-drag zone, so a picture-only
+   layer over the whole window took away the strip you hold to move the window. These layers only draw. */
+body > :is(.ac-trail, .ac-fox-blade, .ac-flow-aura, .ac-dust-canvas, .ac-ghosts, .ac-fox-dust, .ac-fox-dizzy, .sicraft-lamp-gpu-wrap, .artcraft-flask-aura, .artcraft-reading-pacer-beam):not(#ac-i),
+body > .artcraft-overlay-canvas:not(.is-interactive):not(#ac-i) { -webkit-app-region: initial; }

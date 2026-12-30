@@ -54,6 +54,10 @@ Or by hand: copy `main.js`, `manifest.json` and `styles.css` from the latest rel
 
 `data.json` holds your personal settings. Do not share it or ship it with the plugin.
 
+## What's new in 5.87.1
+
+**Fixed:** with the plugin on, the Obsidian window could not be moved by its top edge. The see-through layers that draw light and dust no longer take hold of it.
+
 ## What's new in 5.87.0
 
 **A shelf that looks like yours (Pro).** The spines on the shelf are now made from the covers of your own books: their colours, a piece of their picture, the title and the author. Russian spines read from the foot up, English ones from the head down, Japanese and Chinese ones run in a column. Books stand close together, and some face you.
